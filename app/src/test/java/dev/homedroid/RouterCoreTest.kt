@@ -127,4 +127,41 @@ class RouterCoreTest {
             )
         }
     }
+
+    @Test fun capabilityReportsAvailabilityPerOperation() {
+        val read = RouterCore.Capability(
+            id = "interfaces.read",
+            operation = "interfaces.read",
+            accessLevel = RouterCore.AccessLevel.APP_API,
+            available = true,
+            adapterId = "android-read-only",
+            verifiedAtEpochMs = 10,
+        )
+        val write = RouterCore.Capability(
+            id = "routes.apply",
+            operation = "routes.apply",
+            accessLevel = RouterCore.AccessLevel.UNAVAILABLE,
+            available = false,
+            reason = "The current adapter is read-only.",
+            adapterId = "android-read-only",
+            verifiedAtEpochMs = 10,
+        )
+        assertTrue(read.available)
+        assertFalse(write.available)
+        assertEquals(RouterCore.AccessLevel.UNAVAILABLE, write.accessLevel)
+    }
+
+    @Test fun unavailableCapabilityCannotBeMarkedAvailable() {
+        assertThrows(IllegalArgumentException::class.java) {
+            RouterCore.Capability(
+                id = "routes.apply",
+                operation = "routes.apply",
+                accessLevel = RouterCore.AccessLevel.UNAVAILABLE,
+                available = true,
+                adapterId = "test",
+                verifiedAtEpochMs = 10,
+            )
+        }
+    }
+
 }
