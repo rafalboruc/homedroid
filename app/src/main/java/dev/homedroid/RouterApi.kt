@@ -1,0 +1,104 @@
+package dev.homedroid
+
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** Authenticated, read-only HTTP projection of the shared RouterCore inventory. */
+class RouterApi(context: android.content.Context) {
+    private val interfaces = RouterInterfaceManager(context)
+
+    fun handle(request: Request, path: List<String>): Response {
+        if (request.method != "GET") return Response.error(405, "Router inventory API is read-only")
+        if (path.firstOrNull() != "v1") return Response.error(404, "Unknown Router API version")
+        return when (path.drop(1)) {
+            listOf("inventory") -> Response.json(interfaces.snapshot().toJson())
+            listOf("interfaces") -> Response.json(
+                JSONObject().put("items", interfaces.snapshot().kernelInterfaces.toJsonArray())
+            )
+            listOf("networks") -> Response.json(
+                JSONObject().put("items", interfaces.snapshot().androidNetworks.toJsonArray())
+            )
+            listOf("capabilities") -> Response.json(
+                JSONObject().put("items", interfaces.snapshot().capabilities.toJsonArray())
+            )
+            else -> Response.error(404, "Unknown Router API resource")
+        }
+    }
+
+    private fun RouterCore.Inventory.toJson() = JSONObject()
+        .put("apiVersion", RouterCore.API_VERSION)
+        .put("observedAtEpochMs", meta.observedAtEpochMs)
+        .put("sources", JSONArray())
+        .put("androidNetworks", androidNetworks.toJsonArray())
+        .put("kernelInterfaces", kernelInterfaces.toJsonArray())
+        .put("bindings", bindings.toJsonArray())
+        .put("capabilities", capabilities.toJsonArray())
+        .put("warnings", JSONArray(warnings))
+
+    private fun List<RouterCore.AndroidNetwork>.toJsonArray() = JSONArray().also { out ->
+        forEach { item ->
+            out.put(JSONObject()
+                .put("networkKey", item.networkKey)
+                .put("transports", JSONArray(item.transports.map { it.name }))
+                .put("capabilities", JSONArray(item.capabilities))
+                .put("isActive", item.isActive)
+                .put("isValidated", item.isValidated.jsonValue())
+                .put("isMetered", item.isMetered.jsonValue())
+                .put("isRoaming", item.isRoaming.jsonValue())
+                .put("linkAddresses", item.linkAddresses.toJsonArray())
+                .put("dnsServers", JSONArray(item.dnsServers))
+                .put("observedAtEpochMs", item.meta.observedAtEpochMs)
+                .put("source", item.meta.component)
+                .put("confidence", item.meta.confidence.name))
+        }
+    }
+
+    private fun List<RouterCore.KernelInterface>.toJsonArray() = JSONArray().also { out ->
+        forEach { item ->
+            out.put(JSONObject()
+                .put("name", item.name)
+                .put("state", item.state.name)
+                .put("isLoopback", item.isLoopback)
+                .put("mtu", item.mtu.jsonValue())
+                .put("addresses", item.addresses.toJsonArray())
+                .put("observedAtEpochMs", item.meta.observedAtEpochMs)
+                .put("source", item.meta.component)
+                .put("confidence", item.meta.confidence.name))
+        }
+    }
+
+    private fun List<RouterCore.InterfaceAddress>.toJsonArray() = JSONArray().also { out ->
+        forEach { item ->
+            out.put(JSONObject()
+                .put("address", item.address)
+                .put("prefixLength", item.prefixLength.jsonValue())
+                .put("family", item.family.name))
+        }
+    }
+
+    private fun List<RouterCore.InterfaceBinding>.toJsonArray() = JSONArray().also { out ->
+        forEach { item ->
+            out.put(JSONObject()
+                .put("physicalSourceId", item.physicalSourceId.jsonValue())
+                .put("androidNetworkKey", item.androidNetworkKey.jsonValue())
+                .put("kernelInterfaceName", item.kernelInterfaceName.jsonValue())
+                .put("zone", item.zone.name)
+                .put("confidence", item.confidence.name))
+        }
+    }
+
+    private fun List<RouterCore.Capability>.toJsonArray() = JSONArray().also { out ->
+        forEach { item ->
+            out.put(JSONObject()
+                .put("id", item.id)
+                .put("operation", item.operation)
+                .put("accessLevel", item.accessLevel.name)
+                .put("available", item.available)
+                .put("reason", item.reason.jsonValue())
+                .put("adapterId", item.adapterId)
+                .put("verifiedAtEpochMs", item.verifiedAtEpochMs))
+        }
+    }
+
+    private fun Any?.jsonValue(): Any = this ?: JSONObject.NULL
+}
