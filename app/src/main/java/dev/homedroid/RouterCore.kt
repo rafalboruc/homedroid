@@ -1,0 +1,158 @@
+package dev.homedroid
+
+/**
+ * Read-only domain model for HomeDroid Router.
+ *
+ * This file deliberately has no Android dependencies. Android framework objects are translated
+ * into these snapshots by the platform adapter, while the Web and Android clients consume the
+ * same model. A missing relationship is represented as null/UNKNOWN, never guessed.
+ */
+object RouterCore {
+    const val API_VERSION = 1
+
+    enum class Zone {
+        HOST, UPLINK, DOWNLINK, TRANSIT, UNKNOWN
+    }
+
+    enum class AccessLevel {
+        OBSERVE, APP_API, USER_CONSENT, ROOT, SYSTEM, UNAVAILABLE
+    }
+
+    enum class Transport {
+        CELLULAR, WIFI, ETHERNET, BLUETOOTH, VPN, USB, OTHER, UNKNOWN
+    }
+
+    enum class SourceKind {
+        CELLULAR, WIFI, USB, ETHERNET, VPN, OTHER, UNKNOWN
+    }
+
+    enum class Confidence {
+        CONFIRMED, PROBABLE, UNKNOWN
+    }
+
+    enum class InterfaceState {
+        UP, DOWN, UNKNOWN
+    }
+
+    enum class AddressFamily {
+        IPV4, IPV6, UNKNOWN
+    }
+
+    /** Origin and time of an observation. Timestamps are Unix epoch milliseconds. */
+    data class ObservationMeta(
+        val observedAtEpochMs: Long,
+        val component: String,
+        val accessLevel: AccessLevel = AccessLevel.OBSERVE,
+        val confidence: Confidence = Confidence.CONFIRMED,
+    ) {
+        init {
+            require(observedAtEpochMs >= 0)
+            require(component.isNotBlank())
+        }
+    }
+
+    /** A physical or logical source such as a modem, Wi-Fi radio, USB adapter or VPN. */
+    data class PhysicalSource(
+        val id: String,
+        val kind: SourceKind,
+        val label: String? = null,
+        val meta: ObservationMeta,
+    ) {
+        init {
+            require(id.isNotBlank())
+            require(label == null || label.length <= 128)
+        }
+    }
+
+    /**
+     * Snapshot of an Android Network. networkKey is opaque and valid only for the current
+     * observation/session; it must not be treated as a permanent hardware identifier.
+     */
+    data class AndroidNetwork(
+        val networkKey: String,
+        val transports: Set<Transport>,
+        val capabilities: Set<String>,
+        val isActive: Boolean,
+        val isValidated: Boolean?,
+        val isMetered: Boolean?,
+        val isRoaming: Boolean?,
+        val linkAddresses: List<InterfaceAddress>,
+        val dnsServers: List<String>,
+        val meta: ObservationMeta,
+    ) {
+        init {
+            require(networkKey.isNotBlank())
+            require(capabilities.all { it.isNotBlank() })
+            require(dnsServers.all { it.isNotBlank() })
+        }
+    }
+
+    /** Snapshot of one kernel netdev as visible to the app process. */
+    data class KernelInterface(
+        val name: String,
+        val state: InterfaceState,
+        val isLoopback: Boolean,
+        val mtu: Int?,
+        val addresses: List<InterfaceAddress>,
+        val meta: ObservationMeta,
+    ) {
+        init {
+            require(name.isNotBlank())
+            require(mtu == null || mtu > 0)
+        }
+    }
+
+    data class InterfaceAddress(
+        val address: String,
+        val prefixLength: Int?,
+        val family: AddressFamily,
+    ) {
+        init {
+            require(address.isNotBlank())
+            require(prefixLength == null || prefixLength in 0..128)
+        }
+    }
+
+    /**
+     * Explicit, confidence-labelled association between otherwise independent models.
+     * Null identifiers are normal: Android Network, physical source and netdev are not 1:1.
+     */
+    data class InterfaceBinding(
+        val physicalSourceId: String? = null,
+        val androidNetworkKey: String? = null,
+        val kernelInterfaceName: String? = null,
+        val zone: Zone = Zone.UNKNOWN,
+        val confidence: Confidence = Confidence.UNKNOWN,
+    ) {
+        init {
+            require(physicalSourceId == null || physicalSourceId.isNotBlank())
+            require(androidNetworkKey == null || androidNetworkKey.isNotBlank())
+            require(kernelInterfaceName == null || kernelInterfaceName.isNotBlank())
+        }
+    }
+
+    data class Inventory(
+        val sources: List<PhysicalSource>,
+        val androidNetworks: List<AndroidNetwork>,
+        val kernelInterfaces: List<KernelInterface>,
+        val bindings: List<InterfaceBinding>,
+        val meta: ObservationMeta,
+        val warnings: List<String> = emptyList(),
+    ) {
+        init {
+            require(warnings.all { it.isNotBlank() })
+            require(bindings.all { binding ->
+                binding.physicalSourceId == null || sources.any { it.id == binding.physicalSourceId }
+            })
+            require(bindings.all { binding ->
+                binding.androidNetworkKey == null || androidNetworks.any { it.networkKey == binding.androidNetworkKey }
+            })
+            require(bindings.all { binding ->
+                binding.kernelInterfaceName == null || kernelInterfaces.any { it.name == binding.kernelInterfaceName }
+            })
+        }
+
+        val isEmpty: Boolean
+            get() = sources.isEmpty() && androidNetworks.isEmpty() && kernelInterfaces.isEmpty()
+    }
+}
