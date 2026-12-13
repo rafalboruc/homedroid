@@ -166,7 +166,7 @@ object RouterCore {
             require(adapterId.isNotBlank())
             require(reason == null || reason.isNotBlank())
             require(verifiedAtEpochMs >= 0)
-            require(available || accessLevel == AccessLevel.UNAVAILABLE)
+            require(!available || accessLevel != AccessLevel.UNAVAILABLE)
         }
     }
 
