@@ -122,6 +122,10 @@ Panel WWW jest interfejsem administracyjnym do bramy, więc nie może być wysta
 6. Prototyp adapterów ROOT/SYSTEM: najpierw odczyt i testy, następnie pojedyncze operacje z rollbackiem.
 7. Routing/NAT/firewall i polityki produkcyjne dopiero po testach na docelowym telefonie.
 
+## Kontrakt techniczny
+
+`CONTRACT.md` definiuje wspólne modele RouterCore, capabilities, komendy, API, Event Service, powiadomienia i minimalny zestaw testów. Jest to projekt kontraktu v0.1, nie gotowa implementacja.
+
 ## Makieta
 
 Otwórz `index.html` obok tego pliku. Zawiera wyłącznie przykładowe dane i lokalne przełączanie zakładek; nie zmienia ustawień Androida ani reguł sieciowych.
