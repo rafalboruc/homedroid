@@ -155,3 +155,52 @@ Docelowe sekcje:
 
 ---
 **Wniosek:** pierwszy etap HomeDroid Router powinien być read-only Interface Manager + centralny widok HOST/WAN/LAN. Największą wartością jest uporządkowanie i pokazanie rzeczywistego stanu sieci. Aktywne sterowanie wprowadzamy dopiero przez adapter, który ma potwierdzone uprawnienia i potrafi raportować wynik.
+
+
+## 11. Uzupełnienie wizji produktu — WWW + Android + zdarzenia
+
+Po doprecyzowaniu celu HomeDroid Router jest traktowany jako kompletny system zarządzania siecią telefonu, a nie wyłącznie nowa zakładka w aplikacji.
+
+### Dwa równorzędne klienty sterujące
+
+- **Web Control Center** jest głównym, rozbudowanym stanowiskiem administracyjnym używanym z komputera.
+- **Android Control** pozostaje bezpośrednim panelem w aplikacji: podgląd, konfiguracja dostępnych funkcji, szybkie operacje i obsługa powiadomień.
+- Oba klienty korzystają z jednego RouterCore i wspólnego API. Nie mogą posiadać osobnych implementacji routingu, firewalla ani polityk.
+- Operacje są wykonywane przez silnik i adaptery, a nie przez kod UI. API nie może udostępniać dowolnego wykonania poleceń powłoki.
+
+### Docelowe środowisko ROOT/SYSTEM
+
+Root jest docelowym wariantem pełnej kontroli. Tryb bez roota nadal ma oferować prawdziwe funkcje obserwacyjne i te operacje, które publiczne API Androida rzeczywiście umożliwia.
+
+Adapter ROOT/SYSTEM musi:
+- wykrywać dostępność roota, uprawnienia i ograniczenia urządzenia;
+- uwzględniać Android `netd`, Tethering, SELinux i reguły systemowe;
+- rozdzielać odczyt od modyfikacji;
+- walidować zmianę, wykonać ją, ponownie odczytać stan i raportować rezultat;
+- obsługiwać rollback lub bezpieczny tryb odzyskiwania;
+- nie nadpisywać nieznanych reguł i tabel bez jawnej strategii integracji.
+
+### Wspólny model zdarzeń i powiadomień
+
+Należy dodać centralny Event Service, z którego korzystają panel WWW i aplikacja Android. Minimalne kategorie:
+- zmiany uplinku, utrata Internetu, odzyskanie połączenia i failover;
+- pojawienie się/zanik klienta LAN;
+- DROP/ALLOW i naruszenia polityk;
+- zmiany tras, NAT, DNS i reguł;
+- awarie usług, adapterów i utrata wymaganych uprawnień.
+
+Każde zdarzenie powinno mieć identyfikator, timestamp, kategorię, severity, źródło, kontekst interfejsu/strefy, opis i status obsługi. Powiadomienie Androida ma prowadzić do szczegółów zdarzenia; panel WWW ma pokazywać ten sam dziennik i alerty. Powiadomienia nie zastępują trwałej historii.
+
+### Bezpieczeństwo dostępu administracyjnego
+
+Panel WWW jest panelem administracyjnym bramy. Wymaga uwierzytelniania, autoryzacji operacji, ochrony sesji/CSRF i audytu zmian. Dostęp zdalny ma być opt-in i preferować zaufany kanał (np. VPN); nie wolno automatycznie wystawiać API na WAN. Każda operacja sterująca musi być ograniczona rolą i capabilities adaptera.
+
+### Zaktualizowana kolejność prac
+
+1. Kontrakt RouterCore, modeli i Event Service.
+2. Read-only Interface Manager.
+3. Wspólne API i integracja obu klientów UI.
+4. Monitoring, dziennik zdarzeń i powiadomienia.
+5. Integracja istniejących usług HomeDroid bez dublowania.
+6. Adapter ROOT/SYSTEM — najpierw odczyt, potem pojedyncze operacje z testem rollbacku.
+7. Dopiero po testach: polityki firewall pakietowego, routing, NAT i forwarding.
