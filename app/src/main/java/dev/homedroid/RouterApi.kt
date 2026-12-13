@@ -29,10 +29,10 @@ class RouterApi(context: android.content.Context) {
         .put("apiVersion", RouterCore.API_VERSION)
         .put("observedAtEpochMs", meta.observedAtEpochMs)
         .put("sources", JSONArray())
-        .put("androidNetworks", androidNetworks.toJsonArray())
-        .put("kernelInterfaces", kernelInterfaces.toJsonArray())
+        .put("androidNetworks", androidNetworks.networksToJsonArray())
+        .put("kernelInterfaces", kernelInterfaces.interfacesToJsonArray())
         .put("bindings", bindings.bindingsToJsonArray())
-        .put("capabilities", capabilities.toJsonArray())
+        .put("capabilities", capabilities.capabilitiesToJsonArray())
         .put("warnings", JSONArray(warnings))
 
     private fun List<RouterCore.AndroidNetwork>.networksToJsonArray() = JSONArray().also { out ->
