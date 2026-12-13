@@ -76,7 +76,8 @@ class RouterInterfaceManager(context: Context) {
                         component = "java.net.NetworkInterface",
                         accessLevel = RouterCore.AccessLevel.OBSERVE,
                         confidence = RouterCore.Confidence.CONFIRMED
-                    )
+                    ),
+                    ifIndex = networkInterface.index.takeIf { it >= 0 }
                 )
             }
         }.onFailure {
@@ -152,6 +153,13 @@ class RouterInterfaceManager(context: Context) {
                     address = link.address.hostAddress.orEmpty(),
                     prefixLength = link.prefixLength,
                     family = addressFamily(link.address)
+                )
+            },
+            routes = links?.routes.orEmpty().map { route ->
+                RouterCore.NetworkRoute(
+                    destination = route.destination.toString(),
+                    gateway = route.gateway?.hostAddress,
+                    isDefault = route.isDefaultRoute
                 )
             },
             dnsServers = links?.dnsServers.orEmpty().mapNotNull { it.hostAddress },
