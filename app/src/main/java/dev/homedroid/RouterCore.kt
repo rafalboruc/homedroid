@@ -131,6 +131,27 @@ object RouterCore {
         }
     }
 
+
+    /** Availability is reported per operation, never as a blanket "root available" flag. */
+    data class Capability(
+        val id: String,
+        val operation: String,
+        val accessLevel: AccessLevel,
+        val available: Boolean,
+        val reason: String? = null,
+        val adapterId: String,
+        val verifiedAtEpochMs: Long,
+    ) {
+        init {
+            require(id.isNotBlank())
+            require(operation.isNotBlank())
+            require(adapterId.isNotBlank())
+            require(reason == null || reason.isNotBlank())
+            require(verifiedAtEpochMs >= 0)
+            require(available || accessLevel == AccessLevel.UNAVAILABLE)
+        }
+    }
+
     data class Inventory(
         val sources: List<PhysicalSource>,
         val androidNetworks: List<AndroidNetwork>,
@@ -138,9 +159,11 @@ object RouterCore {
         val bindings: List<InterfaceBinding>,
         val meta: ObservationMeta,
         val warnings: List<String> = emptyList(),
+        val capabilities: List<Capability> = emptyList(),
     ) {
         init {
             require(warnings.all { it.isNotBlank() })
+            require(capabilities.map { it.id }.distinct().size == capabilities.size)
             require(bindings.all { binding ->
                 binding.physicalSourceId == null || sources.any { it.id == binding.physicalSourceId }
             })
