@@ -1,16 +1,33 @@
-# HomeDroid Router — koncepcja centrum sterowania siecią
+# HomeDroid Router — centrum dowodzenia siecią
 
-> Status: szkic architektury i UX. To nie jest implementacja firewalla ani obietnica uprawnień, których zwykła aplikacja Android nie ma.
+> Status: koncepcja architektury i UX. Dokument nie opisuje jeszcze działającego router engine ani nie deklaruje możliwości, których nie potwierdzono na docelowym urządzeniu.
 
-## Cel
+## Cel produktu
 
-HomeDroid Router ma być centralnym **control plane** sieci samego telefonu i sieci, którą telefon udostępnia. Telefon jest jednocześnie hostem, potencjalną bramą oraz punktem uruchamiania usług. Panel ma pokazywać te role oddzielnie, a nie udawać klasyczny router z pełnym dostępem do kernela.
+**HomeDroid Router to system zarządzania siecią telefonu z profesjonalnym panelem WWW oraz bezpośrednim panelem w aplikacji Android.**
 
-## Model: trzy strefy
+Telefon z HomeDroid jest jednocześnie:
+- hostem uruchamiającym własne aplikacje i usługi;
+- potencjalną bramą Internetu dla innych urządzeń;
+- platformą wykonawczą dla routingu, NAT, DNS, firewalla i monitoringu — w zakresie rzeczywiście dostępnym na danym urządzeniu.
+
+Komputer z przeglądarką ma być głównym, wygodnym stanowiskiem administracyjnym. Aplikacja Android zachowuje własny dostęp do Routera: do konfiguracji, podglądu, szybkich operacji i obsługi alertów. Żaden z interfejsów nie jest atrapą ani osobnym systemem.
+
+## Dwa interfejsy, jeden silnik
+
+- **Router Engine / RouterCore** — wspólny model stanu, polityk, zdarzeń i operacji.
+- **Router API** — kontrolowany kontrakt pomiędzy silnikiem a klientami UI.
+- **Web Control Center** — pełny panel administracyjny dla komputera; responsywny również na mniejszych ekranach.
+- **Android Control** — wejście bezpośrednio z aplikacji HomeDroid, z dostępem do tych samych danych i dozwolonych operacji.
+- **Event & Notification Service** — wspólny strumień zdarzeń, historia, priorytety i powiadomienia Androida oraz alerty w WWW.
+
+Nie implementujemy logiki routingu osobno w WWW i Androidzie. Klient UI wysyła intencję przez API; Router Engine sprawdza uprawnienia, capabilities, waliduje zmianę, wykonuje ją przez odpowiedni adapter i zwraca rzeczywisty wynik.
+
+## Model topologii: trzy strefy
 
 - **HOST** — sam Android i aplikacje uruchomione na telefonie.
-- **UPLINK / WAN** — źródła dostępu do sieci: modem komórkowy (np. rmnet*), Wi-Fi jako klient, USB tethering jako upstream, VPN i inne wykryte źródła.
-- **DOWNLINK / LAN** — interfejsy, którym telefon udostępnia łączność: Wi-Fi hotspot/AP, USB tethering do klientów i inne wspierane interfejsy.
+- **UPLINK / WAN** — źródła dostępu do sieci: modem komórkowy (np. rmnet*), Wi-Fi jako klient, USB upstream, VPN i inne wykryte źródła.
+- **DOWNLINK / LAN** — interfejsy, którym telefon udostępnia łączność: Wi-Fi hotspot/AP, USB tethering do klientów, Ethernet i inne wspierane interfejsy.
 
 Nazwy interfejsów są dynamiczne. `rmnet1`, `rmnet2`, `wlan0`, `rndis0` i `tun0` są przykładami, nie identyfikatorami do zakodowania na stałe.
 
@@ -21,65 +38,89 @@ Nie utożsamiamy:
 
 To powiązane, ale różne obiekty.
 
+## Docelowe obszary centrum dowodzenia
+
+1. **Przegląd** — stan HOST/WAN/LAN, aktywny uplink, transfery, alerty i kondycja usług.
+2. **Interfejsy** — wykryte źródła, role, adresy, MTU, capabilities i poziom dostępu.
+3. **WAN / Uplink** — źródła Internetu, priorytety, dostępność, wybór i failover, jeśli adapter systemowy to obsługuje.
+4. **LAN / Klienci** — udostępniane interfejsy, widoczne urządzenia, adresacja i stan klientów.
+5. **Routing** — tablice i reguły tras, routing między strefami, NAT i forwarding; kontrolki tylko dla operacji faktycznie dostępnych.
+6. **Firewall** — osobne polityki HOST INPUT/OUTPUT oraz FORWARD między strefami, IPv4/IPv6, reguły i log zdarzeń.
+7. **DNS** — konfiguracja resolvera, AdGuard, statystyki i weryfikacja, kto rzeczywiście korzysta z usługi.
+8. **Połączenia** — kto z kim, kiedy, protokół, interfejs, kierunek, źródło danych i widoczny transfer.
+9. **Zdarzenia** — historia zmian i incydentów, filtrowanie, priorytety, potwierdzanie i szczegóły.
+10. **System** — stan Router Engine, adapterów, root/system access, błędy, kopie konfiguracji i diagnostyka.
+
 ## Przepływy i polityka bezpieczeństwa
 
 Panel powinien osobno modelować:
+- HOST → WAN
+- LAN → WAN
+- LAN ↔ LAN
+- WAN → HOST
+- WAN → LAN
 
-| Przepływ | Znaczenie |
-|---|---|
-| HOST → WAN | ruch aplikacji i usług telefonu |
-| LAN → WAN | forwarding klientów hotspotu / USB |
-| LAN ↔ LAN | ruch pomiędzy segmentami/klientami |
-| WAN → HOST | ruch przychodzący do telefonu |
-| WAN → LAN | ruch przychodzący do klientów |
+Punkt wyjścia polityki: **DEFAULT DENY dla niezamówionego ruchu przychodzącego i forwarding’u**, jawne wyjątki oraz kontrolowane dopuszczanie ruchu ESTABLISHED/RELATED. Ruch wychodzący HOST i LAN wymaga osobnych polityk.
 
-Punkt wyjścia polityki: **DEFAULT DENY dla niezamówionego ruchu przychodzącego i forwarding’u**, jawne wyjątki, oraz kontrolowane dopuszczanie ruchu `ESTABLISHED/RELATED`. Ruch wychodzący HOST i LAN wymaga osobnych polityk — nie wolno zakładać, że jedna reguła obejmuje oba.
+Każda reguła powinna mieć kierunek, strefę/interfejs, źródło i cel, protokół/port (jeśli dostępne), decyzję, właściciela, powód, zakres obowiązywania i informację o poziomie egzekwowania. Nie wolno przedstawiać reguły aplikacyjnej dla dashboardu/Caddy jako systemowego firewalla pakietowego.
 
-Każda reguła powinna mieć: kierunek, strefę/interfejs, źródło i cel, protokół/port (jeśli dostępne), decyzję, właściciela, powód, zakres obowiązywania i informację o poziomie egzekwowania.
+## Root jako docelowe środowisko
 
-## Moduły
+Docelowym wariantem pełnej kontroli jest telefon z rootem lub odpowiednią integracją systemową. Architektura ma jednak zachować czytelny tryb ograniczony dla zwykłej instalacji HomeDroid.
 
-1. **Interface Manager** — wykrywanie interfejsów i mapowanie ich do ról; status, adresy, MTU, liczniki, capabilities.
-2. **Network Controller** — aktywny uplink, priorytety, stan połączeń, przełączanie/failover tylko tam, gdzie API/system pozwala.
-3. **Security Controller** — polityki HOST i forwarding’u; reguły, wyjątki, zdarzenia i tryb obserwacji.
-4. **Live Monitor** — połączenia, transfer, klient, aplikacja, kierunek i historia w zakresie danych udostępnianych przez Androida lub uprawnienia rozszerzone.
-
-## Kontrakt możliwości
-
-Każdy interfejs i funkcja musi jawnie raportować jeden z poziomów:
-
-- **OBSERVE** — można odczytać stan/statystyki.
+Każda funkcja i adapter deklaruje poziom:
+- **OBSERVE** — odczyt stanu/statystyk.
 - **APP API** — operacja dostępna przez publiczne API Androida.
-- **SPECIAL ACCESS** — wymaga zgody użytkownika, VPNService, uprawnienia specjalnego lub roli systemowej.
-- **ROOT / SYSTEM** — wymaga roota albo integracji systemowej.
+- **SPECIAL ACCESS** — wymaga zgody użytkownika, VPNService lub specjalnej roli.
+- **ROOT / SYSTEM** — wymaga roota, uprawnień systemowych lub integracji ROM/OEM.
 - **UNAVAILABLE** — urządzenie/Android nie udostępnia funkcji.
 
-Nie pokazujemy aktywnego przełącznika, jeśli HomeDroid nie ma rzeczywistej ścieżki wykonania. Nie obiecujemy filtrowania klientów hotspotu przez sam `VpnService`: ruch hosta i ruch przekazywany przez tethering to odrębne ścieżki.
+Root nie oznacza bezwarunkowego wykonywania poleceń. Trzeba uwzględnić Android `netd`, Tethering, SELinux i reguły zarządzane przez system. Adapter ma wykrywać środowisko, wykonywać tylko jawnie obsługiwane operacje, sprawdzać rezultat i zapewniać bezpieczne odtworzenie konfiguracji. Nie może bezmyślnie nadpisywać systemowych tabel ani reguł.
+
+## Zdarzenia i powiadomienia
+
+Jedno źródło zdarzeń dla WWW i Androida. Przykładowe klasy:
+- uplink utracony/przywrócony, zmiana aktywnej trasy lub failover;
+- nowe albo znikające urządzenie LAN;
+- odrzucone połączenie, naruszenie polityki lub nietypowy ruch;
+- zmiana konfiguracji, reguły firewalla, DNS lub routingu;
+- awaria Router Engine, adaptera, DNS, DHCP lub innej usługi;
+- utrata dostępu root/system albo zmiana capabilities.
+
+Zdarzenie powinno zawierać stabilny identyfikator, czas, kategorię, poziom ważności, źródło, dotknięty interfejs/strefę, opis, decyzję, dane diagnostyczne i status obsługi. Powiadomienia muszą respektować priorytety i preferencje użytkownika; kliknięcie prowadzi bezpośrednio do szczegółów zdarzenia. Historia zdarzeń pozostaje dostępna w WWW i aplikacji, nawet gdy powiadomienie systemowe zostało pominięte.
+
+## Architektura modułów
+
+- **RouterCore / Control Plane** — wspólny model stref, interfejsów, capabilities, polityk, zdarzeń i operacji.
+- **Interface Manager** — agreguje ConnectivityManager, NetworkInterface, Device i NetworkTools.
+- **Network Controller** — aktywny uplink, priorytety, trasy i failover przez adaptery.
+- **Routing / NAT Adapter** — kontrola routingu, NAT i forwarding w środowisku ROOT/SYSTEM.
+- **Security Controller** — integruje obecny Firewall dla dashboard/Caddy; osobne adaptery dla host VPN i system firewall.
+- **Live Monitor** — wykorzystuje Metrics, proxy counters, NetworkDiscovery i dodatkowe źródła per-UID/flow, z jawnym zakresem widoczności.
+- **DNS Controller** — integruje DnsConfig i AdGuard Home.
+- **Event Service** — normalizacja, historia, filtrowanie i dystrybucja zdarzeń.
+- **Notification Adapter** — powiadomienia Androida i alerty w panelu WWW.
+- **Web API / Android API Client** — wspólny kontrakt dostępu; autoryzacja, sesje i audyt operacji.
+
+## Dostęp i bezpieczeństwo panelu
+
+Panel WWW jest interfejsem administracyjnym do bramy, więc nie może być wystawiony bez ochrony. Wymagane są uwierzytelnianie, role/uprawnienia, ochrona sesji, ochrona przed CSRF i audyt zmian. Dostęp zdalny powinien być świadomie konfigurowany (np. przez zaufany VPN), a nie automatycznie otwierany na WAN. Usługa API nie może przyjmować dowolnych poleceń powłoki z przeglądarki.
 
 ## Tryby pracy
 
 - **OBSERVE** — bez zmiany konfiguracji; inwentaryzacja, monitoring, audyt.
-- **CONTROL** — tylko dostępne i jawnie autoryzowane operacje; każda zmiana walidowana, z wynikiem i możliwością cofnięcia, o ile platforma pozwala.
-
-Awaria HomeDroid nie może być pretekstem do automatycznego otwarcia ruchu. Aplikacja nie powinna modyfikować polityk systemowych, których nie potrafi odtworzyć lub bezpiecznie przywrócić.
-
-## Propozycja nawigacji
-
-- **Przegląd** — stan hosta, WAN, LAN, tryb, alerty.
-- **Interfejsy** — lista wykrytych źródeł i portów z rolą oraz capabilities.
-- **Trasy** — aktywny uplink, priorytety i dostępne opcje.
-- **Klienci** — urządzenia połączone przez hotspot/USB, jeśli Android udostępnia dane.
-- **Firewall** — strefy, polityki, reguły i zdarzenia.
-- **Połączenia** — podgląd ruchu hosta i forwarding’u z oznaczeniem zakresu widoczności.
-- **Zdarzenia** — blokady, nowe interfejsy, zmiany sieci i błędy.
+- **CONTROL** — tylko dostępne i jawnie autoryzowane operacje; każda zmiana walidowana, wykonywana przez adapter, potwierdzana odczytem stanu i zapisywana w dzienniku.
+- **SAFE / RECOVERY** — ograniczony zestaw operacji odzyskiwania, gdy część usług lub łączności jest niedostępna; nie oznacza automatycznego otwarcia ruchu.
 
 ## Kolejność prac
 
-1. Audyt istniejących Network, DNS, Firewall, Device Discovery, ModuleConnection, Wi-Fi repeater i Tailscale.
-2. Spis API, permissions, root/system assumptions oraz realnych możliwości na docelowym Androidzie.
-3. Model danych interfejsów i stref — najpierw tylko odczyt.
-4. Prototyp UI i testy na urządzeniu.
-5. Dopiero potem kontrola wybranych funkcji, po jednej, z testem rollbacku.
+1. Uzgodnić kontrakty RouterCore, modeli i zdarzeń.
+2. Read-only Interface Manager i katalog interfejsów.
+3. Wspólne API oraz integracja widoku WWW i wejścia Android.
+4. Monitoring i Event Service; historia i powiadomienia.
+5. Integracja istniejących DNS, Firewall, Metrics, Discovery i Proxy bez dublowania.
+6. Prototyp adapterów ROOT/SYSTEM: najpierw odczyt i testy, następnie pojedyncze operacje z rollbackiem.
+7. Routing/NAT/firewall i polityki produkcyjne dopiero po testach na docelowym telefonie.
 
 ## Makieta
 
