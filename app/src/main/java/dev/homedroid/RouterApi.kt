@@ -13,13 +13,13 @@ class RouterApi(context: android.content.Context) {
         return when (path.drop(1)) {
             listOf("inventory") -> Response.json(interfaces.snapshot().toJson())
             listOf("interfaces") -> Response.json(
-                JSONObject().put("items", interfaces.snapshot().kernelInterfaces.toJsonArray())
+                JSONObject().put("items", interfaces.snapshot().kernelInterfaces.interfacesToJsonArray())
             )
             listOf("networks") -> Response.json(
-                JSONObject().put("items", interfaces.snapshot().androidNetworks.toJsonArray())
+                JSONObject().put("items", interfaces.snapshot().androidNetworks.networksToJsonArray())
             )
             listOf("capabilities") -> Response.json(
-                JSONObject().put("items", interfaces.snapshot().capabilities.toJsonArray())
+                JSONObject().put("items", interfaces.snapshot().capabilities.capabilitiesToJsonArray())
             )
             else -> Response.error(404, "Unknown Router API resource")
         }
@@ -31,11 +31,11 @@ class RouterApi(context: android.content.Context) {
         .put("sources", JSONArray())
         .put("androidNetworks", androidNetworks.toJsonArray())
         .put("kernelInterfaces", kernelInterfaces.toJsonArray())
-        .put("bindings", bindings.toJsonArray())
+        .put("bindings", bindings.bindingsToJsonArray())
         .put("capabilities", capabilities.toJsonArray())
         .put("warnings", JSONArray(warnings))
 
-    private fun List<RouterCore.AndroidNetwork>.toJsonArray() = JSONArray().also { out ->
+    private fun List<RouterCore.AndroidNetwork>.networksToJsonArray() = JSONArray().also { out ->
         forEach { item ->
             out.put(JSONObject()
                 .put("networkKey", item.networkKey)
@@ -45,8 +45,8 @@ class RouterApi(context: android.content.Context) {
                 .put("isValidated", item.isValidated.jsonValue())
                 .put("isMetered", item.isMetered.jsonValue())
                 .put("isRoaming", item.isRoaming.jsonValue())
-                .put("linkAddresses", item.linkAddresses.toJsonArray())
-                .put("routes", item.routes.toJsonArray())
+                .put("linkAddresses", item.linkAddresses.addressesToJsonArray())
+                .put("routes", item.routes.routesToJsonArray())
                 .put("dnsServers", JSONArray(item.dnsServers))
                 .put("observedAtEpochMs", item.meta.observedAtEpochMs)
                 .put("source", item.meta.component)
@@ -54,7 +54,7 @@ class RouterApi(context: android.content.Context) {
         }
     }
 
-    private fun List<RouterCore.KernelInterface>.toJsonArray() = JSONArray().also { out ->
+    private fun List<RouterCore.KernelInterface>.interfacesToJsonArray() = JSONArray().also { out ->
         forEach { item ->
             out.put(JSONObject()
                 .put("name", item.name)
@@ -64,7 +64,7 @@ class RouterApi(context: android.content.Context) {
                 .put("mtu", item.mtu.jsonValue())
                 .put("rxBytes", item.rxBytes.jsonValue())
                 .put("txBytes", item.txBytes.jsonValue())
-                .put("addresses", item.addresses.toJsonArray())
+                .put("addresses", item.addresses.addressesToJsonArray())
                 .put("observedAtEpochMs", item.meta.observedAtEpochMs)
                 .put("source", item.meta.component)
                 .put("confidence", item.meta.confidence.name))
@@ -72,7 +72,7 @@ class RouterApi(context: android.content.Context) {
     }
 
 
-    private fun List<RouterCore.NetworkRoute>.toJsonArray() = JSONArray().also { out ->
+    private fun List<RouterCore.NetworkRoute>.routesToJsonArray() = JSONArray().also { out ->
         forEach { item ->
             out.put(JSONObject()
                 .put("destination", item.destination)
@@ -81,7 +81,7 @@ class RouterApi(context: android.content.Context) {
         }
     }
 
-    private fun List<RouterCore.InterfaceAddress>.toJsonArray() = JSONArray().also { out ->
+    private fun List<RouterCore.InterfaceAddress>.addressesToJsonArray() = JSONArray().also { out ->
         forEach { item ->
             out.put(JSONObject()
                 .put("address", item.address)
@@ -90,7 +90,7 @@ class RouterApi(context: android.content.Context) {
         }
     }
 
-    private fun List<RouterCore.InterfaceBinding>.toJsonArray() = JSONArray().also { out ->
+    private fun List<RouterCore.InterfaceBinding>.bindingsToJsonArray() = JSONArray().also { out ->
         forEach { item ->
             out.put(JSONObject()
                 .put("physicalSourceId", item.physicalSourceId.jsonValue())
@@ -101,7 +101,7 @@ class RouterApi(context: android.content.Context) {
         }
     }
 
-    private fun List<RouterCore.Capability>.toJsonArray() = JSONArray().also { out ->
+    private fun List<RouterCore.Capability>.capabilitiesToJsonArray() = JSONArray().also { out ->
         forEach { item ->
             out.put(JSONObject()
                 .put("id", item.id)
