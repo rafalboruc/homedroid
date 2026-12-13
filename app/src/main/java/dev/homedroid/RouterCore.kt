@@ -79,6 +79,7 @@ object RouterCore {
         val linkAddresses: List<InterfaceAddress>,
         val dnsServers: List<String>,
         val meta: ObservationMeta,
+        val routes: List<NetworkRoute> = emptyList(),
     ) {
         init {
             require(networkKey.isNotBlank())
@@ -95,10 +96,27 @@ object RouterCore {
         val mtu: Int?,
         val addresses: List<InterfaceAddress>,
         val meta: ObservationMeta,
+        val ifIndex: Int? = null,
+        val rxBytes: Long? = null,
+        val txBytes: Long? = null,
     ) {
         init {
             require(name.isNotBlank())
+            require(ifIndex == null || ifIndex >= 0)
+            require(rxBytes == null || rxBytes >= 0)
+            require(txBytes == null || txBytes >= 0)
             require(mtu == null || mtu > 0)
+        }
+    }
+
+
+    data class NetworkRoute(
+        val destination: String,
+        val gateway: String?,
+        val isDefault: Boolean,
+    ) {
+        init {
+            require(destination.isNotBlank())
         }
     }
 
