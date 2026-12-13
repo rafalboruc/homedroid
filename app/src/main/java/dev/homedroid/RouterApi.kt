@@ -46,6 +46,7 @@ class RouterApi(context: android.content.Context) {
                 .put("isMetered", item.isMetered.jsonValue())
                 .put("isRoaming", item.isRoaming.jsonValue())
                 .put("linkAddresses", item.linkAddresses.toJsonArray())
+                .put("routes", item.routes.toJsonArray())
                 .put("dnsServers", JSONArray(item.dnsServers))
                 .put("observedAtEpochMs", item.meta.observedAtEpochMs)
                 .put("source", item.meta.component)
@@ -59,11 +60,24 @@ class RouterApi(context: android.content.Context) {
                 .put("name", item.name)
                 .put("state", item.state.name)
                 .put("isLoopback", item.isLoopback)
+                .put("ifIndex", item.ifIndex.jsonValue())
                 .put("mtu", item.mtu.jsonValue())
+                .put("rxBytes", item.rxBytes.jsonValue())
+                .put("txBytes", item.txBytes.jsonValue())
                 .put("addresses", item.addresses.toJsonArray())
                 .put("observedAtEpochMs", item.meta.observedAtEpochMs)
                 .put("source", item.meta.component)
                 .put("confidence", item.meta.confidence.name))
+        }
+    }
+
+
+    private fun List<RouterCore.NetworkRoute>.toJsonArray() = JSONArray().also { out ->
+        forEach { item ->
+            out.put(JSONObject()
+                .put("destination", item.destination)
+                .put("gateway", item.gateway.jsonValue())
+                .put("isDefault", item.isDefault))
         }
     }
 
