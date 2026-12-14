@@ -101,6 +101,31 @@ object RouterCore {
         }
     }
 
+    /** Currently tethered downstream interfaces reported by Android's public tethering API. */
+    data class TetheringInventory(
+        val interfaces: List<TetheredInterface>,
+        val observedAtEpochMs: Long,
+        val component: String = "TetheringManager.TetheringEventCallback",
+        val accessLevel: AccessLevel = AccessLevel.APP_API,
+        val confidence: Confidence = Confidence.CONFIRMED,
+    ) {
+        init {
+            require(observedAtEpochMs >= 0)
+            require(component.isNotBlank())
+        }
+    }
+
+    /** Interface name and public tethering type; no role is inferred from the name. */
+    data class TetheredInterface(
+        val type: String,
+        val interfaceName: String,
+    ) {
+        init {
+            require(type.isNotBlank())
+            require(interfaceName.isNotBlank())
+        }
+    }
+
     /** Non-sensitive physical UICC/eUICC metadata. No card or profile identifiers are retained. */
     data class CellularCard(
         val physicalSlotIndex: Int?,
@@ -242,6 +267,7 @@ object RouterCore {
         val warnings: List<String> = emptyList(),
         val capabilities: List<Capability> = emptyList(),
         val cellularHardware: CellularHardware? = null,
+        val tethering: TetheringInventory? = null,
     ) {
         init {
             require(warnings.all { it.isNotBlank() })
