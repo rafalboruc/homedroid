@@ -716,6 +716,24 @@ class RouterInterfaceManager(context: Context) {
             ),
             if (cellularSubscriptionFeatureSupported && appContext.checkSelfPermission(android.Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED)
                 RouterCore.Capability(
+                    id = "cellular.defaults.read",
+                    operation = "cellular.defaults.read",
+                    accessLevel = RouterCore.AccessLevel.USER_CONSENT,
+                    available = true,
+                    adapterId = adapter,
+                    verifiedAtEpochMs = now
+                )
+            else RouterCore.Capability(
+                id = "cellular.defaults.read",
+                operation = "cellular.defaults.read",
+                accessLevel = RouterCore.AccessLevel.UNAVAILABLE,
+                available = false,
+                reason = if (!cellularSubscriptionFeatureSupported) "This device does not expose telephony subscriptions." else "Grant READ_PHONE_STATE to inspect default DATA, VOICE and SMS subscriptions.",
+                adapterId = adapter,
+                verifiedAtEpochMs = now
+            ),
+            if (cellularSubscriptionFeatureSupported && appContext.checkSelfPermission(android.Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED)
+                RouterCore.Capability(
                     id = "cellular.subscriptions.read",
                     operation = "cellular.subscriptions.read",
                     accessLevel = RouterCore.AccessLevel.USER_CONSENT,
