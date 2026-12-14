@@ -86,37 +86,61 @@ class RouterCoreTest {
         )
     }
 
-    @Test fun cellularServiceStatesAreNormalizedWithoutLocationDetails() {
+    @Test fun cellularServiceStateIsNormalizedAndRadioPowerOffIsExplicit() {
         assertEquals("IN_SERVICE", cellularServiceStateName(android.telephony.ServiceState.STATE_IN_SERVICE))
         assertEquals("OUT_OF_SERVICE", cellularServiceStateName(android.telephony.ServiceState.STATE_OUT_OF_SERVICE))
         assertEquals("EMERGENCY_ONLY", cellularServiceStateName(android.telephony.ServiceState.STATE_EMERGENCY_ONLY))
         assertEquals("POWER_OFF", cellularServiceStateName(android.telephony.ServiceState.STATE_POWER_OFF))
         assertEquals("UNKNOWN", cellularServiceStateName(-1))
-        assertEquals("IN_SERVICE", cellularRegistrationStateName(android.telephony.ServiceState.STATE_IN_SERVICE))
-        assertEquals("UNKNOWN", cellularRegistrationStateName(-1))
+
+        val poweredOff = cellularSourceFromFeature(
+            supported = true,
+            dataEnabled = false,
+            now = 100,
+            serviceState = "POWER_OFF",
+            emergencyOnly = false,
+        )
+        assertEquals(RouterCore.RadioState.DISABLED, poweredOff!!.radioState)
     }
 
-    @Test fun cellularSourceCarriesRegistrationAndNetworkTechnologySeparately() {
+    @Test fun cellularSourceCarriesPublicServiceAndDataTelemetrySeparately() {
         val source = cellularSourceFromFeature(
             supported = true,
             dataEnabled = true,
             now = 100,
             serviceState = "IN_SERVICE",
-            voiceRegistrationState = "IN_SERVICE",
-            dataRegistrationState = "IN_SERVICE",
+            isRoaming = false,
+            operatorName = "Example Operator",
             emergencyOnly = false,
+            dataConnectionState = "CONNECTED",
+            dataConnectionAllowed = true,
+            dataActivity = "INOUT",
             dataNetworkType = 20,
             dataNetworkTypeName = "NR",
         )
 
         assertNotNull(source)
         assertEquals("IN_SERVICE", source!!.serviceState)
-        assertEquals("IN_SERVICE", source.voiceRegistrationState)
-        assertEquals("IN_SERVICE", source.dataRegistrationState)
+        assertEquals(false, source.isRoaming)
+        assertEquals("Example Operator", source.operatorName)
         assertEquals(false, source.emergencyOnly)
+        assertEquals("CONNECTED", source.dataConnectionState)
+        assertEquals(true, source.dataConnectionAllowed)
+        assertEquals("INOUT", source.dataActivity)
         assertEquals(20, source.dataNetworkType)
         assertEquals("NR", source.dataNetworkTypeName)
         assertEquals(RouterCore.RadioState.UNKNOWN, source.radioState)
+    }
+
+    @Test fun cellularDataConnectionAndActivityStatesAreNormalized() {
+        assertEquals("DISCONNECTED", cellularDataConnectionStateName(android.telephony.TelephonyManager.DATA_DISCONNECTED))
+        assertEquals("CONNECTING", cellularDataConnectionStateName(android.telephony.TelephonyManager.DATA_CONNECTING))
+        assertEquals("CONNECTED", cellularDataConnectionStateName(android.telephony.TelephonyManager.DATA_CONNECTED))
+        assertEquals("SUSPENDED", cellularDataConnectionStateName(android.telephony.TelephonyManager.DATA_SUSPENDED))
+        assertEquals("UNKNOWN", cellularDataConnectionStateName(-1))
+        assertEquals("NONE", cellularDataActivityName(android.telephony.TelephonyManager.DATA_ACTIVITY_NONE))
+        assertEquals("INOUT", cellularDataActivityName(android.telephony.TelephonyManager.DATA_ACTIVITY_INOUT))
+        assertEquals("UNKNOWN", cellularDataActivityName(-1))
     }
 
     @Test fun wifiRadioStateMapsAndroidPlatformStates() {
