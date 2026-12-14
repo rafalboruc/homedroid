@@ -43,6 +43,7 @@ class RouterApi(context: android.content.Context) {
                 .put("label", item.label.jsonValue())
                 .put("isSupported", item.isSupported.jsonValue())
                 .put("radioState", item.radioState?.name.jsonValue())
+                .put("dataEnabled", item.dataEnabled.jsonValue())
                 .put("observedAtEpochMs", item.meta.observedAtEpochMs)
                 .put("source", item.meta.component)
                 .put("accessLevel", item.meta.accessLevel.name)
