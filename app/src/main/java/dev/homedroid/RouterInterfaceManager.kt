@@ -162,7 +162,7 @@ class RouterInterfaceManager(context: Context) {
                     emergencyOnly = state.isEmergencyOnly
                 }
                 dataNetworkType = telephony.dataNetworkType
-                dataNetworkTypeName = dataNetworkType?.let(TelephonyManager::getNetworkTypeName)
+                dataNetworkTypeName = dataNetworkType?.let { TelephonyManager.getNetworkTypeName(it) }
             }.onFailure {
                 warnings += "Cellular service state unavailable: ${it.javaClass.simpleName}"
             }
