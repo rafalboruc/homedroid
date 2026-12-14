@@ -1153,6 +1153,26 @@ html[data-skin^="el-capitane"] * { scrollbar-width: thin; scrollbar-color: color
 .router-selection-list{display:grid;gap:0}
 .router-selection{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid var(--line)}
 .router-selection:last-child{border-bottom:0}
+.router-traffic{margin:14px 0 16px;padding:14px;border:1px solid var(--line);border-radius:var(--r-md);background:var(--surface-2)}
+.router-traffic-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.router-traffic-title{font-size:.82rem;font-weight:650;letter-spacing:.02em}
+.router-traffic-live{display:inline-flex;align-items:center;gap:7px;color:var(--muted);font-size:.72rem;font-weight:650;letter-spacing:.06em;text-transform:uppercase}
+.router-traffic-dot{width:7px;height:7px;border-radius:50%;background:var(--muted);transition:background .2s,box-shadow .2s}
+.router-traffic.is-active .router-traffic-dot{background:#20a878;box-shadow:0 0 0 4px color-mix(in srgb,#20a878 16%,transparent)}
+@media(prefers-reduced-motion:no-preference){.router-traffic.is-active .router-traffic-dot{animation:router-traffic-pulse 1.4s ease-in-out infinite}}
+@keyframes router-traffic-pulse{50%{box-shadow:0 0 0 7px color-mix(in srgb,#20a878 0%,transparent)}}
+.router-traffic-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.router-traffic-side{min-width:0;padding:12px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--surface)}
+.router-traffic-side.rx{--traffic-color:#3989df}
+.router-traffic-side.tx{--traffic-color:#20a878}
+.router-traffic-label{display:flex;align-items:center;gap:7px;color:var(--muted);font-size:.72rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+.router-traffic-arrow{font-size:1rem;color:var(--traffic-color)}
+.router-traffic-total{display:block;margin-top:8px;font-size:clamp(1.05rem,2.4vw,1.35rem);font-weight:720;line-height:1.2;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.router-traffic-rate{display:block;margin-top:5px;color:var(--traffic-color);font-size:.92rem;font-weight:680;font-variant-numeric:tabular-nums}
+.router-traffic-caption{display:block;margin-top:2px;color:var(--muted);font-size:.68rem}
+.router-traffic-spark{display:flex;align-items:end;gap:3px;height:25px;margin-top:10px;overflow:hidden}
+.router-traffic-spark span{display:block;flex:1;min-width:2px;height:var(--bar-height,8%);border-radius:2px 2px 0 0;background:var(--traffic-color);opacity:.72;transition:height .25s ease}
+@media(max-width:420px){.router-traffic{padding:10px}.router-traffic-grid{gap:7px}.router-traffic-side{padding:9px}.router-traffic-total{font-size:1rem}}
 </style>
 </head>
 <body>
@@ -2391,6 +2411,7 @@ function route() {
   if (tab === 'camera' && t !== 'camera') { stopListening(); closeLive(); }
   if (tab === 'cameras' && t !== 'cameras') stopWall();
   tab = t in POLL ? t : 'overview';
+  if (tab !== 'router') stopRouterTrafficPolling();
   if (tab === 'settings') { settingsLoaded = false; settingsDirty.clear(); $('#settingsMessage').textContent = ''; }
   $$('[data-tab]').forEach(a => a.dataset.tab === tab ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   $('.nav a[aria-current="page"]')?.scrollIntoView({block: 'nearest'});
@@ -2443,13 +2464,13 @@ async function refresh() {
   const ms = (busyJob || (tab === 'modules' && modules?.updateChecking)) && tab !== 'files' ? 1500 : POLL[tab];
   if (ms) pollTimer = setTimeout(refresh, ms);
 }
-document.addEventListener('visibilitychange', () => { if (document.hidden) clearTimeout(pollTimer); else refresh(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { clearTimeout(pollTimer); stopRouterTrafficPolling(); } else refresh(); });
 
 function showLogin() {
   setSidebar(false, false);
   stopListening(); settingsLoaded = false; modCheckedNode = Symbol();
   ['#currentPassword', '#newPassword', '#confirmPassword'].forEach(id => $(id).value = '');
-  authed = false; clearTimeout(pollTimer);
+  authed = false; clearTimeout(pollTimer); stopRouterTrafficPolling();
   $('#appView').classList.add('hidden'); $('#loginView').classList.remove('hidden');
   $('#password').focus();
 }
@@ -7431,7 +7452,7 @@ const routerCopy = {
     concurrency:'STA + hotspot concurrency', standards:'Wi-Fi standards reported by Android',
     apiCaveat:'False means the Android API reports unsupported; vendor and driver support has not been independently verified.',
     readAvailable:'Available to read', notAvailable:'Unavailable', access:'Access', noWarnings:'No warnings reported.',
-    observed:'Observed', traffic:'Interface traffic (cumulative)', rx:'RX', tx:'TX', rxTx:'Android TrafficStats counters are partial; availability depends on the interface.', none:'None reported',
+    observed:'Observed', traffic:'Live interface traffic', rx:'RX · Received', tx:'TX · Sent', total:'Cumulative total', speed:'Current rate', live:'Live', idle:'Idle', waiting:'Waiting for sample', delayed:'Update delayed', rxTx:'Android TrafficStats counters are partial; availability depends on the interface.', none:'None reported',
   },
   pl: {
     title:'Router', subtitle:'Odczyt sprzętu sieciowego, sieci Androida i rzeczywistych możliwości telefonu — bez zmian konfiguracji.',
@@ -7450,7 +7471,7 @@ const routerCopy = {
     concurrency:'Jednoczesna praca STA + hotspot', standards:'Standardy Wi-Fi zgłoszone przez Androida',
     apiCaveat:'Wartość „Nie” pochodzi z API Androida; obsługa przez producenta i sterownik nie została niezależnie zweryfikowana.',
     readAvailable:'Odczyt dostępny', notAvailable:'Niedostępne', access:'Poziom dostępu', noWarnings:'Brak zgłoszonych ostrzeżeń.',
-    observed:'Odczytano', traffic:'Ruch interfejsu (narastająco)', rx:'RX', tx:'TX', rxTx:'Liczniki Android TrafficStats są częściowe; dostępność zależy od interfejsu.', none:'Brak danych',
+    observed:'Odczytano', traffic:'Ruch interfejsu · na żywo', rx:'RX · Odbiór', tx:'TX · Wysyłanie', total:'Łącznie', speed:'Aktualna prędkość', live:'Na żywo', idle:'Bezczynny', waiting:'Oczekiwanie na próbkę', delayed:'Opóźniona aktualizacja', rxTx:'Liczniki Android TrafficStats są częściowe; dostępność zależy od interfejsu.', none:'Brak danych',
   },
 };
 const routerText = () => routerCopy[moduleConnectionLocale()] || routerCopy.en;
@@ -7468,6 +7489,20 @@ function routerFormatBytes(value) {
   while (amount >= 1024 && unit < units.length - 1) { amount /= 1024; unit++; }
   return (unit === 0 ? Math.round(amount) : amount.toFixed(1))+' '+units[unit];
 }
+function routerFormatRate(value) {
+  if (value == null || !Number.isFinite(value) || value < 0) return '—';
+  const units = ['B/s','KiB/s','MiB/s','GiB/s'];
+  let amount = value, unit = 0;
+  while (amount >= 1024 && unit < units.length - 1) { amount /= 1024; unit++; }
+  return (unit === 0 ? amount.toFixed(0) : amount.toFixed(1))+' '+units[unit];
+}
+const routerTrafficSamples = new Map();
+const routerTrafficHistory = new Map();
+let routerTrafficTimer = 0, routerTrafficInFlight = false;
+function routerTrafficSpark(history) {
+  const max = Math.max(1, ...history);
+  return history.map(value => '<span style="--bar-height:'+Math.max(7,Math.round(value/max*100))+'%"></span>').join('');
+}
 function routerNetworkCard(n,d,c) {
   const netdev = d.kernelInterfaces.find(x => x.name === n.interfaceName);
   const addresses = n.linkAddresses && n.linkAddresses.length ? n.linkAddresses : (netdev ? netdev.addresses : []);
@@ -7481,9 +7516,18 @@ function routerNetworkCard(n,d,c) {
     '<div><span class="hint">'+esc(c.mtu)+'</span><b>'+(netdev && netdev.mtu != null ? netdev.mtu : '—')+'</b></div>'+
     '<div><span class="hint">'+esc(c.validated)+'</span><b>'+esc(routerBool(n.isValidated,c))+'</b></div>'+
     '<div><span class="hint">'+esc(n.isMetered === true ? c.metered : n.isMetered === false ? c.unmetered : c.unknown)+'</span><b>'+esc(routerBool(n.isMetered,c))+'</b></div></div>'+
-    '<div class="hint">'+esc(c.traffic)+': <span class="mono">'+
-      esc(c.rx)+' '+esc(routerFormatBytes(netdev && netdev.rxBytes))+' · '+
-      esc(c.tx)+' '+esc(routerFormatBytes(netdev && netdev.txBytes))+'</span></div>'+
+    (netdev ? '<section class="router-traffic" data-traffic-interface="'+esc(netdev.name)+'">'+
+      '<div class="router-traffic-head"><span class="router-traffic-title">'+esc(c.traffic)+'</span>'+
+      '<span class="router-traffic-live"><i class="router-traffic-dot"></i><span data-traffic-status>'+esc(c.waiting)+'</span></span></div>'+
+      '<div class="router-traffic-grid">'+
+      '<div class="router-traffic-side rx"><div class="router-traffic-label"><span class="router-traffic-arrow">↓</span>'+esc(c.rx)+'</div>'+
+      '<b class="router-traffic-total" data-traffic-rx-total>'+esc(routerFormatBytes(netdev.rxBytes))+'</b>'+
+      '<span class="router-traffic-rate" data-traffic-rx-rate>—</span><span class="router-traffic-caption">'+esc(c.total)+' · '+esc(c.speed)+'</span>'+
+      '<div class="router-traffic-spark" data-traffic-rx-spark aria-hidden="true"></div></div>'+
+      '<div class="router-traffic-side tx"><div class="router-traffic-label"><span class="router-traffic-arrow">↑</span>'+esc(c.tx)+'</div>'+
+      '<b class="router-traffic-total" data-traffic-tx-total>'+esc(routerFormatBytes(netdev.txBytes))+'</b>'+
+      '<span class="router-traffic-rate" data-traffic-tx-rate>—</span><span class="router-traffic-caption">'+esc(c.total)+' · '+esc(c.speed)+'</span>'+
+      '<div class="router-traffic-spark" data-traffic-tx-spark aria-hidden="true"></div></div></div></section>' : '')+
     '<div class="hint">'+esc(c.address)+': <span class="mono">'+(addresses || []).map(x => esc(x.address)+(x.prefixLength == null ? '' : '/'+x.prefixLength)).join(' · ')+'</span></div>'+
     '<div class="hint">'+esc(c.gateway)+': <span class="mono">'+defaults.map(x => esc(x.gateway || 'on-link')+' ('+esc(x.destination)+')').join(' · ')+'</span></div>'+
     '<div class="hint">'+esc(c.dns)+': <span class="mono">'+(n.dnsServers || []).map(esc).join(' · ')+'</span></div>'+
@@ -7502,6 +7546,79 @@ async function patchRouterContent(target, html) {
     else target.appendChild(fresh);
   }
   while (target.children.length > nextChildren.length) target.lastElementChild.remove();
+}
+function stopRouterTrafficPolling(reset = true) {
+  clearTimeout(routerTrafficTimer);
+  routerTrafficTimer = 0;
+  if (reset) {
+    routerTrafficSamples.clear();
+    routerTrafficHistory.clear();
+  }
+}
+function updateRouterTraffic(data) {
+  const now = performance.now();
+  const c = routerText();
+  const seen = new Set();
+  for (const item of data.items || []) {
+    const name = item.name;
+    if (!name) continue;
+    seen.add(name);
+    const previous = routerTrafficSamples.get(name);
+    const elapsed = previous ? (now - previous.at) / 1000 : 0;
+    const rx = item.rxBytes == null ? null : Number(item.rxBytes);
+    const tx = item.txBytes == null ? null : Number(item.txBytes);
+    const rxRate = previous && elapsed > 0 && rx != null && previous.rx != null && rx >= previous.rx
+      ? (rx - previous.rx) / elapsed : null;
+    const txRate = previous && elapsed > 0 && tx != null && previous.tx != null && tx >= previous.tx
+      ? (tx - previous.tx) / elapsed : null;
+    routerTrafficSamples.set(name, {at:now, rx, tx});
+    const oldHistory = routerTrafficHistory.get(name) || {rx:[],tx:[]};
+    const history = {
+      rx: [...oldHistory.rx, rxRate == null ? 0 : rxRate].slice(-18),
+      tx: [...oldHistory.tx, txRate == null ? 0 : txRate].slice(-18)
+    };
+    routerTrafficHistory.set(name, history);
+    document.querySelectorAll('[data-traffic-interface]').forEach(card => {
+      if (card.dataset.trafficInterface !== name) return;
+      const set = (selector, value) => {
+        const element = card.querySelector(selector);
+        if (element) element.textContent = value;
+      };
+      set('[data-traffic-rx-total]', routerFormatBytes(rx));
+      set('[data-traffic-tx-total]', routerFormatBytes(tx));
+      set('[data-traffic-rx-rate]', routerFormatRate(rxRate));
+      set('[data-traffic-tx-rate]', routerFormatRate(txRate));
+      const rxSpark = card.querySelector('[data-traffic-rx-spark]');
+      const txSpark = card.querySelector('[data-traffic-tx-spark]');
+      if (rxSpark) rxSpark.innerHTML = routerTrafficSpark(history.rx);
+      if (txSpark) txSpark.innerHTML = routerTrafficSpark(history.tx);
+      const active = (rxRate || 0) + (txRate || 0) >= 16;
+      card.classList.toggle('is-active', active);
+      set('[data-traffic-status]', active ? c.live : c.idle);
+    });
+  }
+}
+async function pollRouterTraffic() {
+  if (!authed || tab !== 'router' || document.hidden) {
+    stopRouterTrafficPolling();
+    return;
+  }
+  if (routerTrafficInFlight) return;
+  routerTrafficInFlight = true;
+  try {
+    const sample = await api('router/v1/traffic');
+    if (authed && tab === 'router' && !document.hidden) updateRouterTraffic(sample);
+  } catch (_) {
+    document.querySelectorAll('[data-traffic-status]').forEach(el => { el.textContent = routerText().delayed; });
+  } finally {
+    routerTrafficInFlight = false;
+    if (authed && tab === 'router' && !document.hidden) {
+      routerTrafficTimer = setTimeout(pollRouterTraffic, 1000);
+    }
+  }
+}
+function startRouterTrafficPolling() {
+  if (!routerTrafficTimer && !routerTrafficInFlight) pollRouterTraffic();
 }
 async function renderRouter() {
   const target = node, c = routerText();
@@ -7575,6 +7692,7 @@ async function renderRouter() {
       '<div class="card pad" style="margin-top:16px"><div class="job-head"><h2 class="grow">'+esc(c.warnings)+'</h2><span class="badge plain">'+(d.warnings || []).length+'</span></div>'+
       ((d.warnings || []).map(x => '<p class="hint">'+esc(x)+'</p>').join('') || '<p class="hint">'+esc(c.noWarnings)+'</p>')+
       '<p class="hint">'+esc(c.observed)+': '+esc(new Date(d.observedAtEpochMs).toLocaleString())+' · '+esc(d.confidence || '—')+'</p><p class="hint">'+esc(c.rxTx)+'</p></div>');
+    startRouterTrafficPolling();
   } catch (e) {
     if (target !== node || tab !== 'router') return;
     setHTML($('#routerContent'), errCard(e));
