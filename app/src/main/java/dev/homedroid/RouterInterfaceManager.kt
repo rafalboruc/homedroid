@@ -1,7 +1,9 @@
 package dev.homedroid
 
 import android.content.Context
+import android.content.pm.PackageManager
 import android.net.ConnectivityManager
+import android.net.wifi.WifiManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.os.Build
@@ -84,6 +86,7 @@ class RouterInterfaceManager(context: Context) {
             warnings += "Kernel interface inventory incomplete: ${it.javaClass.simpleName}"
         }.getOrDefault(emptyList())
 
+        val sources = listOf(readWifiSource(now, warnings))
         val bindings = buildInterfaceBindings(networks, interfaces)
 
         val meta = RouterCore.ObservationMeta(
@@ -94,13 +97,48 @@ class RouterInterfaceManager(context: Context) {
         )
 
         return RouterCore.Inventory(
-            sources = emptyList(), // No reliable physical-source inventory is exposed here.
+            sources = sources,
             androidNetworks = networks,
             kernelInterfaces = interfaces,
             bindings = bindings,
             meta = meta,
             warnings = warnings,
             capabilities = capabilities(now)
+        )
+    }
+
+    private fun readWifiSource(
+        now: Long,
+        warnings: MutableList<String>,
+    ): RouterCore.PhysicalSource {
+        val supported = runCatching {
+            appContext.packageManager.hasSystemFeature(PackageManager.FEATURE_WIFI)
+        }.onFailure {
+            warnings += "Wi-Fi feature status unavailable: ${it.javaClass.simpleName}"
+        }.getOrNull()
+
+        val radioState = runCatching {
+            appContext.getSystemService(WifiManager::class.java)
+                ?.wifiState
+                ?.let(::wifiRadioStateFromPlatformState)
+                ?: RouterCore.RadioState.UNKNOWN
+        }.onFailure {
+            warnings += "Wi-Fi radio state unavailable: ${it.javaClass.simpleName}"
+        }.getOrDefault(RouterCore.RadioState.UNKNOWN)
+
+        return RouterCore.PhysicalSource(
+            id = "wifi-radio",
+            kind = RouterCore.SourceKind.WIFI,
+            label = "Wi-Fi radio",
+            meta = RouterCore.ObservationMeta(
+                observedAtEpochMs = now,
+                component = "WifiManager",
+                accessLevel = RouterCore.AccessLevel.APP_API,
+                confidence = if (supported != null && radioState != RouterCore.RadioState.UNKNOWN)
+                    RouterCore.Confidence.CONFIRMED else RouterCore.Confidence.PROBABLE,
+            ),
+            isSupported = supported,
+            radioState = radioState,
         )
     }
 
@@ -192,6 +230,7 @@ class RouterInterfaceManager(context: Context) {
             available("interfaces.read"),
             available("routes.read"),
             available("dns.read"),
+            available("wifi.radio.read"),
             unavailable("routes.apply", "The current adapter is read-only."),
             unavailable("firewall.rules.apply", "System packet filtering is not implemented."),
             unavailable("nat.configure", "NAT configuration is not implemented."),
@@ -204,6 +243,15 @@ class RouterInterfaceManager(context: Context) {
         is Inet6Address -> RouterCore.AddressFamily.IPV6
         else -> RouterCore.AddressFamily.UNKNOWN
     }
+}
+
+
+internal fun wifiRadioStateFromPlatformState(state: Int): RouterCore.RadioState = when (state) {
+    WifiManager.WIFI_STATE_ENABLED -> RouterCore.RadioState.ENABLED
+    WifiManager.WIFI_STATE_DISABLED -> RouterCore.RadioState.DISABLED
+    WifiManager.WIFI_STATE_ENABLING -> RouterCore.RadioState.ENABLING
+    WifiManager.WIFI_STATE_DISABLING -> RouterCore.RadioState.DISABLING
+    else -> RouterCore.RadioState.UNKNOWN
 }
 
 
