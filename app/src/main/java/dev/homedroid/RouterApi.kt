@@ -1,11 +1,18 @@
 package dev.homedroid
 
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import org.json.JSONArray
 import org.json.JSONObject
+import java.net.Inet6Address
+import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.net.SocketTimeoutException
 
 /** Authenticated, read-only HTTP projection of the shared RouterCore inventory. */
 class RouterApi(context: android.content.Context) {
-    private val interfaces = RouterInterfaceManager(context)
+    private val appContext = context.applicationContext
+    private val interfaces = RouterInterfaceManager(appContext)
 
     fun handle(request: Request, path: List<String>): Response {
         if (request.method != "GET") return Response.error(405, "Router inventory API is read-only")
@@ -21,6 +28,7 @@ class RouterApi(context: android.content.Context) {
             listOf("capabilities") -> Response.json(
                 JSONObject().put("items", interfaces.snapshot().capabilities.capabilitiesToJsonArray())
             )
+            listOf("diagnostics", "ipv6") -> ipv6Diagnostic()
             else -> Response.error(404, "Unknown Router API resource")
         }
     }
@@ -38,6 +46,90 @@ class RouterApi(context: android.content.Context) {
         .put("tethering", tethering?.toJson() ?: JSONObject.NULL)
         .put("localNetworkAccess", localNetworkAccess?.toJson() ?: JSONObject.NULL)
         .put("warnings", JSONArray(warnings))
+
+    /**
+     * One-shot IPv6 TCP diagnostic bound to the Android Network owning rmnet1.
+     * This observes connectivity only; it does not change routing or network settings.
+     */
+    private fun ipv6Diagnostic(): Response {
+        val out = JSONObject()
+            .put("interface", "rmnet1")
+            .put("target", "2606:4700:4700::1111")
+            .put("port", 443)
+            .put("timeoutMs", 3000)
+
+        val connectivity = runCatching {
+            appContext.getSystemService(ConnectivityManager::class.java)
+        }.getOrNull() ?: return Response.json(out.put("networkStatus", "UNAVAILABLE"))
+
+        val network = try {
+            connectivity.allNetworks.firstOrNull { candidate ->
+                connectivity.getLinkProperties(candidate)?.interfaceName == "rmnet1"
+            }
+        } catch (e: Exception) {
+            return Response.json(out
+                .put("networkStatus", "ERROR")
+                .put("error", "Network inventory: ${e.javaClass.simpleName}"))
+        }
+
+        if (network == null) {
+            return Response.json(out.put("networkStatus", "NOT_FOUND"))
+        }
+
+        out.put("networkStatus", "FOUND")
+            .put("networkKey", "android-network-${network.hashCode().toUInt().toString(16)}")
+            .put("isActiveNetwork", connectivity.activeNetwork == network)
+
+        val links = runCatching { connectivity.getLinkProperties(network) }.getOrNull()
+        val capabilities = runCatching { connectivity.getNetworkCapabilities(network) }.getOrNull()
+
+        out.put("linkPropertiesAvailable", links != null)
+            .put("internetCapability", capabilities?.hasCapability(
+                NetworkCapabilities.NET_CAPABILITY_INTERNET) ?: JSONObject.NULL)
+            .put("validatedCapability", capabilities?.hasCapability(
+                NetworkCapabilities.NET_CAPABILITY_VALIDATED) ?: JSONObject.NULL)
+
+        val ipv6Addresses = links?.linkAddresses.orEmpty()
+            .mapNotNull { it.address as? Inet6Address }
+            .map { it.hostAddress }
+        out.put("ipv6Addresses", JSONArray(ipv6Addresses))
+
+        val socket = try {
+            network.socketFactory.createSocket()
+        } catch (e: Exception) {
+            return Response.json(out
+                .put("socketStatus", "ERROR")
+                .put("socketError", "${e.javaClass.simpleName}: ${e.message.orEmpty().take(180)}")
+                .put("connectStatus", "NOT_ATTEMPTED"))
+        }
+
+        out.put("socketStatus", "CREATED")
+        val targetBytes = byteArrayOf(
+            0x26, 0x06, 0x47, 0x00, 0x47, 0x00, 0x00, 0x00,
+            0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x11, 0x11
+        )
+        val startedAt = System.nanoTime()
+
+        try {
+            val target = InetAddress.getByAddress(targetBytes)
+            socket.connect(InetSocketAddress(target, 443), 3000)
+            out.put("connectStatus", "CONNECTED")
+                .put("connectTimeMs", (System.nanoTime() - startedAt) / 1_000_000)
+                .put("remoteAddress", socket.inetAddress?.hostAddress ?: JSONObject.NULL)
+        } catch (e: SocketTimeoutException) {
+            out.put("connectStatus", "TIMEOUT")
+                .put("connectTimeMs", (System.nanoTime() - startedAt) / 1_000_000)
+                .put("connectError", e.javaClass.simpleName)
+        } catch (e: Exception) {
+            out.put("connectStatus", "ERROR")
+                .put("connectTimeMs", (System.nanoTime() - startedAt) / 1_000_000)
+                .put("connectError", "${e.javaClass.simpleName}: ${e.message.orEmpty().take(180)}")
+        } finally {
+            runCatching { socket.close() }
+        }
+
+        return Response.json(out)
+    }
 
     private fun RouterCore.WifiHardware.toJson() = JSONObject()
         .put("band24GhzSupported", band24GhzSupported.jsonValue())
