@@ -108,28 +108,11 @@ class LockActivity : Activity() {
         if (wait > 0) ui.postDelayed({ refresh() }, 1000)
     }
 
-    /**
-     * Android 8 has no BiometricPrompt and so no system dialog: the PIN pad stays up and a touch
-     * on the sensor unlocks, the way the lock screen worked before Android 9.
-     */
-    @Suppress("DEPRECATION")
-    private fun fingerprint(signal: CancellationSignal) {
-        val fm = getSystemService(Context.FINGERPRINT_SERVICE) as? android.hardware.fingerprint.FingerprintManager
-        if (fm == null) { cancel = null; return }
-        fm.authenticate(null, signal, 0, object : android.hardware.fingerprint.FingerprintManager.AuthenticationCallback() {
-            override fun onAuthenticationSucceeded(result: android.hardware.fingerprint.FingerprintManager.AuthenticationResult) {
-                cancel = null
-                AppLock.unlockedByBiometric(this@LockActivity)
-                done()
-            }
-            override fun onAuthenticationError(code: Int, text: CharSequence) { cancel = null }
-        }, Handler(Looper.getMainLooper()))
-    }
 
     private fun biometric() {
         if (cancel != null) return
         val signal = CancellationSignal().also { cancel = it }
-        if (Build.VERSION.SDK_INT < 28) return fingerprint(signal)
+        if (Build.VERSION.SDK_INT < 28) { cancel = null; return }
         val executor = mainExecutor
         BiometricPrompt.Builder(this)
             .setTitle(getString(R.string.lock_biometric_title))
