@@ -7687,7 +7687,7 @@ async function renderRouter() {
     const networkCards = (d.androidNetworks || []).map(n => {
       const transport = String((n.transports || [])[0] || '').toUpperCase();
       let label = n.interfaceName || n.networkKey;
-      if (transport === 'CELLULAR') { const ordinal = (cellularOrdinals.get(transport) || 0) + 1; cellularOrdinals.set(transport, ordinal); label = ordinal === 1 ? c.sim1 : ordinal === 2 ? c.sim2 : c.sim+' '+ordinal; }
+      if (transport === 'CELLULAR') { const ordinal = (cellularOrdinals.get(transport) || 0) + 1; cellularOrdinals.set(transport, ordinal); label = ordinal === 1 ? c.sim1 : c.cellular+' · '+ordinal; }
       else if (transport === 'WIFI') label = tethered.some(x => x.interfaceName === n.interfaceName) ? c.wifiAp : c.wifiName;
       else if (transport === 'BLUETOOTH') label = c.bluetoothName;
       else if (transport === 'ETHERNET') label = c.ethernetName;
