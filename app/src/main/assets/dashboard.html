@@ -7492,6 +7492,7 @@ const routerCopy = {
     apiCaveat:'False means the Android API reports unsupported; vendor and driver support has not been independently verified.', capInternet:'Internet',capValidated:'Validated',capNotRoaming:'Not roaming',capNotRestricted:'Not restricted',capForeground:'Foreground',capNotVpn:'Not VPN',capNotMetered:'Unmetered',capTrusted:'Trusted',capNotCongested:'Not congested',capNotSuspended:'Not suspended',otherRoutes:'Other routes',
     readAvailable:'Available to read', notAvailable:'Unavailable', access:'Access', noWarnings:'No warnings reported.',
     observed:'Observed', traffic:'Live interface traffic', rx:'RX · Received', tx:'TX · Sent', total:'Cumulative total', speed:'Current rate', live:'Live', idle:'Idle', waiting:'Waiting for sample', delayed:'Update delayed', rxTx:'Android TrafficStats counters are partial; availability depends on the interface.', none:'None reported',
+    controlAvailability:'Control availability · read only', controlReadOnly:'No operation is executed by this assessment.', controlLoadFailed:'Control availability could not be read.', controlWifiSta:'Wi-Fi client', controlWifiAp:'Wi-Fi hotspot', controlSupported:'Permission path detected', controlUserAction:'System settings required', controlPermission:'Special access required', controlUnavailable:'Not available on this Android version', controlExecution:'Execution path', controlPermissionName:'Access', controlWriteSettings:'Allow modify system settings', controlTetherPrivileged:'Privileged tethering access', controlInventoryApi:'Tethering inventory API', controlControlApi:'Tethering control API', controlYes:'Available', controlNo:'Unavailable', controlContext:'App permissions and ownership',
   },
   pl: {
     title:'Router', subtitle:'Odczyt sprzętu sieciowego, sieci Androida i rzeczywistych możliwości telefonu — bez zmian konfiguracji.',
@@ -7512,6 +7513,7 @@ const routerCopy = {
     apiCaveat:'Wartość „Nie” pochodzi z API Androida; obsługa przez producenta i sterownik nie została niezależnie zweryfikowana.', capInternet:'Internet',capValidated:'Zweryfikowana',capNotRoaming:'Bez roamingu',capNotRestricted:'Bez ograniczeń',capForeground:'Na pierwszym planie',capNotVpn:'Nie jest VPN',capNotMetered:'Nietaryfowa',capTrusted:'Zaufana',capNotCongested:'Bez przeciążenia',capNotSuspended:'Nie wstrzymana',otherRoutes:'Pozostałe trasy',
     readAvailable:'Odczyt dostępny', notAvailable:'Niedostępne', access:'Poziom dostępu', noWarnings:'Brak zgłoszonych ostrzeżeń.',
     observed:'Odczytano', traffic:'Ruch interfejsu · na żywo', rx:'RX · Odbiór', tx:'TX · Wysyłanie', total:'Łącznie', speed:'Aktualna prędkość', live:'Na żywo', idle:'Bezczynny', waiting:'Oczekiwanie na próbkę', delayed:'Opóźniona aktualizacja', rxTx:'Liczniki Android TrafficStats są częściowe; dostępność zależy od interfejsu.', none:'Brak danych',
+    controlAvailability:'Dostępność sterowania · tylko odczyt', controlReadOnly:'Ta ocena nie wykonuje żadnej operacji.', controlLoadFailed:'Nie udało się odczytać dostępności sterowania.', controlWifiSta:'Klient Wi-Fi', controlWifiAp:'Hotspot Wi-Fi', controlSupported:'Wykryto ścieżkę uprawnień', controlUserAction:'Wymagane ustawienia systemowe', controlPermission:'Wymagany dostęp specjalny', controlUnavailable:'Niedostępne w tej wersji Androida', controlExecution:'Ścieżka wykonania', controlPermissionName:'Dostęp', controlWriteSettings:'Zezwolenie na modyfikowanie ustawień', controlTetherPrivileged:'Uprzywilejowany dostęp do tetheringu', controlInventoryApi:'API inwentaryzacji tetheringu', controlControlApi:'API sterowania tetheringiem', controlYes:'Dostępne', controlNo:'Niedostępne', controlContext:'Uprawnienia i status aplikacji',
   },
 };
 const routerText = () => routerCopy[moduleConnectionLocale()] || routerCopy.en;
@@ -7673,6 +7675,37 @@ async function pollRouterTraffic() {
 function startRouterTrafficPolling() {
   if (!routerTrafficTimer && !routerTrafficInFlight) pollRouterTraffic();
 }
+function routerControlAvailabilityHtml(data,c) {
+  if (!data) return '<div class="card pad" style="margin-top:16px"><h2>'+esc(c.controlAvailability)+'</h2><p class="hint">'+esc(c.controlLoadFailed)+'</p></div>';
+  const labels = {
+    'wifi.sta.enable':c.controlWifiSta+' · ON',
+    'wifi.sta.disable':c.controlWifiSta+' · OFF',
+    'wifi.ap.enable':c.controlWifiAp+' · ON',
+    'wifi.ap.disable':c.controlWifiAp+' · OFF'
+  };
+  const statusText = {
+    SUPPORTED:c.controlSupported,
+    USER_ACTION_REQUIRED:c.controlUserAction,
+    REQUIRES_PERMISSION:c.controlPermission,
+    UNAVAILABLE:c.controlUnavailable
+  };
+  const rows = (data.operations || []).map(op =>
+    '<div class="router-line"><b>'+esc(labels[op.id] || op.title || op.id)+'</b><span class="badge '+(op.status === 'SUPPORTED' ? 'running' : 'plain')+'">'+esc(statusText[op.status] || op.status || '—')+'</span>'+
+    (op.execution ? '<div class="hint">'+esc(c.controlExecution)+': '+esc(op.execution)+'</div>' : '')+
+    (op.permission ? '<div class="hint">'+esc(c.controlPermissionName)+': '+esc(op.permission)+'</div>' : '')+
+    (op.reason ? '<div class="hint">'+esc(op.reason)+'</div>' : '')+'</div>'
+  ).join('');
+  const ctx = data.appContext || {};
+  const contextRows = [
+    [c.controlWriteSettings,ctx.writeSettingsGranted],
+    [c.controlTetherPrivileged,ctx.tetherPrivilegedGranted],
+    [c.controlInventoryApi,ctx.tetheringInventoryApiAvailable],
+    [c.controlControlApi,ctx.tetheringControlApiAvailable]
+  ].map(([label,value]) => '<div class="router-line"><span>'+esc(label)+'</span><b>'+esc(value === true ? c.controlYes : value === false ? c.controlNo : c.unknown)+'</b></div>').join('');
+  return '<div class="card pad" style="margin-top:16px"><div class="job-head"><h2 class="grow">'+esc(c.controlAvailability)+'</h2><span class="badge plain">READ ONLY</span></div>'+
+    '<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(230px,1fr))"><div>'+rows+'</div><div><h3>'+esc(c.controlContext)+'</h3>'+contextRows+'</div></div>'+
+    '<p class="hint">'+esc(data.warning || c.controlReadOnly)+'</p></div>';
+}
 async function renderRouter() {
   const target = node, c = routerText();
   $('#routerTitle').textContent = c.title; $('#routerSubtitle').textContent = c.subtitle;
@@ -7680,6 +7713,8 @@ async function renderRouter() {
   if (!routerContent.children.length) setHTML(routerContent, '<div class="card pad"><div class="hint">'+esc(c.loading)+'</div></div>');
   try {
     const d = await api('router/v1/inventory');
+    let controlAvailability = null;
+    try { controlAvailability = await api('router/v1/control/availability'); } catch (controlError) { console.warn('Router control availability:', controlError); }
     if (target !== node || tab !== 'router') return;
     const active = (d.androidNetworks || []).find(x => x.isActive);
     const cellular = (d.sources || []).find(x => x.kind === 'CELLULAR');
@@ -7731,7 +7766,8 @@ async function renderRouter() {
       '<div class="card pad"><h3>'+esc(c.notAvailable)+' ('+unavailableCaps.length+')</h3>'+
       (unavailableCaps.map(x => '<div class="router-line"><b>'+esc(x.operation)+'</b><span class="badge">'+esc(x.accessLevel)+'</span>'+(x.reason ? '<div class="hint">'+esc(x.reason)+'</div>' : '')+'</div>').join('') || '<div class="hint">—</div>')+'</div></div>';
     patchRouterContent(routerContent,
-      '<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">'+
+      routerControlAvailabilityHtml(controlAvailability,c)+
+      '<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))>'+
       '<div class="card pad"><div class="hint">'+esc(c.activeConnection)+'</div><h2>'+esc(active ? active.transports.join(' + ') : c.noActive)+'</h2>'+
       '<div class="title">'+esc(active && active.interfaceName || '—')+'</div><div class="mono">'+esc(active ? active.linkAddresses.map(a => a.address).join(' · ') : '—')+'</div>'+
       '<div class="chips">'+(active ? active.capabilities.map(x => '<span class="chip">'+esc(x)+'</span>').join('') : '')+'</div></div>'+
