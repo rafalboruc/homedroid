@@ -129,6 +129,35 @@ class RouterCoreTest {
         assertEquals(RouterCore.SubscriptionSelectionState.NOT_SET, hardware.defaultSmsSelection!!.state)
     }
 
+    @Test fun telephonyMessagingAndSmsManagerSelectionAreSeparateFromSmsDefaultSelection() {
+        val hardware = RouterCore.CellularHardware(
+            activeSubscriptions = listOf(
+                RouterCore.CellularSubscription(
+                    slotIndex = 0,
+                    carrierName = "Carrier A",
+                    isEmbedded = false,
+                    isOpportunistic = false,
+                    isActiveDataSubscription = true,
+                ),
+            ),
+            defaultSmsSelection = RouterCore.DefaultSubscriptionSelection(
+                RouterCore.SubscriptionSelectionState.NOT_SET,
+            ),
+            telephonyMessagingSupported = true,
+            smsManagerDefaultSelection = RouterCore.DefaultSubscriptionSelection(
+                RouterCore.SubscriptionSelectionState.SELECTED,
+                slotIndex = 0,
+                carrierName = "Carrier A",
+            ),
+            observedAtEpochMs = 100,
+        )
+
+        assertEquals(RouterCore.SubscriptionSelectionState.NOT_SET, hardware.defaultSmsSelection!!.state)
+        assertEquals(true, hardware.telephonyMessagingSupported)
+        assertEquals(RouterCore.SubscriptionSelectionState.SELECTED, hardware.smsManagerDefaultSelection!!.state)
+        assertEquals(0, hardware.smsManagerDefaultSelection!!.slotIndex)
+    }
+
     @Test fun defaultSubscriptionSelectionCanRemainUnknownWithoutLeakingSubscriptionIds() {
         val selection = RouterCore.DefaultSubscriptionSelection(
             RouterCore.SubscriptionSelectionState.UNKNOWN,
