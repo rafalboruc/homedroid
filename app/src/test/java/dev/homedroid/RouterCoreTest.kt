@@ -116,6 +116,56 @@ class RouterCoreTest {
         assertEquals(true, hardware.physicalCards!![1].supportsMultipleEnabledProfiles)
     }
 
+    @Test fun wifiHardwareSeparatesBandsFromConcurrencyCapabilities() {
+        val hardware = RouterCore.WifiHardware(
+            band24GhzSupported = true,
+            band5GhzSupported = true,
+            band6GhzSupported = false,
+            band60GhzSupported = false,
+            wifiDirectSupported = true,
+            staApConcurrencySupported = true,
+            bridgedApConcurrencySupported = false,
+            staBridgedApConcurrencySupported = false,
+            staConcurrencyForLocalOnlyConnectionsSupported = true,
+            staConcurrencyForMultiInternetSupported = false,
+            dualBandSimultaneousSupported = true,
+            multiInternetMode = "DISABLED",
+            observedAtEpochMs = 100,
+        )
+
+        assertTrue(hardware.band24GhzSupported == true)
+        assertTrue(hardware.band5GhzSupported == true)
+        assertFalse(hardware.band6GhzSupported == true)
+        assertTrue(hardware.wifiDirectSupported == true)
+        assertTrue(hardware.staApConcurrencySupported == true)
+        assertTrue(hardware.staConcurrencyForLocalOnlyConnectionsSupported == true)
+        assertTrue(hardware.dualBandSimultaneousSupported == true)
+        assertEquals("DISABLED", hardware.multiInternetMode)
+    }
+
+    @Test fun wifiHardwareAllowsUnknownValuesForUnavailablePlatformApis() {
+        val hardware = RouterCore.WifiHardware(
+            band24GhzSupported = null,
+            band5GhzSupported = true,
+            band6GhzSupported = null,
+            band60GhzSupported = null,
+            wifiDirectSupported = true,
+            staApConcurrencySupported = null,
+            bridgedApConcurrencySupported = null,
+            staBridgedApConcurrencySupported = null,
+            staConcurrencyForLocalOnlyConnectionsSupported = null,
+            staConcurrencyForMultiInternetSupported = null,
+            dualBandSimultaneousSupported = null,
+            multiInternetMode = null,
+            observedAtEpochMs = 100,
+            confidence = RouterCore.Confidence.UNKNOWN,
+        )
+
+        assertNull(hardware.band24GhzSupported)
+        assertNull(hardware.staApConcurrencySupported)
+        assertEquals(RouterCore.Confidence.UNKNOWN, hardware.confidence)
+    }
+
     @Test fun cellularFeatureAndDataSettingRemainSeparateFromRadioState() {
         val enabled = cellularSourceFromFeature(true, true, 100)
         val disabled = cellularSourceFromFeature(true, false, 100)
