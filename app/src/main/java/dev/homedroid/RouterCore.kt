@@ -66,7 +66,7 @@ object RouterCore {
         /** User's mobile-data setting for the default data subscription; not link availability. */
         val dataEnabled: Boolean? = null,
         /** Coarse service registration state; no cell/location identifiers are exposed. */
-        val serviceState: String? = null,
+        val voiceServiceState: String? = null,
         val isRoaming: Boolean? = null,
         val operatorName: String? = null,
         val emergencyOnly: Boolean? = null,
