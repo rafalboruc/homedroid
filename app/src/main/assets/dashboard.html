@@ -1146,7 +1146,16 @@ html[data-skin^="el-capitane"] * { scrollbar-width: thin; scrollbar-color: color
 
 
 /* Router network facts: clear separation between Android capabilities and IP configuration. */
-.router-network-card{display:flex;flex-direction:column;gap:12px}
+.router-network-card{display:flex;flex-direction:column;gap:12px;height:100%;min-width:0}
+.router-network-head{order:0;min-height:54px;align-items:flex-start}
+.router-network-name{line-height:1.2;margin:0 0 4px}
+.router-network-sub{overflow-wrap:anywhere}
+.router-network-flags{order:1}
+.router-network-card .router-network-facts{order:2;min-height:76px;align-content:start}
+.router-network-card .router-traffic{order:3;margin:0}
+.router-network-card .router-network-addresses{order:4;margin-top:2px;align-content:start}
+.router-network-card details{order:5;margin-top:0}
+.router-network-grid{align-items:stretch}
 .router-network-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .router-network-name{margin:0;font-size:1.05rem;font-weight:700;letter-spacing:-.01em}
 .router-network-sub{margin-top:3px;overflow-wrap:anywhere}
@@ -7467,7 +7476,8 @@ const routerCopy = {
   en: {
     title:'Router', subtitle:'Read-only inventory of network hardware, Android networks and this phone’s actual capabilities.',
     loading:'Reading Android network inventory…', activeConnection:'Default Android connection', noActive:'No active default connection',
-    cellular:'Cellular service', wifiClient:'Wi-Fi client (STA)', tethering:'Tethering interfaces', sim:'SIM and subscriptions',
+    cellular:'Cellular service', wifiClient:'Wi-Fi client (STA)', wifiAp:'Wi-Fi access point (AP)', tethering:'Tethering interfaces', sim:'SIM and subscriptions',
+    sim1:'SIM 1', sim2:'SIM 2', wifiName:'Wi-Fi', bluetoothName:'Bluetooth', ethernetName:'Ethernet', vpnName:'VPN', activeState:'Active', notReported:'Not reported', sharingInterfaces:'Sharing interfaces',
     messaging:'SMS and MMS', interfaces:'Networks and interfaces', capabilities:'Router capabilities', wifiHardware:'Wi-Fi hardware',
     warnings:'Inventory warnings', active:'ACTIVE DEFAULT', validated:'Validated', unknown:'Unknown', yes:'Yes', no:'No', metered:'Metered', unmetered:'Unmetered',
     notExposed:'Not exposed', interface:'Interface', address:'Address', gateway:'Default gateway', dns:'DNS servers',
@@ -7486,7 +7496,8 @@ const routerCopy = {
   pl: {
     title:'Router', subtitle:'Odczyt sprzętu sieciowego, sieci Androida i rzeczywistych możliwości telefonu — bez zmian konfiguracji.',
     loading:'Odczytywanie inwentarza sieci Androida…', activeConnection:'Domyślne połączenie Androida', noActive:'Brak aktywnego połączenia domyślnego',
-    cellular:'Łączność komórkowa', wifiClient:'Klient Wi-Fi (STA)', tethering:'Interfejsy udostępniania', sim:'SIM i subskrypcje',
+    cellular:'Łączność komórkowa', wifiClient:'Klient Wi-Fi (STA)', wifiAp:'Punkt dostępowy Wi-Fi (AP)', tethering:'Interfejsy udostępniania', sim:'SIM i subskrypcje',
+    sim1:'SIM 1', sim2:'SIM 2', wifiName:'Wi-Fi', bluetoothName:'Bluetooth', ethernetName:'Ethernet', vpnName:'VPN', activeState:'Aktywny', notReported:'Nie zgłoszono', sharingInterfaces:'Interfejsy udostępniania',
     messaging:'SMS i MMS', interfaces:'Sieci i interfejsy', capabilities:'Możliwości Routera', wifiHardware:'Sprzęt Wi-Fi',
     warnings:'Ostrzeżenia inwentarza', active:'AKTYWNA SIEĆ DOMYŚLNA', validated:'Zweryfikowana', unknown:'Nieznany', yes:'Tak', no:'Nie', metered:'Taryfowa', unmetered:'Nietaryfowa',
     notExposed:'Nieudostępnione', interface:'Interfejs', address:'Adres', gateway:'Brama domyślna', dns:'Serwery DNS',
@@ -7541,7 +7552,7 @@ function routerCapabilityLabel(value,c) {
   };
   return labels[value] || String(value || '').replace(/_/g,' ').toLowerCase().replace(/\b\w/g, x => x.toUpperCase());
 }
-function routerNetworkCard(n,d,c) {
+function routerNetworkCard(n,d,c,displayName) {
   const netdev=d.kernelInterfaces.find(x=>x.name===n.interfaceName);
   const addresses=n.linkAddresses&&n.linkAddresses.length?n.linkAddresses:(netdev?netdev.addresses:[]);
   const defaults=(n.routes||[]).filter(x=>x.isDefault), otherRoutes=(n.routes||[]).filter(x=>!x.isDefault);
@@ -7556,7 +7567,7 @@ function routerNetworkCard(n,d,c) {
   const dnsRows=(n.dnsServers||[]).map(x=>'<div class="router-network-address"><span class="hint">'+esc(c.dns)+'</span><span class="mono">'+esc(x)+'</span></div>').join('')
     || '<div class="router-network-address"><span class="hint">'+esc(c.dns)+'</span><span class="mono">—</span></div>';
   return '<div class="card pad router-network-card" data-router-network="'+esc(n.interfaceName||n.networkKey)+'">'+
-    '<div class="router-network-head"><div class="grow"><h3 class="router-network-name">'+esc(n.interfaceName||n.networkKey)+'</h3><div class="hint router-network-sub">'+esc((n.transports||[]).join(' · ')||c.unknown)+' · '+esc(n.networkKey)+'</div></div>'+
+    '<div class="router-network-head"><div class="grow"><h3 class="router-network-name">'+esc(displayName||n.interfaceName||n.networkKey)+'</h3><div class="hint router-network-sub">'+esc((n.transports||[]).join(' · ')||c.unknown)+' · '+esc(n.interfaceName||'—')+' · '+esc(n.networkKey)+'</div></div>'+
     (n.isActive?'<span class="badge running">'+esc(c.active)+'</span>':'<span class="badge plain">'+esc(netdev?netdev.state:c.unknown)+'</span>')+'</div>'+
     '<div class="router-network-flags">'+(flags||'<span class="router-network-flag neutral">'+esc(c.none)+'</span>')+'</div>'+
     '<div class="router-network-facts"><div class="router-network-fact"><span>'+esc(c.state)+'</span><b>'+esc(netdev?netdev.state:c.unknown)+'</b></div>'+
@@ -7670,8 +7681,19 @@ async function renderRouter() {
     const wifi = (d.sources || []).find(x => x.id === 'wifi-radio');
     const ch = d.cellularHardware || {}, subs = ch.activeSubscriptions, cards = ch.physicalCards;
     const tethered = d.tethering ? d.tethering.interfaces : [];
+    const wifiApInterfaces = tethered.filter(x => String(x.networkTransport || '').toUpperCase() === 'WIFI' || String(x.type || '').toUpperCase().includes('WIFI') || /^swlan/i.test(x.interfaceName || ''));
     const carrierName = cellular && cellular.operatorName || (Array.isArray(subs) && subs.length ? subs[0].carrierName : null) || '—';
-    const networkCards = (d.androidNetworks || []).map(n => routerNetworkCard(n,d,c)).join('');
+    const cellularOrdinals = new Map();
+    const networkCards = (d.androidNetworks || []).map(n => {
+      const transport = String((n.transports || [])[0] || '').toUpperCase();
+      let label = n.interfaceName || n.networkKey;
+      if (transport === 'CELLULAR') { const ordinal = (cellularOrdinals.get(transport) || 0) + 1; cellularOrdinals.set(transport, ordinal); label = ordinal === 1 ? c.sim1 : ordinal === 2 ? c.sim2 : c.sim+' '+ordinal; }
+      else if (transport === 'WIFI') label = tethered.some(x => x.interfaceName === n.interfaceName) ? c.wifiAp : c.wifiName;
+      else if (transport === 'BLUETOOTH') label = c.bluetoothName;
+      else if (transport === 'ETHERNET') label = c.ethernetName;
+      else if (transport === 'VPN') label = c.vpnName;
+      return routerNetworkCard(n,d,c,label);
+    }).join('');
     const readCaps = (d.capabilities || []).filter(x => x.available), unavailableCaps = (d.capabilities || []).filter(x => !x.available);
     const selections = [[c.data,ch.defaultDataSelection],[c.voice,ch.defaultVoiceSelection],[c.sms,ch.defaultSmsSelection]].map(x =>
       '<div class="router-selection"><span>'+esc(x[0])+'</span>'+routerSelectionHtml(x[1],c)+'</div>').join('');
@@ -7705,21 +7727,22 @@ async function renderRouter() {
       '<div class="chips">'+(active ? active.capabilities.map(x => '<span class="chip">'+esc(x)+'</span>').join('') : '')+'</div></div>'+
       '<div class="card pad"><div class="hint">'+esc(c.cellular)+'</div><h2>'+esc(cellular && cellular.dataNetworkTypeName || '—')+'</h2>'+
       '<div class="title">'+esc(carrierName)+'</div><div class="hint">'+esc(c.cellularState)+': '+esc(cellular && cellular.dataConnectionState || c.unknown)+' · '+esc(c.dataEnabled)+': '+esc(routerBool(cellular && cellular.dataEnabled,c))+'</div>'+
-      '<div class="hint">'+esc(c.service)+': '+esc(cellular && cellular.voiceServiceState || c.unknown)+'</div></div>'+
-      '<div class="card pad"><div class="hint">'+esc(c.wifiClient)+'</div><h2>'+esc(wifi && wifi.radioState || c.unknown)+'</h2>'+
-      '<div class="hint">'+esc(c.tethering)+': '+tethered.length+'</div><div class="hint">'+esc(c.roaming)+': '+esc(routerBool(cellular && cellular.isRoaming,c))+'</div></div></div>'+
+      '<div class="hint">'+esc(c.service)+': '+esc(cellular && cellular.voiceServiceState || c.unknown)+'</div>'+
+      '<div class="hint">'+esc(c.roaming)+': '+esc(routerBool(cellular && cellular.isRoaming,c))+'</div></div>'+
+      '<div class="card pad"><div class="hint">'+esc(c.wifiClient)+'</div><h2>'+esc(wifi && wifi.radioState || c.unknown)+'</h2></div>'+
+      '<div class="card pad"><div class="hint">'+esc(c.wifiAp)+'</div><h2>'+esc(wifiApInterfaces.length ? c.activeState : c.notReported)+'</h2>'+
+      '<div class="hint">'+esc(c.sharingInterfaces)+': '+tethered.length+'</div><div class="hint">'+esc(c.interface)+': '+esc(wifiApInterfaces.map(x => x.interfaceName).join(' · ') || '—')+'</div></div></div>'+
       '<div class="card pad" style="margin-top:16px"><div class="job-head"><h2 class="grow">'+esc(c.sim)+'</h2><span class="badge plain">READ ONLY</span></div>'+
       '<div class="router-kv"><div><span class="hint">'+esc(c.modems)+'</span><b>'+(ch.activeModemCount == null ? '—' : ch.activeModemCount)+' / '+(ch.supportedModemCount == null ? '—' : ch.supportedModemCount)+'</b></div>'+
       '<div><span class="hint">'+esc(c.slots)+'</span><b>'+(Array.isArray(cards) ? cards.length : '—')+'</b></div>'+
       '<div><span class="hint">'+esc(c.activeSubs)+'</span><b>'+(Array.isArray(subs) ? subs.length : '—')+'</b></div></div>'+
       '<h3>'+esc(c.activeSubs)+'</h3>'+activeSubs+'<h3>'+esc(c.slots)+'</h3><div class="chips">'+physicalCards+'</div>'+
       '<h3>'+esc(c.defaults)+'</h3><div class="router-selection-list">'+selections+'</div>'+
-      (Array.isArray(subs) && subs.length === 1 ? '<p class="hint">'+esc(c.onlyOne)+'</p>' : '')+'</div>'+'<h2>'+esc(c.interfaces)+'</h2><div class="grid">'+(networkCards || '<div class="card pad hint">'+esc(c.noNetworks)+'</div>')+'</div>'+
-      '<div class="card pad" style="margin-top:16px"><h2>'+esc(c.messaging)+'</h2><div class="router-kv">'+
+      (Array.isArray(subs) && subs.length === 1 ? '<p class="hint">'+esc(c.onlyOne)+'</p>' : '')+
+      '<h3>'+esc(c.messaging)+'</h3><div class="router-kv">'+
       '<div><span class="hint">'+esc(c.messagesSupported)+'</span><b>'+esc(routerBool(ch.telephonyMessagingSupported,c))+'</b></div>'+
       '<div><span class="hint">'+esc(c.smsManager)+'</span>'+routerSelectionHtml(ch.smsManagerDefaultSelection,c)+'</div>'+
-      '<div><span class="hint">'+esc(c.mmsConfig)+'</span><b>'+esc(c.mmsNotRead)+'</b></div></div><p class="hint">'+esc(c.mmsInternal)+'</p></div>'+
-      
+      '<div><span class="hint">'+esc(c.mmsConfig)+'</span><b>'+esc(c.mmsNotRead)+'</b></div></div><p class="hint">'+esc(c.mmsInternal)+'</p></div>'+'<h2>'+esc(c.interfaces)+'</h2><div class="grid router-network-grid">'+(networkCards || '<div class="card pad hint">'+esc(c.noNetworks)+'</div>')+'</div>'+
       '<div class="card pad" style="margin-top:16px"><h2>'+esc(c.tethering)+'</h2>'+tetheredHtml+'</div>'+
       '<div class="card pad" style="margin-top:16px"><h2>'+esc(c.wifiHardware)+'</h2><h3>'+esc(c.bands)+'</h3><div class="router-wifi-facts">'+
       (d.wifiHardware ? [['2.4 GHz',d.wifiHardware.band24GhzSupported],['5 GHz',d.wifiHardware.band5GhzSupported],['6 GHz',d.wifiHardware.band6GhzSupported],['60 GHz',d.wifiHardware.band60GhzSupported]].map(x=>'<div class="router-wifi-fact"><b>'+esc(x[0])+'</b><span>'+esc(routerBool(x[1],c))+'</span></div>').join('') : '<div class="hint">'+esc(c.notExposed)+'</div>')+'</div>'+
