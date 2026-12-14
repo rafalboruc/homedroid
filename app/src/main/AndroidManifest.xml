@@ -12,6 +12,8 @@
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Router diagnostics: allow sockets to be bound to a specific Android Network. -->
+    <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <!-- Wi-Fi repeater: hosting a Wi-Fi Direct group. Nearby devices on Android 13+, location before. -->
     <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
