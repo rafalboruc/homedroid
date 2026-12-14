@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.wifi.WifiManager
+import android.telephony.TelephonyManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.os.Build
@@ -121,7 +122,17 @@ class RouterInterfaceManager(context: Context) {
             warnings += "Cellular telephony feature status unavailable: ${it.javaClass.simpleName}"
         }.getOrNull()
 
-        return cellularSourceFromFeature(supported, now)
+        val dataEnabled = if (supported == true) {
+            runCatching {
+                appContext.getSystemService(TelephonyManager::class.java)?.isDataEnabled
+            }.onFailure {
+                warnings += "Cellular data setting unavailable: ${it.javaClass.simpleName}"
+            }.getOrNull()
+        } else {
+            null
+        }
+
+        return cellularSourceFromFeature(supported, dataEnabled, now)
     }
 
     private fun readWifiSource(
@@ -249,6 +260,7 @@ class RouterInterfaceManager(context: Context) {
             available("dns.read"),
             available("wifi.radio.read"),
             available("cellular.source.read"),
+            available("cellular.data_setting.read"),
             unavailable("routes.apply", "The current adapter is read-only."),
             unavailable("firewall.rules.apply", "System packet filtering is not implemented."),
             unavailable("nat.configure", "NAT configuration is not implemented."),
@@ -266,6 +278,7 @@ class RouterInterfaceManager(context: Context) {
 
 internal fun cellularSourceFromFeature(
     supported: Boolean?,
+    dataEnabled: Boolean?,
     now: Long,
 ): RouterCore.PhysicalSource? {
     if (supported == false) return null
@@ -276,13 +289,14 @@ internal fun cellularSourceFromFeature(
         label = "Cellular telephony",
         meta = RouterCore.ObservationMeta(
             observedAtEpochMs = now,
-            component = "PackageManager",
+            component = "TelephonyManager",
             accessLevel = RouterCore.AccessLevel.APP_API,
             confidence = if (supported == true)
                 RouterCore.Confidence.CONFIRMED else RouterCore.Confidence.UNKNOWN,
         ),
         isSupported = supported,
         radioState = RouterCore.RadioState.UNKNOWN,
+        dataEnabled = dataEnabled,
     )
 }
 
