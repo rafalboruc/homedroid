@@ -319,7 +319,7 @@ class MainActivity : MobileActivity() {
             .setMessage(
                 "Allow HomeDroid Router to inspect cellular registration and radio technology? " +
                     "Android requires Phone and approximate-location permissions for this diagnostic. " +
-                    "HomeDroid requests ServiceState without location data and does not read GPS or cell location."
+                    "On Android 13+ HomeDroid explicitly excludes location data; on older versions it reads only service status and carrier name. It does not read GPS or cell location."
             )
             .setPositiveButton("Continue") { _, _ ->
                 prefs.edit().putBoolean("cellular_service_state_prompted", true).apply()
