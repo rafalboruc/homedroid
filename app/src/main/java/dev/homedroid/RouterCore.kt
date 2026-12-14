@@ -82,6 +82,37 @@ object RouterCore {
         }
     }
 
+    /** Logical modem configuration and currently active subscriptions; never a physical modem/SIM serial inventory. */
+    data class CellularHardware(
+        val activeModemCount: Int? = null,
+        val supportedModemCount: Int? = null,
+        val activeSubscriptions: List<CellularSubscription>? = null,
+        val observedAtEpochMs: Long,
+        val component: String = "SubscriptionManager/TelephonyManager",
+        val accessLevel: AccessLevel = AccessLevel.APP_API,
+        val confidence: Confidence = Confidence.CONFIRMED,
+    ) {
+        init {
+            require(activeModemCount == null || activeModemCount >= 0)
+            require(supportedModemCount == null || supportedModemCount >= 0)
+            require(observedAtEpochMs >= 0)
+            require(component.isNotBlank())
+        }
+    }
+
+    /** Deliberately excludes subscription IDs, ICCID, phone number and other persistent identifiers. */
+    data class CellularSubscription(
+        val slotIndex: Int?,
+        val carrierName: String?,
+        val isEmbedded: Boolean?,
+        val isOpportunistic: Boolean?,
+        val isActiveDataSubscription: Boolean?,
+    ) {
+        init {
+            require(slotIndex == null || slotIndex >= 0)
+        }
+    }
+
     /**
      * Snapshot of an Android Network. networkKey is opaque and valid only for the current
      * observation/session; it must not be treated as a permanent hardware identifier.
@@ -197,6 +228,7 @@ object RouterCore {
         val meta: ObservationMeta,
         val warnings: List<String> = emptyList(),
         val capabilities: List<Capability> = emptyList(),
+        val cellularHardware: CellularHardware? = null,
     ) {
         init {
             require(warnings.all { it.isNotBlank() })
