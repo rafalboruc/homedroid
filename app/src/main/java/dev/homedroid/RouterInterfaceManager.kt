@@ -3,6 +3,8 @@ package dev.homedroid
 import android.content.Context
 import android.content.pm.PackageManager
 import android.net.ConnectivityManager
+import android.net.TetheringManager
+import android.net.TetheringInterface
 import android.net.wifi.WifiManager
 import android.telephony.TelephonyManager
 import android.telephony.SubscriptionManager
@@ -13,6 +15,9 @@ import java.net.Inet4Address
 import java.net.Inet6Address
 import java.net.NetworkInterface
 import java.util.Collections
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * Android-backed, read-only adapter for the RouterCore inventory.
@@ -96,6 +101,7 @@ class RouterInterfaceManager(context: Context) {
         val cellularSubscriptionFeatureSupported = appContext.packageManager
             .hasSystemFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION)
         val cellularHardware = readCellularHardware(now, warnings, cellularSubscriptionFeatureSupported)
+        val tethering = readTetheringInventory(now, warnings)
         val sources = listOfNotNull(readCellularSource(now, warnings)) + readWifiSource(now, warnings)
         val bindings = buildInterfaceBindings(networks, interfaces)
 
@@ -119,8 +125,59 @@ class RouterInterfaceManager(context: Context) {
                 Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                     appContext.checkSelfPermission(android.Manifest.permission.READ_BASIC_PHONE_STATE) == PackageManager.PERMISSION_GRANTED
             ),
-            cellularHardware = cellularHardware
+            cellularHardware = cellularHardware,
+            tethering = tethering
         )
+    }
+
+    /**
+     * Reads active tethered interfaces using the public Android 16 API. This is observation only:
+     * it does not start, stop, or configure tethering. Older Android versions report unavailable.
+     */
+    private fun readTetheringInventory(
+        now: Long,
+        warnings: MutableList<String>,
+    ): RouterCore.TetheringInventory? {
+        if (Build.VERSION.SDK_INT < 36) return null
+
+        val manager = runCatching {
+            appContext.getSystemService(TetheringManager::class.java)
+        }.onFailure {
+            warnings += "TetheringManager unavailable: ${it.javaClass.simpleName}"
+        }.getOrNull() ?: return null
+
+        val result = AtomicReference<List<RouterCore.TetheredInterface>?>(null)
+        val received = CountDownLatch(1)
+        val callback = object : TetheringManager.TetheringEventCallback {
+            override fun onTetheredInterfacesChanged(interfaces: MutableSet<TetheringInterface>) {
+                result.set(interfaces.map { item ->
+                    RouterCore.TetheredInterface(
+                        type = if (item.type == TetheringManager.TETHERING_WIFI) "WIFI" else "UNKNOWN",
+                        interfaceName = item.getInterface(),
+                    )
+                })
+                received.countDown()
+            }
+        }
+
+        return try {
+            manager.registerTetheringEventCallback({ command -> command.run() }, callback)
+            if (!received.await(1200, TimeUnit.MILLISECONDS)) {
+                warnings += "Tethered interface inventory timed out."
+                null
+            } else {
+                RouterCore.TetheringInventory(
+                    interfaces = result.get().orEmpty(),
+                    observedAtEpochMs = now,
+                    confidence = RouterCore.Confidence.CONFIRMED,
+                )
+            }
+        } catch (error: Exception) {
+            warnings += "Tethered interface inventory unavailable: ${error.javaClass.simpleName}"
+            null
+        } finally {
+            runCatching { manager.unregisterTetheringEventCallback(callback) }
+        }
     }
 
     /**
@@ -437,6 +494,10 @@ class RouterInterfaceManager(context: Context) {
             available("routes.read"),
             available("dns.read"),
             available("wifi.radio.read"),
+            if (Build.VERSION.SDK_INT >= 36) available("tethering.interfaces.read") else unavailable(
+                "tethering.interfaces.read",
+                "Requires Android 16 (API 36) public tethered-interface inventory API."
+            ),
             available("cellular.source.read"),
             available("cellular.data_setting.read"),
             if (cellularSubscriptionFeatureSupported && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R)
