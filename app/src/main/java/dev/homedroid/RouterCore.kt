@@ -86,12 +86,32 @@ object RouterCore {
         }
     }
 
+    enum class SubscriptionSelectionState {
+        SELECTED, NOT_SET, UNKNOWN
+    }
+
+    /** Default Android subscription choice. Subscription IDs are resolved internally and never exposed. */
+    data class DefaultSubscriptionSelection(
+        val state: SubscriptionSelectionState,
+        val slotIndex: Int? = null,
+        val carrierName: String? = null,
+    ) {
+        init {
+            require(slotIndex == null || slotIndex >= 0)
+            require(carrierName == null || carrierName.length <= 128)
+            require(state == SubscriptionSelectionState.SELECTED || (slotIndex == null && carrierName == null))
+        }
+    }
+
     /** Logical modem configuration and currently active subscriptions; never a physical modem/SIM serial inventory. */
     data class CellularHardware(
         val activeModemCount: Int? = null,
         val supportedModemCount: Int? = null,
         val activeSubscriptions: List<CellularSubscription>? = null,
         val physicalCards: List<CellularCard>? = null,
+        val defaultDataSelection: DefaultSubscriptionSelection? = null,
+        val defaultVoiceSelection: DefaultSubscriptionSelection? = null,
+        val defaultSmsSelection: DefaultSubscriptionSelection? = null,
         val observedAtEpochMs: Long,
         val component: String = "SubscriptionManager/TelephonyManager",
         val accessLevel: AccessLevel = AccessLevel.APP_API,
