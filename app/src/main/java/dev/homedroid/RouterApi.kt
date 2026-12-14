@@ -28,12 +28,27 @@ class RouterApi(context: android.content.Context) {
     private fun RouterCore.Inventory.toJson() = JSONObject()
         .put("apiVersion", RouterCore.API_VERSION)
         .put("observedAtEpochMs", meta.observedAtEpochMs)
-        .put("sources", JSONArray())
+        .put("sources", sources.sourcesToJsonArray())
         .put("androidNetworks", androidNetworks.networksToJsonArray())
         .put("kernelInterfaces", kernelInterfaces.interfacesToJsonArray())
         .put("bindings", bindings.bindingsToJsonArray())
         .put("capabilities", capabilities.capabilitiesToJsonArray())
         .put("warnings", JSONArray(warnings))
+
+    private fun List<RouterCore.PhysicalSource>.sourcesToJsonArray() = JSONArray().also { out ->
+        forEach { item ->
+            out.put(JSONObject()
+                .put("id", item.id)
+                .put("kind", item.kind.name)
+                .put("label", item.label.jsonValue())
+                .put("isSupported", item.isSupported.jsonValue())
+                .put("radioState", item.radioState?.name.jsonValue())
+                .put("observedAtEpochMs", item.meta.observedAtEpochMs)
+                .put("source", item.meta.component)
+                .put("accessLevel", item.meta.accessLevel.name)
+                .put("confidence", item.meta.confidence.name))
+        }
+    }
 
     private fun List<RouterCore.AndroidNetwork>.networksToJsonArray() = JSONArray().also { out ->
         forEach { item ->
