@@ -90,6 +90,8 @@ class RouterInterfaceManager(context: Context) {
         val cellularPermissionGranted = hasCellularServicePermissions()
         val cellularRadioAccessSupported = appContext.packageManager
             .hasSystemFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS)
+        val cellularDataFeatureSupported = appContext.packageManager
+            .hasSystemFeature(PackageManager.FEATURE_TELEPHONY_DATA)
         val sources = listOfNotNull(readCellularSource(now, warnings)) + readWifiSource(now, warnings)
         val bindings = buildInterfaceBindings(networks, interfaces)
 
@@ -107,7 +109,7 @@ class RouterInterfaceManager(context: Context) {
             bindings = bindings,
             meta = meta,
             warnings = warnings,
-            capabilities = capabilities(now, cellularPermissionGranted, cellularRadioAccessSupported)
+            capabilities = capabilities(now, cellularPermissionGranted, cellularRadioAccessSupported, cellularDataFeatureSupported)
         )
     }
 
@@ -137,9 +139,15 @@ class RouterInterfaceManager(context: Context) {
             warnings += "TelephonyManager unavailable: ${it.javaClass.simpleName}"
         }.getOrNull()
 
-        val dataEnabled = runCatching { telephony?.isDataEnabled }
-            .onFailure { warnings += "Cellular data setting unavailable: ${it.javaClass.simpleName}" }
-            .getOrNull()
+        val dataFeatureSupported = appContext.packageManager
+            .hasSystemFeature(PackageManager.FEATURE_TELEPHONY_DATA)
+        val dataEnabled = if (dataFeatureSupported) {
+            runCatching { telephony?.isDataEnabled }
+                .onFailure { warnings += "Cellular data setting unavailable: ${it.javaClass.simpleName}" }
+                .getOrNull()
+        } else {
+            null
+        }
 
         var voiceServiceState: String? = null
         var isRoaming: Boolean? = null
@@ -173,7 +181,7 @@ class RouterInterfaceManager(context: Context) {
             }
         }
 
-        if (telephony != null && appContext.packageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_DATA)) {
+        if (telephony != null && dataFeatureSupported) {
             runCatching {
                 dataConnectionState = cellularDataConnectionStateName(telephony.dataState)
                 dataActivity = cellularDataActivityName(telephony.dataActivity)
@@ -299,7 +307,7 @@ class RouterInterfaceManager(context: Context) {
         )
     }
 
-    private fun capabilities(now: Long, cellularServicePermissionsGranted: Boolean, cellularRadioAccessSupported: Boolean): List<RouterCore.Capability> {
+    private fun capabilities(now: Long, cellularServicePermissionsGranted: Boolean, cellularRadioAccessSupported: Boolean, cellularDataFeatureSupported: Boolean): List<RouterCore.Capability> {
         val adapter = "android-read-only"
         fun available(operation: String) = RouterCore.Capability(
             id = operation,
@@ -327,6 +335,10 @@ class RouterInterfaceManager(context: Context) {
             available("wifi.radio.read"),
             available("cellular.source.read"),
             available("cellular.data_setting.read"),
+            if (cellularDataFeatureSupported) available("cellular.data_connection.read") else unavailable(
+                "cellular.data_connection.read",
+                "This device does not expose the telephony data feature."
+            ),
             if (cellularServicePermissionsGranted && cellularRadioAccessSupported) RouterCore.Capability(
                 id = "cellular.service_state.read",
                 operation = "cellular.service_state.read",
