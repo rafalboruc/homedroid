@@ -177,7 +177,6 @@ object RouterCore {
     /** Currently tethered downstream interfaces reported by Android's public tethering API. */
     data class TetheringInventory(
         val interfaces: List<TetheredInterface>,
-        /** True only when Android delivered the upstream callback in this observation. */
         val observedAtEpochMs: Long,
         val component: String = "TetheringManager.TetheringEventCallback",
         val accessLevel: AccessLevel = AccessLevel.APP_API,
