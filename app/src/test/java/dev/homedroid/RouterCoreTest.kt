@@ -86,6 +86,39 @@ class RouterCoreTest {
         )
     }
 
+    @Test fun cellularServiceStatesAreNormalizedWithoutLocationDetails() {
+        assertEquals("IN_SERVICE", cellularServiceStateName(android.telephony.ServiceState.STATE_IN_SERVICE))
+        assertEquals("OUT_OF_SERVICE", cellularServiceStateName(android.telephony.ServiceState.STATE_OUT_OF_SERVICE))
+        assertEquals("EMERGENCY_ONLY", cellularServiceStateName(android.telephony.ServiceState.STATE_EMERGENCY_ONLY))
+        assertEquals("POWER_OFF", cellularServiceStateName(android.telephony.ServiceState.STATE_POWER_OFF))
+        assertEquals("UNKNOWN", cellularServiceStateName(-1))
+        assertEquals("IN_SERVICE", cellularRegistrationStateName(android.telephony.ServiceState.STATE_IN_SERVICE))
+        assertEquals("UNKNOWN", cellularRegistrationStateName(-1))
+    }
+
+    @Test fun cellularSourceCarriesRegistrationAndNetworkTechnologySeparately() {
+        val source = cellularSourceFromFeature(
+            supported = true,
+            dataEnabled = true,
+            now = 100,
+            serviceState = "IN_SERVICE",
+            voiceRegistrationState = "IN_SERVICE",
+            dataRegistrationState = "IN_SERVICE",
+            emergencyOnly = false,
+            dataNetworkType = 20,
+            dataNetworkTypeName = "NR",
+        )
+
+        assertNotNull(source)
+        assertEquals("IN_SERVICE", source!!.serviceState)
+        assertEquals("IN_SERVICE", source.voiceRegistrationState)
+        assertEquals("IN_SERVICE", source.dataRegistrationState)
+        assertEquals(false, source.emergencyOnly)
+        assertEquals(20, source.dataNetworkType)
+        assertEquals("NR", source.dataNetworkTypeName)
+        assertEquals(RouterCore.RadioState.UNKNOWN, source.radioState)
+    }
+
     @Test fun wifiRadioStateMapsAndroidPlatformStates() {
         assertEquals(
             RouterCore.RadioState.ENABLED,
