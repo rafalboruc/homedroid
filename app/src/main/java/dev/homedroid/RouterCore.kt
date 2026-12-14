@@ -38,6 +38,10 @@ object RouterCore {
         ENABLED, DISABLED, ENABLING, DISABLING, UNKNOWN
     }
 
+    enum class LocalNetworkAccessState {
+        NOT_REQUIRED, GRANTED, DENIED
+    }
+
     enum class AddressFamily {
         IPV4, IPV6, UNKNOWN
     }
@@ -145,6 +149,29 @@ object RouterCore {
             require(frequencyMhz > 0)
             require(channelWidthCode >= 0)
         }
+    }
+
+    /** Effective Android 17 local-network permission state for this app and platform/target pair. */
+    data class LocalNetworkAccess(
+        val state: LocalNetworkAccessState,
+        val platformApi: Int,
+        val targetSdk: Int,
+        val permissionRequired: Boolean,
+        val permissionGranted: Boolean?,
+        val observedAtEpochMs: Long,
+        val component: String = "PackageManager.checkSelfPermission(ACCESS_LOCAL_NETWORK)",
+    ) {
+        init {
+            require(platformApi >= 1)
+            require(targetSdk >= 1)
+            require(observedAtEpochMs >= 0)
+            require(permissionRequired == (state != LocalNetworkAccessState.NOT_REQUIRED))
+            require(permissionGranted == null || permissionRequired)
+            require((state == LocalNetworkAccessState.GRANTED) == (permissionGranted == true))
+        }
+
+        val accessAllowed: Boolean
+            get() = state != LocalNetworkAccessState.DENIED
     }
 
     /** Currently tethered downstream interfaces reported by Android's public tethering API. */
@@ -318,6 +345,7 @@ object RouterCore {
         val cellularHardware: CellularHardware? = null,
         val wifiHardware: WifiHardware? = null,
         val tethering: TetheringInventory? = null,
+        val localNetworkAccess: LocalNetworkAccess? = null,
     ) {
         init {
             require(warnings.all { it.isNotBlank() })
