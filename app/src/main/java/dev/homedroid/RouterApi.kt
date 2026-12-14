@@ -79,8 +79,6 @@ class RouterApi(context: android.content.Context) {
                     .put("networkTransport", item.networkTransport?.name ?: JSONObject.NULL))
             }
         })
-        .put("upstreamNetworkObserved", upstreamNetworkObserved)
-        .put("upstreamNetworkKey", upstreamNetworkKey.jsonValue())
         .put("observedAtEpochMs", observedAtEpochMs)
         .put("source", component)
         .put("accessLevel", accessLevel.name)
