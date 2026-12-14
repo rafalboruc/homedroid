@@ -88,6 +88,8 @@ class RouterInterfaceManager(context: Context) {
         }.getOrDefault(emptyList())
 
         val cellularPermissionGranted = hasCellularServicePermissions()
+        val cellularRadioAccessSupported = appContext.packageManager
+            .hasSystemFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS)
         val sources = listOfNotNull(readCellularSource(now, warnings)) + readWifiSource(now, warnings)
         val bindings = buildInterfaceBindings(networks, interfaces)
 
@@ -105,7 +107,7 @@ class RouterInterfaceManager(context: Context) {
             bindings = bindings,
             meta = meta,
             warnings = warnings,
-            capabilities = capabilities(now, cellularPermissionGranted)
+            capabilities = capabilities(now, cellularPermissionGranted, cellularRadioAccessSupported)
         )
     }
 
@@ -297,7 +299,7 @@ class RouterInterfaceManager(context: Context) {
         )
     }
 
-    private fun capabilities(now: Long, cellularServicePermissionsGranted: Boolean): List<RouterCore.Capability> {
+    private fun capabilities(now: Long, cellularServicePermissionsGranted: Boolean, cellularRadioAccessSupported: Boolean): List<RouterCore.Capability> {
         val adapter = "android-read-only"
         fun available(operation: String) = RouterCore.Capability(
             id = operation,
@@ -325,7 +327,7 @@ class RouterInterfaceManager(context: Context) {
             available("wifi.radio.read"),
             available("cellular.source.read"),
             available("cellular.data_setting.read"),
-            if (cellularServicePermissionsGranted) RouterCore.Capability(
+            if (cellularServicePermissionsGranted && cellularRadioAccessSupported) RouterCore.Capability(
                 id = "cellular.service_state.read",
                 operation = "cellular.service_state.read",
                 accessLevel = RouterCore.AccessLevel.USER_CONSENT,
@@ -337,7 +339,7 @@ class RouterInterfaceManager(context: Context) {
                 operation = "cellular.service_state.read",
                 accessLevel = RouterCore.AccessLevel.UNAVAILABLE,
                 available = false,
-                reason = "Grant READ_PHONE_STATE and approximate location permission to read cellular service state.",
+                reason = if (!cellularServicePermissionsGranted) "Grant READ_PHONE_STATE and approximate location permission to read cellular service state." else "This device does not expose the telephony radio access feature.",
                 adapterId = adapter,
                 verifiedAtEpochMs = now
             ),
