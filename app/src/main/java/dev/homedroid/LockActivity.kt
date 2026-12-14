@@ -114,7 +114,7 @@ class LockActivity : Activity() {
      */
     @Suppress("DEPRECATION")
     private fun fingerprint(signal: CancellationSignal) {
-        val fm = getSystemService(android.hardware.fingerprint.FingerprintManager::class.java)
+        val fm = getSystemService(Context.FINGERPRINT_SERVICE) as? android.hardware.fingerprint.FingerprintManager
         if (fm == null) { cancel = null; return }
         fm.authenticate(null, signal, 0, object : android.hardware.fingerprint.FingerprintManager.AuthenticationCallback() {
             override fun onAuthenticationSucceeded(result: android.hardware.fingerprint.FingerprintManager.AuthenticationResult) {
