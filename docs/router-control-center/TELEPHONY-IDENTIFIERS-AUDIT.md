@@ -97,6 +97,20 @@ Wnioski:
 - Wynik nie rozstrzyga jeszcze carrier privileges. Należy sprawdzić je przez API `TelephonyManager.hasCarrierPrivileges()` dla odpowiednich instancji/subskrypcji; nie wyciągać wniosku z samego statusu aplikacji.
 - Sama obecność `READ_PHONE_STATE` i `READ_BASIC_PHONE_STATE` nie potwierdza dostępu do IMEI, IMSI ani pełnego ICCID.
 
+## Wyniki inspekcji reguł UICC — Galaxy A16 (14.12.2026)
+
+Read-only wynik filtrowania `dumpsys isub` i `dumpsys phone`:
+
+- Aktywna subskrypcja Play (slot 0 / SIM 1): pola `nativeAccessRules` i `carrierConfigAccessRules` są puste w widocznym rekordzie.
+- Historyczna subskrypcja T-Mobile (bez przypisanego slotu, `simSlotIndex=-1`): oba pola zawierają zakodowane reguły UICC.
+- W `dumpsys phone` nie znaleziono dodatkowych czytelnych wpisów potwierdzających uprawnienia carrier dla HomeDroid.
+
+Interpretacja:
+- Reguły historycznej karty T-Mobile nie są dowodem uprawnień dla aktywnej karty Play ani dla aktualnej instancji subskrypcji.
+- Puste pola reguł Play w tym zrzucie nie stanowią samodzielnego, ostatecznego dowodu braku Carrier Privileges.
+- Nie ujawniać ani nie kopiować do dokumentacji surowych ICCID/IMSI/MSISDN ani zakodowanych skrótów/certyfikatów reguł UICC.
+- Rozstrzygający test aplikacyjny: `TelephonyManager.hasCarrierPrivileges()` dla domyślnej instancji oraz instancji utworzonych dla aktywnych subskrypcji; zapisać wyłącznie wynik logiczny/status, bez identyfikatorów.
+
 ## Następny test runtime — Galaxy A16
 
 Wykonać wyłącznie odczyt stanu uprawnień i ról aplikacji. Nie wyświetlać ani nie kopiować wartości IMEI/ICCID/IMSI/numeru telefonu do logów.
