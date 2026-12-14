@@ -63,6 +63,8 @@ object RouterCore {
         val meta: ObservationMeta,
         val isSupported: Boolean? = null,
         val radioState: RadioState? = null,
+        /** User's mobile-data setting for the default data subscription; not link availability. */
+        val dataEnabled: Boolean? = null,
     ) {
         init {
             require(id.isNotBlank())
