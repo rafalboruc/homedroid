@@ -3,7 +3,7 @@
 **Status:** first implementation pass  
 **Date:** 2026-12-14  
 **Scope:** HomeDroid Router, local-network access, NSD/mDNS, SSDP, Wi-Fi and tethering  
-**Current app baseline:** `compileSdk=36`, `targetSdk=36`, `minSdk=26`, Android Gradle Plugin `9.4.1`
+**Current app baseline:** `compileSdk=37`, `targetSdk=36`, `minSdk=26`, Android Gradle Plugin `9.4.1`
 
 ## Executive decision
 
@@ -96,6 +96,7 @@ The public callback's tethered-client information is documented as best effort a
 
 ## 5. Implemented in this pass
 
+- Raised `compileSdk` to 37 while keeping `targetSdk=36` (no Android 17 target-gated behavior opt-in).
 - Added `LocalNetworkAccess` policy adapter.
 - The policy is required only when **both** platform API and app target SDK are 37 or higher.
 - Router inventory exposes `localNetworkAccess` with platform API, target SDK, state and whether permission is required/granted.
@@ -106,7 +107,7 @@ The public callback's tethered-client information is documented as best effort a
 
 ## 6. Migration gates before target SDK 37
 
-- [ ] Install Android SDK Platform 37 and confirm Android Gradle Plugin/toolchain support.
+- [x] Compile SDK set to API 37; AGP 9.4.1 supports API 37. Confirm local SDK Platform 37 is installed by building on the workstation.
 - [ ] Build and inspect merged manifest with `ACCESS_LOCAL_NETWORK`.
 - [ ] Implement the runtime rationale/request flow in the Router UI.
 - [ ] Guard every local-destination path, including Alpine/proot tools and WebView entry points.
