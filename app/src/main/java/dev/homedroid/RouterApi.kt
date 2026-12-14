@@ -44,7 +44,7 @@ class RouterApi(context: android.content.Context) {
                 .put("isSupported", item.isSupported.jsonValue())
                 .put("radioState", item.radioState?.name.jsonValue())
                 .put("dataEnabled", item.dataEnabled.jsonValue())
-                .put("serviceState", item.serviceState.jsonValue())
+                .put("voiceServiceState", item.voiceServiceState.jsonValue())
                 .put("isRoaming", item.isRoaming.jsonValue())
                 .put("operatorName", item.operatorName.jsonValue())
                 .put("emergencyOnly", item.emergencyOnly.jsonValue())
