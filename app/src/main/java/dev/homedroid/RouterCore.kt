@@ -151,9 +151,6 @@ object RouterCore {
     data class TetheringInventory(
         val interfaces: List<TetheredInterface>,
         /** True only when Android delivered the upstream callback in this observation. */
-        val upstreamNetworkObserved: Boolean = false,
-        /** Session-scoped Android Network key; null with observed=true means no tethering upstream. */
-        val upstreamNetworkKey: String? = null,
         val observedAtEpochMs: Long,
         val component: String = "TetheringManager.TetheringEventCallback",
         val accessLevel: AccessLevel = AccessLevel.APP_API,
@@ -162,7 +159,6 @@ object RouterCore {
         init {
             require(observedAtEpochMs >= 0)
             require(component.isNotBlank())
-            require(upstreamNetworkKey == null || upstreamNetworkObserved)
         }
     }
 
