@@ -93,6 +93,7 @@ class RouterInterfaceManager(context: Context) {
             warnings += "Kernel interface inventory incomplete: ${it.javaClass.simpleName}"
         }.getOrDefault(emptyList())
 
+        val localNetworkAccess = LocalNetworkAccess.snapshot(appContext, now)
         val cellularPermissionGranted = hasCellularServicePermissions()
         val cellularRadioAccessSupported = appContext.packageManager
             .hasSystemFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS)
@@ -125,11 +126,13 @@ class RouterInterfaceManager(context: Context) {
                 cellularDataFeatureSupported, cellularSubscriptionFeatureSupported,
                 Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                     appContext.checkSelfPermission(android.Manifest.permission.READ_BASIC_PHONE_STATE) == PackageManager.PERMISSION_GRANTED,
-                wifiHardwareReadAvailable = wifiHardware != null
+                wifiHardwareReadAvailable = wifiHardware != null,
+                localNetworkAccess = localNetworkAccess
             ),
             cellularHardware = cellularHardware,
             wifiHardware = wifiHardware,
-            tethering = tethering
+            tethering = tethering,
+            localNetworkAccess = localNetworkAccess
         )
     }
 
@@ -608,6 +611,7 @@ class RouterInterfaceManager(context: Context) {
         cellularSubscriptionFeatureSupported: Boolean,
         cellularUiccReadAvailable: Boolean,
         wifiHardwareReadAvailable: Boolean,
+        localNetworkAccess: RouterCore.LocalNetworkAccess,
     ): List<RouterCore.Capability> {
         val adapter = "android-read-only"
         fun available(operation: String) = RouterCore.Capability(
@@ -628,7 +632,24 @@ class RouterInterfaceManager(context: Context) {
             verifiedAtEpochMs = now
         )
 
+        val localNetworkCapability = when (localNetworkAccess.state) {
+            RouterCore.LocalNetworkAccessState.NOT_REQUIRED -> available("local.network.access")
+            RouterCore.LocalNetworkAccessState.GRANTED -> RouterCore.Capability(
+                id = "local.network.access",
+                operation = "local.network.access",
+                accessLevel = RouterCore.AccessLevel.USER_CONSENT,
+                available = true,
+                adapterId = adapter,
+                verifiedAtEpochMs = now
+            )
+            RouterCore.LocalNetworkAccessState.DENIED -> unavailable(
+                "local.network.access",
+                "Android 17 blocks local-network traffic for targetSdk 37+ until ACCESS_LOCAL_NETWORK is granted."
+            )
+        }
+
         return listOf(
+            localNetworkCapability,
             available("networks.read"),
             available("interfaces.read"),
             available("routes.read"),
