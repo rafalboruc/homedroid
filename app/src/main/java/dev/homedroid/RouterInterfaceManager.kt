@@ -118,7 +118,7 @@ class RouterInterfaceManager(context: Context) {
         val wifiHardware = readWifiHardware(now, warnings)
         val tethering = readTetheringInventory(now, warnings, networks)
         val sources = listOfNotNull(readCellularSource(now, warnings)) + readWifiSource(now, warnings)
-        val bindings = buildInterfaceBindings(networks, interfaces)
+        val bindings = buildInterfaceBindings(networks, interfaces, tethering)
 
         val meta = RouterCore.ObservationMeta(
             observedAtEpochMs = now,
@@ -172,11 +172,24 @@ class RouterInterfaceManager(context: Context) {
             override fun onTetheredInterfacesChanged(interfaces: MutableSet<TetheringInterface>) {
                 result.set(interfaces.map { item ->
                     val interfaceName = item.getInterface()
+                    // The public tethering type currently exposes Wi-Fi only. For other
+                    // downstream types, use only a unique Android Network matched by exact
+                    // interface name; never infer a transport from a netdev naming convention.
                     val matchingNetwork = networks.singleOrNull { it.interfaceName == interfaceName }
                     val transport = matchingNetwork?.transports
                         ?.singleOrNull { it != RouterCore.Transport.UNKNOWN }
+                    val type = when {
+                        item.type == TetheringManager.TETHERING_WIFI -> "WIFI"
+                        else -> when (transport) {
+                            RouterCore.Transport.WIFI -> "WIFI"
+                            RouterCore.Transport.USB -> "USB"
+                            RouterCore.Transport.BLUETOOTH -> "BLUETOOTH"
+                            RouterCore.Transport.ETHERNET -> "ETHERNET"
+                            else -> "UNKNOWN"
+                        }
+                    }
                     RouterCore.TetheredInterface(
-                        type = if (item.type == TetheringManager.TETHERING_WIFI) "WIFI" else "UNKNOWN",
+                        type = type,
                         interfaceName = interfaceName,
                         networkTransport = transport,
                     )
@@ -915,33 +928,45 @@ internal fun wifiRadioStateFromPlatformState(state: Int): RouterCore.RadioState 
 internal fun buildInterfaceBindings(
     networks: List<RouterCore.AndroidNetwork>,
     interfaces: List<RouterCore.KernelInterface>,
+    tethering: RouterCore.TetheringInventory? = null,
 ): List<RouterCore.InterfaceBinding> {
     val interfacesByName = interfaces.associateBy { it.name }
+    val tetheredInterfaceNames = tethering?.interfaces
+        ?.mapTo(mutableSetOf()) { it.interfaceName }
+        .orEmpty()
     val matchedInterfaceNames = mutableSetOf<String>()
 
     val networkBindings = networks.map { network ->
         val interfaceName = network.interfaceName
+        val isTetheredDownstream = interfaceName != null && interfaceName in tetheredInterfaceNames
+        val kernelInterfacePresent = interfaceName != null && interfacesByName.containsKey(interfaceName)
 
-        if (interfaceName != null && interfacesByName.containsKey(interfaceName)) {
-            matchedInterfaceNames += interfaceName
+        if (kernelInterfacePresent) {
+            matchedInterfaceNames += interfaceName!!
 
             RouterCore.InterfaceBinding(
                 androidNetworkKey = network.networkKey,
                 kernelInterfaceName = interfaceName,
+                zone = if (isTetheredDownstream) RouterCore.Zone.DOWNLINK else RouterCore.Zone.UNKNOWN,
                 confidence = RouterCore.Confidence.CONFIRMED,
             )
         } else {
             RouterCore.InterfaceBinding(
                 androidNetworkKey = network.networkKey,
+                zone = if (isTetheredDownstream) RouterCore.Zone.DOWNLINK else RouterCore.Zone.UNKNOWN,
+                confidence = if (isTetheredDownstream) RouterCore.Confidence.CONFIRMED else RouterCore.Confidence.UNKNOWN,
             )
         }
     }
 
     val unboundKernelBindings = interfaces
         .filterNot { it.name in matchedInterfaceNames }
-        .map {
+        .map { kernelInterface ->
+            val isTetheredDownstream = kernelInterface.name in tetheredInterfaceNames
             RouterCore.InterfaceBinding(
-                kernelInterfaceName = it.name,
+                kernelInterfaceName = kernelInterface.name,
+                zone = if (isTetheredDownstream) RouterCore.Zone.DOWNLINK else RouterCore.Zone.UNKNOWN,
+                confidence = if (isTetheredDownstream) RouterCore.Confidence.CONFIRMED else RouterCore.Confidence.UNKNOWN,
             )
         }
 
