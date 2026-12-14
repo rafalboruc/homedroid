@@ -315,17 +315,13 @@ class MainActivity : MobileActivity() {
         if (prefs.getBoolean("cellular_service_state_prompted", false)) return
 
         AlertDialog.Builder(this)
-            .setTitle("Cellular diagnostics")
-            .setMessage(
-                "Allow HomeDroid Router to inspect cellular registration and radio technology? " +
-                    "Android requires Phone and approximate-location permissions for this diagnostic. " +
-                    "On Android 13+ HomeDroid explicitly excludes location data; on older versions it reads only service status and carrier name. It does not read GPS or cell location."
-            )
-            .setPositiveButton("Continue") { _, _ ->
+            .setTitle(getString(R.string.router_cellular_dialog_title))
+            .setMessage(getString(R.string.router_cellular_dialog_message))
+            .setPositiveButton(getString(R.string.router_cellular_dialog_continue)) { _, _ ->
                 prefs.edit().putBoolean("cellular_service_state_prompted", true).apply()
                 requestPermissions(permissions, 3)
             }
-            .setNegativeButton("Not now") { _, _ ->
+            .setNegativeButton(getString(R.string.router_cellular_dialog_not_now)) { _, _ ->
                 prefs.edit().putBoolean("cellular_service_state_prompted", true).apply()
             }
             .show()
@@ -362,7 +358,7 @@ class MainActivity : MobileActivity() {
         } else if (requestCode == 3) {
             if (grantResults.size != 2 || grantResults.any { it != PackageManager.PERMISSION_GRANTED }) {
                 design.snackbar(
-                    "Cellular diagnostics remain limited. You can enable permissions in app settings.",
+                    getString(R.string.router_cellular_diagnostics_limited),
                     getString(R.string.common_settings),
                     long = true
                 ) {
