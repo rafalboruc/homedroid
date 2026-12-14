@@ -289,7 +289,27 @@ class RouterCoreTest {
         assertEquals("UNKNOWN", inventory.interfaces[1].type)
         assertEquals("rndis0", inventory.interfaces[1].interfaceName)
         assertEquals(RouterCore.Transport.USB, inventory.interfaces[1].networkTransport)
+        assertEquals(false, inventory.upstreamNetworkObserved)
+        assertEquals(null, inventory.upstreamNetworkKey)
         assertEquals(RouterCore.Confidence.CONFIRMED, inventory.confidence)
+    }
+
+    @Test fun tetheringUpstreamDistinguishesMissingCallbackFromNoUpstream() {
+        val noUpstream = RouterCore.TetheringInventory(
+            interfaces = emptyList(),
+            upstreamNetworkObserved = true,
+            upstreamNetworkKey = null,
+            observedAtEpochMs = 100,
+        )
+        val upstream = RouterCore.TetheringInventory(
+            interfaces = emptyList(),
+            upstreamNetworkObserved = true,
+            upstreamNetworkKey = "android-network-64",
+            observedAtEpochMs = 101,
+        )
+        assertEquals(true, noUpstream.upstreamNetworkObserved)
+        assertEquals(null, noUpstream.upstreamNetworkKey)
+        assertEquals("android-network-64", upstream.upstreamNetworkKey)
     }
 
     @Test fun unknownAndUnmappedRelationshipsAreValid() {
