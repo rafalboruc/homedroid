@@ -322,7 +322,7 @@ class RouterInterfaceManager(context: Context) {
             observedAtEpochMs = now,
             accessLevel = if (subscriptions != null) RouterCore.AccessLevel.USER_CONSENT
                 else RouterCore.AccessLevel.APP_API,
-            confidence = if (activeModemCount != null || subscriptions != null || physicalCards != null)
+            confidence = if (activeModemCount != null || subscriptions != null || physicalCards != null || telephonyMessagingSupported)
                 RouterCore.Confidence.CONFIRMED else RouterCore.Confidence.UNKNOWN,
         )
     }
