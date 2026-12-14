@@ -221,14 +221,24 @@ class RouterCoreTest {
                 RouterCore.TetheredInterface(
                     type = "WIFI",
                     interfaceName = "swlan0",
+                    networkTransport = RouterCore.Transport.WIFI,
+                ),
+                RouterCore.TetheredInterface(
+                    type = "UNKNOWN",
+                    interfaceName = "rndis0",
+                    networkTransport = RouterCore.Transport.USB,
                 ),
             ),
             observedAtEpochMs = 100,
         )
 
-        assertEquals(1, inventory.interfaces.size)
-        assertEquals("WIFI", inventory.interfaces.single().type)
-        assertEquals("swlan0", inventory.interfaces.single().interfaceName)
+        assertEquals(2, inventory.interfaces.size)
+        assertEquals("WIFI", inventory.interfaces[0].type)
+        assertEquals("swlan0", inventory.interfaces[0].interfaceName)
+        assertEquals(RouterCore.Transport.WIFI, inventory.interfaces[0].networkTransport)
+        assertEquals("UNKNOWN", inventory.interfaces[1].type)
+        assertEquals("rndis0", inventory.interfaces[1].interfaceName)
+        assertEquals(RouterCore.Transport.USB, inventory.interfaces[1].networkTransport)
         assertEquals(RouterCore.Confidence.CONFIRMED, inventory.confidence)
     }
 
