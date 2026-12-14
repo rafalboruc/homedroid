@@ -7412,12 +7412,12 @@ const routerCopy = {
     loading:'Reading Android network inventory…', activeConnection:'Default Android connection', noActive:'No active default connection',
     cellular:'Cellular service', wifiClient:'Wi-Fi client (STA)', tethering:'Tethering interfaces', sim:'SIM and subscriptions',
     messaging:'SMS and MMS', interfaces:'Networks and interfaces', capabilities:'Router capabilities', wifiHardware:'Wi-Fi hardware',
-    warnings:'Inventory warnings', active:'ACTIVE DEFAULT', validated:'Validated', unknown:'Unknown', yes:'Yes', no:'No',
+    warnings:'Inventory warnings', active:'ACTIVE DEFAULT', validated:'Validated', unknown:'Unknown', yes:'Yes', no:'No', metered:'Metered', unmetered:'Unmetered',
     notExposed:'Not exposed', interface:'Interface', address:'Address', gateway:'Default gateway', dns:'DNS servers',
     state:'State', mtu:'MTU', cellularState:'Data connection', dataEnabled:'Mobile data setting', service:'Voice service',
     roaming:'Roaming', modems:'Active / supported modems', slots:'Physical SIM slots', activeSubs:'Active subscriptions',
     defaults:'Android default selections', data:'Mobile data', voice:'Calls', sms:'SMS', smsManager:'SmsManager resolved SMS subscription',
-    messagesSupported:'Telephony messaging feature', mmsConfig:'MMS carrier configuration',
+    messagesSupported:'Telephony messaging feature', mmsConfig:'MMS carrier configuration', mmsNotRead:'Not read',
     mmsInternal:'Not inspected: Android documents carrier MMS configuration access as intended for carrier apps and the Telephony framework.',
     selected:'Selected', notSet:'Not set', selectionUnknown:'Selection unknown', slot:'Slot', noSubscriptions:'No active subscriptions reported.',
     onlyOne:'Only one active subscription: a SIM selector is not needed.', staState:'Wi-Fi client radio', bands:'Supported bands',
@@ -7431,12 +7431,12 @@ const routerCopy = {
     loading:'Odczytywanie inwentarza sieci Androida…', activeConnection:'Domyślne połączenie Androida', noActive:'Brak aktywnego połączenia domyślnego',
     cellular:'Łączność komórkowa', wifiClient:'Klient Wi-Fi (STA)', tethering:'Interfejsy udostępniania', sim:'SIM i subskrypcje',
     messaging:'SMS i MMS', interfaces:'Sieci i interfejsy', capabilities:'Możliwości Routera', wifiHardware:'Sprzęt Wi-Fi',
-    warnings:'Ostrzeżenia inwentarza', active:'AKTYWNA SIEĆ DOMYŚLNA', validated:'Zweryfikowana', unknown:'Nieznany', yes:'Tak', no:'Nie',
+    warnings:'Ostrzeżenia inwentarza', active:'AKTYWNA SIEĆ DOMYŚLNA', validated:'Zweryfikowana', unknown:'Nieznany', yes:'Tak', no:'Nie', metered:'Taryfowa', unmetered:'Nietaryfowa',
     notExposed:'Nieudostępnione', interface:'Interfejs', address:'Adres', gateway:'Brama domyślna', dns:'Serwery DNS',
     state:'Stan', mtu:'MTU', cellularState:'Połączenie danych', dataEnabled:'Ustawienie danych komórkowych', service:'Usługa głosowa',
     roaming:'Roaming', modems:'Aktywne / obsługiwane modemy', slots:'Fizyczne sloty SIM', activeSubs:'Aktywne subskrypcje',
     defaults:'Domyślne wybory Androida', data:'Internet', voice:'Połączenia', sms:'SMS', smsManager:'Subskrypcja rozpoznana przez SmsManager',
-    messagesSupported:'Obsługa wiadomości telefonicznych', mmsConfig:'Konfiguracja MMS operatora',
+    messagesSupported:'Obsługa wiadomości telefonicznych', mmsConfig:'Konfiguracja MMS operatora', mmsNotRead:'Nieodczytana',
     mmsInternal:'Nieodczytywana: dokumentacja Androida określa dostęp do konfiguracji MMS jako przeznaczony dla aplikacji operatorów i frameworka telefonii.',
     selected:'Wybrano', notSet:'Nie ustawiono', selectionUnknown:'Nieznany wybór', slot:'Slot', noSubscriptions:'Brak zgłoszonych aktywnych subskrypcji.',
     onlyOne:'Tylko jedna aktywna subskrypcja — wybór SIM nie jest potrzebny.', staState:'Radio klienta Wi-Fi', bands:'Obsługiwane pasma',
@@ -7466,7 +7466,7 @@ function routerNetworkCard(n,d,c) {
     '<div><span class="hint">'+esc(c.state)+'</span><b>'+esc(netdev ? netdev.state : c.unknown)+'</b></div>'+
     '<div><span class="hint">'+esc(c.mtu)+'</span><b>'+(netdev && netdev.mtu != null ? netdev.mtu : '—')+'</b></div>'+
     '<div><span class="hint">'+esc(c.validated)+'</span><b>'+esc(routerBool(n.isValidated,c))+'</b></div>'+
-    '<div><span class="hint">Metered</span><b>'+esc(n.isMetered == null ? c.unknown : routerBool(n.isMetered,c))+'</b></div></div>'+
+    '<div><span class="hint">'+esc(n.isMetered === true ? c.metered : n.isMetered === false ? c.unmetered : c.unknown)+'</span><b>'+esc(routerBool(n.isMetered,c))+'</b></div></div>'+
     '<div class="hint">'+esc(c.address)+': <span class="mono">'+(addresses || []).map(x => esc(x.address)+(x.prefixLength == null ? '' : '/'+x.prefixLength)).join(' · ')+'</span></div>'+
     '<div class="hint">'+esc(c.gateway)+': <span class="mono">'+defaults.map(x => esc(x.gateway || 'on-link')+' ('+esc(x.destination)+')').join(' · ')+'</span></div>'+
     '<div class="hint">'+esc(c.dns)+': <span class="mono">'+(n.dnsServers || []).map(esc).join(' · ')+'</span></div>'+
@@ -7484,6 +7484,7 @@ async function renderRouter() {
     const wifi = (d.sources || []).find(x => x.id === 'wifi-radio');
     const ch = d.cellularHardware || {}, subs = ch.activeSubscriptions, cards = ch.physicalCards;
     const tethered = d.tethering ? d.tethering.interfaces : [];
+    const carrierName = cellular && cellular.operatorName || (Array.isArray(subs) && subs.length ? subs[0].carrierName : null) || '—';
     const networkCards = (d.androidNetworks || []).map(n => routerNetworkCard(n,d,c)).join('');
     const readCaps = (d.capabilities || []).filter(x => x.available), unavailableCaps = (d.capabilities || []).filter(x => !x.available);
     const selections = [[c.data,ch.defaultDataSelection],[c.voice,ch.defaultVoiceSelection],[c.sms,ch.defaultSmsSelection]].map(x =>
@@ -7517,7 +7518,7 @@ async function renderRouter() {
       '<div class="title">'+esc(active && active.interfaceName || '—')+'</div><div class="mono">'+esc(active ? active.linkAddresses.map(a => a.address).join(' · ') : '—')+'</div>'+
       '<div class="chips">'+(active ? active.capabilities.map(x => '<span class="chip">'+esc(x)+'</span>').join('') : '')+'</div></div>'+
       '<div class="card pad"><div class="hint">'+esc(c.cellular)+'</div><h2>'+esc(cellular && cellular.dataNetworkTypeName || '—')+'</h2>'+
-      '<div class="title">'+esc(cellular && cellular.operatorName || '—')+'</div><div class="hint">'+esc(c.cellularState)+': '+esc(cellular && cellular.dataConnectionState || c.unknown)+' · '+esc(c.dataEnabled)+': '+esc(routerBool(cellular && cellular.dataEnabled,c))+'</div>'+
+      '<div class="title">'+esc(carrierName)+'</div><div class="hint">'+esc(c.cellularState)+': '+esc(cellular && cellular.dataConnectionState || c.unknown)+' · '+esc(c.dataEnabled)+': '+esc(routerBool(cellular && cellular.dataEnabled,c))+'</div>'+
       '<div class="hint">'+esc(c.service)+': '+esc(cellular && cellular.voiceServiceState || c.unknown)+'</div></div>'+
       '<div class="card pad"><div class="hint">'+esc(c.wifiClient)+'</div><h2>'+esc(wifi && wifi.radioState || c.unknown)+'</h2>'+
       '<div class="hint">'+esc(c.tethering)+': '+tethered.length+'</div><div class="hint">'+esc(c.roaming)+': '+esc(routerBool(cellular && cellular.isRoaming,c))+'</div></div></div>'+
@@ -7531,7 +7532,7 @@ async function renderRouter() {
       '<div class="card pad" style="margin-top:16px"><h2>'+esc(c.messaging)+'</h2><div class="router-kv">'+
       '<div><span class="hint">'+esc(c.messagesSupported)+'</span><b>'+esc(routerBool(ch.telephonyMessagingSupported,c))+'</b></div>'+
       '<div><span class="hint">'+esc(c.smsManager)+'</span>'+routerSelectionHtml(ch.smsManagerDefaultSelection,c)+'</div>'+
-      '<div><span class="hint">'+esc(c.mmsConfig)+'</span><b>'+esc(c.notExposed)+'</b></div></div><p class="hint">'+esc(c.mmsInternal)+'</p></div>'+
+      '<div><span class="hint">'+esc(c.mmsConfig)+'</span><b>'+esc(c.mmsNotRead)+'</b></div></div><p class="hint">'+esc(c.mmsInternal)+'</p></div>'+
       '<h2>'+esc(c.interfaces)+'</h2><div class="grid">'+(networkCards || '<div class="card pad hint">'+esc(c.noNetworks)+'</div>')+'</div>'+
       '<div class="card pad" style="margin-top:16px"><h2>'+esc(c.tethering)+'</h2>'+tetheredHtml+'</div>'+
       '<div class="card pad" style="margin-top:16px"><h2>'+esc(c.wifiHardware)+'</h2><h3>'+esc(c.bands)+'</h3><div class="chips">'+wifiBands+'</div>'+
