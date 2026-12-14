@@ -20,6 +20,8 @@
     <!-- Optional Router cellular service diagnostics; ServiceState is queried without location data. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
+    <!-- Android 13+: non-dangerous permission for non-sensitive UICC slot/eSIM metadata. -->
+    <uses-permission android:name="android.permission.READ_BASIC_PHONE_STATE" />
     <uses-feature android:name="android.hardware.wifi.direct" android:required="false" />
     <!-- Finding other Homedroid phones on the network (mDNS) for a cluster. -->
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
