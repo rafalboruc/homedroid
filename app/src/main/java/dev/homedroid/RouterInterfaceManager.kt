@@ -121,22 +121,7 @@ class RouterInterfaceManager(context: Context) {
             warnings += "Cellular telephony feature status unavailable: ${it.javaClass.simpleName}"
         }.getOrNull()
 
-        if (supported == false) return null
-
-        return RouterCore.PhysicalSource(
-            id = "cellular-telephony",
-            kind = RouterCore.SourceKind.CELLULAR,
-            label = "Cellular telephony",
-            meta = RouterCore.ObservationMeta(
-                observedAtEpochMs = now,
-                component = "PackageManager",
-                accessLevel = RouterCore.AccessLevel.APP_API,
-                confidence = if (supported == true)
-                    RouterCore.Confidence.CONFIRMED else RouterCore.Confidence.UNKNOWN,
-            ),
-            isSupported = supported,
-            radioState = RouterCore.RadioState.UNKNOWN,
-        )
+        return cellularSourceFromFeature(supported, now)
     }
 
     private fun readWifiSource(
@@ -276,6 +261,29 @@ class RouterInterfaceManager(context: Context) {
         is Inet6Address -> RouterCore.AddressFamily.IPV6
         else -> RouterCore.AddressFamily.UNKNOWN
     }
+}
+
+
+internal fun cellularSourceFromFeature(
+    supported: Boolean?,
+    now: Long,
+): RouterCore.PhysicalSource? {
+    if (supported == false) return null
+
+    return RouterCore.PhysicalSource(
+        id = "cellular-telephony",
+        kind = RouterCore.SourceKind.CELLULAR,
+        label = "Cellular telephony",
+        meta = RouterCore.ObservationMeta(
+            observedAtEpochMs = now,
+            component = "PackageManager",
+            accessLevel = RouterCore.AccessLevel.APP_API,
+            confidence = if (supported == true)
+                RouterCore.Confidence.CONFIRMED else RouterCore.Confidence.UNKNOWN,
+        ),
+        isSupported = supported,
+        radioState = RouterCore.RadioState.UNKNOWN,
+    )
 }
 
 
