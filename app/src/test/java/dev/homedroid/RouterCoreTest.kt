@@ -97,7 +97,7 @@ class RouterCoreTest {
             supported = true,
             dataEnabled = false,
             now = 100,
-            serviceState = "POWER_OFF",
+            voiceServiceState = "POWER_OFF",
             emergencyOnly = false,
         )
         assertEquals(RouterCore.RadioState.DISABLED, poweredOff!!.radioState)
@@ -108,7 +108,7 @@ class RouterCoreTest {
             supported = true,
             dataEnabled = true,
             now = 100,
-            serviceState = "IN_SERVICE",
+            voiceServiceState = "IN_SERVICE",
             isRoaming = false,
             operatorName = "Example Operator",
             emergencyOnly = false,
@@ -120,7 +120,7 @@ class RouterCoreTest {
         )
 
         assertNotNull(source)
-        assertEquals("IN_SERVICE", source!!.serviceState)
+        assertEquals("IN_SERVICE", source!!.voiceServiceState)
         assertEquals(false, source.isRoaming)
         assertEquals("Example Operator", source.operatorName)
         assertEquals(false, source.emergencyOnly)
