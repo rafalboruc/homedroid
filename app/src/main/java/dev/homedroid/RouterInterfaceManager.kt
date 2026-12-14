@@ -421,6 +421,57 @@ class RouterInterfaceManager(context: Context) {
             }.getOrNull()
         } else null
 
+        val standards = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            runCatching {
+                buildMap {
+                    put("802.11n", wifi.isWifiStandardSupported(android.net.wifi.ScanResult.WIFI_STANDARD_11N))
+                    put("802.11ac", wifi.isWifiStandardSupported(android.net.wifi.ScanResult.WIFI_STANDARD_11AC))
+                    put("802.11ax", wifi.isWifiStandardSupported(android.net.wifi.ScanResult.WIFI_STANDARD_11AX))
+                    put("802.11ad", wifi.isWifiStandardSupported(android.net.wifi.ScanResult.WIFI_STANDARD_11AD))
+                    if (Build.VERSION.SDK_INT >= 34) {
+                        put("802.11be", wifi.isWifiStandardSupported(android.net.wifi.ScanResult.WIFI_STANDARD_11BE))
+                    }
+                }
+            }.onFailure {
+                warnings += "Wi-Fi standard support unavailable: ${it.javaClass.simpleName}"
+            }.getOrNull()
+        } else null
+
+        val channels = if (Build.VERSION.SDK_INT >= 34 &&
+            appContext.checkSelfPermission(android.Manifest.permission.NEARBY_WIFI_DEVICES) == PackageManager.PERMISSION_GRANTED
+        ) {
+            val channelBands = listOf(
+                "2.4GHz" to 1,  // WIFI_BAND_24_GHZ
+                "5GHz" to 6,    // WIFI_BAND_5_GHZ_WITH_DFS
+                "6GHz" to 8,    // WIFI_BAND_6_GHZ
+                "60GHz" to 16,  // WIFI_BAND_60_GHZ
+            )
+            val channelModes = listOf(
+                "STA" to android.net.wifi.WifiAvailableChannel.OP_MODE_STA,
+                "SAP" to android.net.wifi.WifiAvailableChannel.OP_MODE_SAP,
+            )
+            buildList {
+                channelBands.forEach { (bandName, bandValue) ->
+                    channelModes.forEach { (modeName, modeValue) ->
+                        runCatching {
+                            wifi.getUsableChannels(bandValue, modeValue).forEach { channel ->
+                                add(
+                                    RouterCore.WifiChannel(
+                                        band = bandName,
+                                        mode = modeName,
+                                        frequencyMhz = channel.frequencyMhz,
+                                        channelWidthCode = channel.channelWidth,
+                                    )
+                                )
+                            }
+                        }.onFailure {
+                            warnings += "Wi-Fi usable channels $bandName/$modeName unavailable: ${it.javaClass.simpleName}"
+                        }
+                    }
+                }
+            }.distinctBy { Triple(it.band, it.mode, it.frequencyMhz) }
+        } else null
+
         val observedValues = listOf(
             band24, band5, band6, band60, p2p, staAp, bridgedAp, staBridgedAp,
             staLocalOnly, staMultiInternet, dualBandSimultaneous
@@ -438,6 +489,8 @@ class RouterInterfaceManager(context: Context) {
             staConcurrencyForMultiInternetSupported = staMultiInternet,
             dualBandSimultaneousSupported = dualBandSimultaneous,
             multiInternetMode = multiInternetMode,
+            standards = standards,
+            channels = channels,
             observedAtEpochMs = now,
             confidence = if (observedValues.any { it != null }) RouterCore.Confidence.CONFIRMED
                 else RouterCore.Confidence.UNKNOWN,
@@ -583,6 +636,13 @@ class RouterInterfaceManager(context: Context) {
             if (wifiHardwareReadAvailable) available("wifi.hardware.read") else unavailable(
                 "wifi.hardware.read",
                 "WifiManager hardware capability inventory is unavailable."
+            ),
+            if (Build.VERSION.SDK_INT >= 34 &&
+                appContext.checkSelfPermission(android.Manifest.permission.NEARBY_WIFI_DEVICES) == PackageManager.PERMISSION_GRANTED
+            ) available("wifi.channels.read") else unavailable(
+                "wifi.channels.read",
+                if (Build.VERSION.SDK_INT < 34) "Usable-channel inventory requires Android 14 (API 34) or newer."
+                else "Grant NEARBY_WIFI_DEVICES to read channels allowed for STA and SoftAP modes."
             ),
             if (Build.VERSION.SDK_INT >= 36) available("tethering.interfaces.read") else unavailable(
                 "tethering.interfaces.read",
