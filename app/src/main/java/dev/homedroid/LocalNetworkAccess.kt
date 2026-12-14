@@ -1,5 +1,6 @@
 package dev.homedroid
 
+import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
@@ -13,7 +14,7 @@ import android.os.Build
  */
 object LocalNetworkAccess {
     const val ANDROID_17_API = 37
-    const val PERMISSION = "android.permission.ACCESS_LOCAL_NETWORK"
+    const val PERMISSION = Manifest.permission.ACCESS_LOCAL_NETWORK
 
     fun snapshot(context: Context, now: Long = System.currentTimeMillis()): RouterCore.LocalNetworkAccess {
         val app = context.applicationContext
