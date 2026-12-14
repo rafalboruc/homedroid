@@ -7476,7 +7476,7 @@ const routerCopy = {
   en: {
     title:'Router', subtitle:'Read-only inventory of network hardware, Android networks and this phone’s actual capabilities.',
     loading:'Reading Android network inventory…', activeConnection:'Default Android connection', noActive:'No active default connection',
-    cellular:'Cellular service', wifiClient:'Wi-Fi client (STA)', wifiAp:'Wi-Fi access point (AP)', tethering:'Tethering interfaces', sim:'SIM and subscriptions',
+    cellular:'Cellular service', wifiClient:'Wi-Fi client (STA)', staNoNetwork:'Radio status is shown independently; no active Wi-Fi network is currently reported.', wifiAp:'Wi-Fi access point (AP)', tethering:'Tethering interfaces', sim:'SIM and subscriptions',
     sim1:'SIM 1', sim2:'SIM 2', wifiName:'Wi-Fi', bluetoothName:'Bluetooth', ethernetName:'Ethernet', vpnName:'VPN', activeState:'Active', notReported:'Not reported', sharingInterfaces:'Sharing interfaces',
     messaging:'SMS and MMS', interfaces:'Networks and interfaces', capabilities:'Router capabilities', wifiHardware:'Wi-Fi hardware',
     warnings:'Inventory warnings', active:'ACTIVE DEFAULT', validated:'Validated', unknown:'Unknown', yes:'Yes', no:'No', metered:'Metered', unmetered:'Unmetered',
@@ -7496,7 +7496,7 @@ const routerCopy = {
   pl: {
     title:'Router', subtitle:'Odczyt sprzętu sieciowego, sieci Androida i rzeczywistych możliwości telefonu — bez zmian konfiguracji.',
     loading:'Odczytywanie inwentarza sieci Androida…', activeConnection:'Domyślne połączenie Androida', noActive:'Brak aktywnego połączenia domyślnego',
-    cellular:'Łączność komórkowa', wifiClient:'Klient Wi-Fi (STA)', wifiAp:'Punkt dostępowy Wi-Fi (AP)', tethering:'Interfejsy udostępniania', sim:'SIM i subskrypcje',
+    cellular:'Łączność komórkowa', wifiClient:'Klient Wi-Fi (STA)', staNoNetwork:'Stan radia jest pokazywany niezależnie; Android nie zgłasza obecnie aktywnej sieci Wi-Fi.', wifiAp:'Punkt dostępowy Wi-Fi (AP)', tethering:'Interfejsy udostępniania', sim:'SIM i subskrypcje',
     sim1:'SIM 1', sim2:'SIM 2', wifiName:'Wi-Fi', bluetoothName:'Bluetooth', ethernetName:'Ethernet', vpnName:'VPN', activeState:'Aktywny', notReported:'Nie zgłoszono', sharingInterfaces:'Interfejsy udostępniania',
     messaging:'SMS i MMS', interfaces:'Sieci i interfejsy', capabilities:'Możliwości Routera', wifiHardware:'Sprzęt Wi-Fi',
     warnings:'Ostrzeżenia inwentarza', active:'AKTYWNA SIEĆ DOMYŚLNA', validated:'Zweryfikowana', unknown:'Nieznany', yes:'Tak', no:'Nie', metered:'Taryfowa', unmetered:'Nietaryfowa',
@@ -7699,6 +7699,11 @@ async function renderRouter() {
       else if (transport === 'VPN') label = c.vpnName;
       return routerNetworkCard(n,d,c,label);
     }).join('');
+    const wifiStaCard = '<div class="card pad router-network-card router-wifi-sta-card" data-router-network="wifi-sta-radio">'+
+      '<div class="router-network-head"><div class="grow"><h3 class="router-network-name">'+esc(c.wifiClient)+'</h3><div class="hint router-network-sub">'+esc(c.staState)+' · Android</div></div>'+
+      '<span class="badge plain">'+esc(wifi && wifi.radioState || c.unknown)+'</span></div>'+
+      '<div class="router-network-facts"><div><span class="hint">'+esc(c.staState)+'</span><b>'+esc(wifi && wifi.radioState || c.unknown)+'</b></div></div>'+
+      '<p class="hint">'+esc(c.staNoNetwork)+'</p></div>';
     const readCaps = (d.capabilities || []).filter(x => x.available), unavailableCaps = (d.capabilities || []).filter(x => !x.available);
     const selections = [[c.data,ch.defaultDataSelection],[c.voice,ch.defaultVoiceSelection],[c.sms,ch.defaultSmsSelection]].map(x =>
       '<div class="router-selection"><span>'+esc(x[0])+'</span>'+routerSelectionHtml(x[1],c)+'</div>').join('');
@@ -7747,7 +7752,7 @@ async function renderRouter() {
       '<h3>'+esc(c.messaging)+'</h3><div class="router-kv">'+
       '<div><span class="hint">'+esc(c.messagesSupported)+'</span><b>'+esc(routerBool(ch.telephonyMessagingSupported,c))+'</b></div>'+
       '<div><span class="hint">'+esc(c.smsManager)+'</span>'+routerSelectionHtml(ch.smsManagerDefaultSelection,c)+'</div>'+
-      '<div><span class="hint">'+esc(c.mmsConfig)+'</span><b>'+esc(c.mmsNotRead)+'</b></div></div><p class="hint">'+esc(c.mmsInternal)+'</p></div>'+'<h2>'+esc(c.interfaces)+'</h2><div class="grid router-network-grid">'+(networkCards || '<div class="card pad hint">'+esc(c.noNetworks)+'</div>')+'</div>'+
+      '<div><span class="hint">'+esc(c.mmsConfig)+'</span><b>'+esc(c.mmsNotRead)+'</b></div></div><p class="hint">'+esc(c.mmsInternal)+'</p></div>'+'<h2>'+esc(c.interfaces)+'</h2><div class="grid router-network-grid">'+(networkCards+wifiStaCard)+'</div>'+
       '<div class="card pad" style="margin-top:16px"><h2>'+esc(c.tethering)+'</h2>'+tetheredHtml+'</div>'+
       '<div class="card pad" style="margin-top:16px"><h2>'+esc(c.wifiHardware)+'</h2><h3>'+esc(c.bands)+'</h3><div class="router-wifi-facts">'+
       (d.wifiHardware ? [['2.4 GHz',d.wifiHardware.band24GhzSupported],['5 GHz',d.wifiHardware.band5GhzSupported],['6 GHz',d.wifiHardware.band6GhzSupported],['60 GHz',d.wifiHardware.band60GhzSupported]].map(x=>'<div class="router-wifi-fact"><b>'+esc(x[0])+'</b><span>'+esc(routerBool(x[1],c))+'</span></div>').join('') : '<div class="hint">'+esc(c.notExposed)+'</div>')+'</div>'+
