@@ -363,7 +363,7 @@ internal fun cellularSourceFromFeature(
                 RouterCore.Confidence.CONFIRMED else RouterCore.Confidence.UNKNOWN,
         ),
         isSupported = supported,
-        radioState = RouterCore.RadioState.UNKNOWN,
+        radioState = if (serviceState == "POWER_OFF") RouterCore.RadioState.DISABLED else RouterCore.RadioState.UNKNOWN,
         dataEnabled = dataEnabled,
         serviceState = serviceState,
         voiceRegistrationState = voiceRegistrationState,
