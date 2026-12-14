@@ -138,6 +138,10 @@ Nie budujemy drugiego File Managera ani kolejnego serwera plików. Router ma int
 
 Szczegółowy zakres, model danych, ograniczenia Androida, bezpieczeństwo i kolejność audytu opisuje [USB-DEVICE-STORAGE-FILE-SERVICES.md](USB-DEVICE-STORAGE-FILE-SERVICES.md). Najpierw read-only audit, potem capability matrix i testy na fizycznych urządzeniach — bez atrap kontrolek i bez operacji na nośnikach bez jawnej zgody.
 
+## SIM Inventory & SIM History
+
+Router rozdziela bieżący inwentarz fizycznych slotów, kart/UICC i aktywnych subskrypcji od historii wcześniej obserwowanych kart. Rekord bez aktualnego przypisania do slotu nie jest usuwany, ale nie wolno zgadywać jego poprzedniego slotu. `LAST_KNOWN_SLOT` wymaga wcześniejszej, potwierdzonej obserwacji zapisanej przez HomeDroid; w przeciwnym razie rekord pozostaje nieprzypisany. Szczegółowy model, statusy, lokalna historia, prywatność i plan audytu opisuje [SIM-INVENTORY-HISTORY.md](SIM-INVENTORY-HISTORY.md).
+
 ## Android 17 / API 37
 
 Audyt wpływu Android 17 na dostęp do LAN, mDNS/SSDP, Wi-Fi i tethering znajduje się w `ANDROID-17-API37-AUDIT.md`. Dokument rozdziela obecny tryb `targetSdk=36` od migracji do `targetSdk=37`.
