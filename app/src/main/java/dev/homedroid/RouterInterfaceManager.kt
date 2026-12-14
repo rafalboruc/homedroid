@@ -438,7 +438,7 @@ internal fun cellularDataNetworkTypeName(type: Int): String = when (type) {
     TelephonyManager.NETWORK_TYPE_HSPA -> "HSPA"
     TelephonyManager.NETWORK_TYPE_HSPAP -> "HSPAP"
     TelephonyManager.NETWORK_TYPE_LTE -> "LTE"
-    TelephonyManager.NETWORK_TYPE_LTE_CA -> "LTE_CA"
+    19 -> "LTE_CA" // NETWORK_TYPE_LTE_CA
     TelephonyManager.NETWORK_TYPE_NR -> "NR"
     TelephonyManager.NETWORK_TYPE_IWLAN -> "IWLAN"
     TelephonyManager.NETWORK_TYPE_TD_SCDMA -> "TD_SCDMA"
