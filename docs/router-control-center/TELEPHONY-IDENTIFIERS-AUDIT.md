@@ -155,3 +155,53 @@ Następny test aplikacyjny powinien sprawdzić `hasCarrierPrivileges()`:
 - na instancjach `TelephonyManager.createForSubscriptionId(subscriptionId)` dla każdej dostępnej aktywnej subskrypcji.
 
 Raportować wyłącznie `true/false` lub status błędu, bez numerów subskrypcji, ICCID, IMSI, IMEI, MSISDN ani danych reguł UICC. Test ma być read-only i nie wymaga dodawania nowych uprawnień.
+
+
+## Wyniki diagnostyki aplikacyjnej — Galaxy A16 / Android 17 (14.12.2026)
+
+Dodano read-only endpoint `GET /api/router/v1/diagnostics/telephony`. Diagnostyka sprawdza wartości identyfikatorów lokalnie, zwraca wyłącznie statusy i nie emituje samych identyfikatorów.
+
+Wynik z urządzenia:
+
+| Pole | Wynik |
+|---|---|
+| Android API | 37 |
+| `READ_PHONE_STATE` | `true` |
+| `READ_BASIC_PHONE_STATE` | `true` |
+| `READ_PHONE_NUMBERS` | `false` |
+| Telephony service | `AVAILABLE` |
+| Default carrier privileges | `NOT_GRANTED` |
+| Active subscriptions query | `AVAILABLE` |
+| Active subscription count | 1 |
+| Bieżący slot subskrypcji | 0 (SIM 1) |
+| Carrier privileges dla aktywnej subskrypcji | `NOT_GRANTED` |
+| IMEI | `SECURITY_EXCEPTION` |
+| IMSI | `SECURITY_EXCEPTION` |
+| ICCID | `EMPTY` |
+| Phone number | `SECURITY_EXCEPTION` |
+
+Wartość `EMPTY` oznacza wyłącznie pustą wartość zwróconą przez użyte API. Nie dowodzi fizycznego braku identyfikatora ani nie rozstrzyga, czy system ukrył go z przyczyn bezpieczeństwa.
+
+## Porównanie z interfejsem systemowym Samsung — Galaxy A16 (14.12.2026)
+
+Użytkownik sprawdził dane bezpośrednio na telefonie:
+
+- Ekran `Telefon — informacje` udostępnia pozycje IMEI, adres IP, adresy MAC Wi-Fi/Bluetooth/Ethernet, numer seryjny, czas aktywacji i stan oficjalny.
+- Kod systemowy `*#06#` wyświetlił dwa wpisy IMEI oraz numer seryjny (SN). Wartości nie zostały przepisane do dokumentacji.
+- Ekran stanu karty SIM pokazał operatora PLAY, stan usługi działający, siłę sygnału `-111 dBm`, typ sieci głosowej LTE, typ sieci danych LTE oraz roaming wyłączony.
+- Na ekranie stanu karty SIM nie było dalszych pól ICCID ani numeru telefonu.
+- IMSI nie został znaleziony w standardowym interfejsie ustawień.
+
+Interpretacja:
+- Interfejs systemowy Samsunga prezentuje dwa IMEI, podczas gdy zwykła aplikacja HomeDroid otrzymuje `SECURITY_EXCEPTION` przez testowane publiczne API.
+- Jest to potwierdzenie różnicy między informacjami prezentowanymi przez uprzywilejowany komponent systemowy a dostępem przyznanym zwykłej aplikacji. Nie oznacza, że HomeDroid może legalnie odczytać te same wartości przez inne publiczne API.
+- Dwa IMEI nie mogą być automatycznie przypisywane do `rmnet0` i `rmnet1`. Mapowanie IMEI ↔ modem ↔ slot/port SIM wymaga osobnego, wiarygodnego źródła.
+- Wynik `ICCID=EMPTY` w HomeDroid pozostaje nierozstrzygający; brak ICCID na ekranie stanu karty SIM również nie dowodzi, że karta nie ma ICCID.
+
+## Zaktualizowany wniosek i dalsza kolejność
+
+1. Runtime baseline dla obecnych uprawnień i carrier privileges został zebrany.
+2. Nie dodawać `READ_PHONE_NUMBERS` ani innych uprawnień automatycznie. Ewentualny test `READ_PHONE_NUMBERS` powinien być osobną, świadomą decyzją i nie może zakładać, że przyznanie permission zapewni dostęp.
+3. Nie zmieniać obecnie `RouterCore` ani nie próbować obchodzić ograniczeń identyfikatorów.
+4. Zachować statusy dostępności w diagnostyce; nie logować ani nie zapisywać rzeczywistych IMEI, IMSI, ICCID, MSISDN ani SN.
+5. Następny obszar audytu może dotyczyć mapowania fizycznych slotów SIM ↔ portów UICC ↔ modemów ↔ subskrypcji, bez utożsamiania ich z nazwami interfejsów `rmnet*`.
