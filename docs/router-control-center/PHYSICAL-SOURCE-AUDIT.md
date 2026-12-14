@@ -128,7 +128,7 @@ The manifest also contains permissions for camera, microphone, foreground servic
 
 The inspected main manifest does not declare telephony permissions such as READ_PHONE_STATE. The source search did not find direct telephony, USB-device, tethering-manager, Ethernet-manager, Bluetooth-PAN or NetworkStatsManager API references under app/src.
 
-Manifest declarations alone do not prove runtime permission grants, OEM support, carrier privileges or the availability of privileged APIs. The effective merged manifest and runtime grants have not yet been audited as a separate step.
+Manifest declarations alone do not prove runtime permission grants, OEM support, carrier privileges or the availability of privileged APIs. The effective merged manifest and packaged ARM64 debug manifest were compared on 2026-12-14; runtime grants remain a separate device-level question.
 
 ## Real-device baseline — 2026-12-14
 
@@ -165,7 +165,7 @@ Network keys are snapshot/session identifiers and must not be treated as durable
 
 ## Remaining read-only investigation
 
-1. Inspect any manifest overlays and the merged manifest to confirm the effective permission set.
+1. Manifest merge and ARM64 debug packaging parity were checked on 2026-12-14; if new build flavors or manifest overlays are introduced, repeat the comparison for those variants.
 2. For each candidate source API, document Android version gates, required permissions, user-consent requirements, carrier/OEM restrictions, and whether it returns a physical identity or only a logical network/transport.
 3. Determine whether supported public Android APIs can expose useful Wi-Fi radio, subscription or USB-peer metadata without requesting unnecessary sensitive permissions.
 4. Only then design source-specific read-only adapters and evidence/confidence rules.
@@ -179,3 +179,26 @@ Network keys are snapshot/session identifiers and must not be treated as durable
 - Do not request sensitive telephony permissions merely to populate a speculative inventory.
 - Do not modify system routing, tethering, firewall, NAT or forwarding during discovery.
 - Treat device-specific observations as evidence for that tested device and snapshot, not as universal Android behavior.
+
+
+## Effective manifest and ARM64 package verification — 2026-12-14
+
+The generated debug manifest at
+`app/build/intermediates/merged_manifest/debug/processDebugMainManifest/AndroidManifest.xml`
+was compared with the packaged ARM64 manifest at
+`app/build/intermediates/packaged_manifests/debug/processDebugManifestForPackage/arm64-v8a/AndroidManifest.xml`
+using Python's XML parser rather than line-oriented text matching.
+
+Result:
+
+- Both manifests contain exactly 25 distinct `uses-permission` declarations.
+- The permission-name sets are identical: no permission exists only in the merged manifest or only in the packaged ARM64 manifest.
+- All 25 declarations in the merged manifest are attributed by the manifest-merger blame report to `app/src/main/AndroidManifest.xml`; no additional permission declaration was attributed to a dependency manifest.
+- The ARM64 package retains the full declarations, including `NEARBY_WIFI_DEVICES` with `usesPermissionFlags="neverForLocation"`, location permissions capped at API 32, and `WRITE_EXTERNAL_STORAGE` capped at API 29. A previous grep-based check missed some multiline XML declarations; the XML-parser comparison is authoritative for this check.
+- The generated debug manifest has `android:debuggable="true"`. This is a debug-build property and must not be assumed for a release artifact.
+
+The network-observation baseline remains based on the ordinary permissions `INTERNET`, `ACCESS_NETWORK_STATE` and `ACCESS_WIFI_STATE`. The manifest does not declare root, VPN-service, privileged telephony, system tethering, packet-filtering, NAT or forwarding permissions/capabilities. This statement concerns manifest declarations; it does not claim that a permission alone grants or denies every platform operation.
+
+The universal packaged manifest was not included in the XML-parser parity comparison. The verified target here is the ARM64 debug artifact installed for the device test.
+
+Runtime permission grants, special app access, OEM restrictions and carrier privileges were not established by this manifest comparison and must be audited separately if a source adapter depends on them.
