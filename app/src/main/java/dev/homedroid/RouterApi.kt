@@ -2,6 +2,8 @@ package dev.homedroid
 
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.net.TrafficStats
+import android.os.Build
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.Inet6Address
@@ -9,6 +11,8 @@ import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.Socket
 import java.net.SocketTimeoutException
+import java.net.NetworkInterface
+import java.util.Collections
 
 /** Authenticated, read-only HTTP projection of the shared RouterCore inventory. */
 class RouterApi(context: android.content.Context) {
@@ -20,6 +24,7 @@ class RouterApi(context: android.content.Context) {
         if (path.firstOrNull() != "v1") return Response.error(404, "Unknown Router API version")
         return when (path.drop(1)) {
             listOf("inventory") -> Response.json(interfaces.snapshot().toJson())
+            listOf("traffic") -> trafficSnapshot()
             listOf("interfaces") -> Response.json(
                 JSONObject().put("items", interfaces.snapshot().kernelInterfaces.interfacesToJsonArray())
             )
@@ -47,6 +52,38 @@ class RouterApi(context: android.content.Context) {
         .put("tethering", tethering?.toJson() ?: JSONObject.NULL)
         .put("localNetworkAccess", localNetworkAccess?.toJson() ?: JSONObject.NULL)
         .put("warnings", JSONArray(warnings))
+
+    /**
+     * Lightweight read-only counter sample. This deliberately avoids rebuilding the full
+     * Android network inventory (routes, telephony, tethering and hardware capabilities).
+     */
+    private fun trafficSnapshot(): Response {
+        val now = System.currentTimeMillis()
+        val items = JSONArray()
+        val netdevs = runCatching {
+            Collections.list(NetworkInterface.getNetworkInterfaces())
+        }.getOrDefault(emptyList())
+
+        netdevs.forEach { netdev ->
+            val rxBytes = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                runCatching { TrafficStats.getRxBytes(netdev.name) }
+                    .getOrNull()?.takeIf { it >= 0L }
+            } else null
+            val txBytes = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                runCatching { TrafficStats.getTxBytes(netdev.name) }
+                    .getOrNull()?.takeIf { it >= 0L }
+            } else null
+
+            items.put(JSONObject()
+                .put("name", netdev.name)
+                .put("rxBytes", rxBytes ?: JSONObject.NULL)
+                .put("txBytes", txBytes ?: JSONObject.NULL))
+        }
+
+        return Response.json(JSONObject()
+            .put("observedAtEpochMs", now)
+            .put("items", items))
+    }
 
     /**
      * Compares ordinary socket creation with a socket bound to the Android Network owning rmnet1.
