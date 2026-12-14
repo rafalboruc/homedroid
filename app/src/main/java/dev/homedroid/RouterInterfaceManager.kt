@@ -152,7 +152,16 @@ class RouterInterfaceManager(context: Context) {
 
         val result = AtomicReference<List<RouterCore.TetheredInterface>?>(null)
         val received = CountDownLatch(1)
+        val upstreamNetwork = AtomicReference<Network?>(null)
+        val upstreamReceived = java.util.concurrent.atomic.AtomicBoolean(false)
+        val upstreamLatch = CountDownLatch(1)
         val callback = object : TetheringManager.TetheringEventCallback {
+            override fun onUpstreamChanged(network: Network?) {
+                upstreamNetwork.set(network)
+                upstreamReceived.set(true)
+                upstreamLatch.countDown()
+            }
+
             override fun onTetheredInterfacesChanged(interfaces: MutableSet<TetheringInterface>) {
                 result.set(interfaces.map { item ->
                     val interfaceName = item.getInterface()
@@ -171,14 +180,24 @@ class RouterInterfaceManager(context: Context) {
 
         return try {
             manager.registerTetheringEventCallback({ command -> command.run() }, callback)
-            if (!received.await(1200, TimeUnit.MILLISECONDS)) {
-                warnings += "Tethered interface inventory timed out."
+            val interfacesReceived = received.await(1200, TimeUnit.MILLISECONDS)
+            val upstreamCallbackReceived = upstreamLatch.await(1200, TimeUnit.MILLISECONDS)
+            if (!interfacesReceived) warnings += "Tethered interface inventory timed out."
+            if (!upstreamCallbackReceived) warnings += "Tethering upstream observation timed out."
+            if (!interfacesReceived && !upstreamCallbackReceived) {
                 null
             } else {
+                val upstream = upstreamNetwork.get()
+                val upstreamKey = upstream?.let {
+                    "android-network-${it.hashCode().toUInt().toString(16)}"
+                }
                 RouterCore.TetheringInventory(
                     interfaces = result.get().orEmpty(),
+                    upstreamNetworkObserved = upstreamReceived.get(),
+                    upstreamNetworkKey = upstreamKey,
                     observedAtEpochMs = now,
-                    confidence = RouterCore.Confidence.CONFIRMED,
+                    confidence = if (interfacesReceived && upstreamCallbackReceived)
+                        RouterCore.Confidence.CONFIRMED else RouterCore.Confidence.PROBABLE,
                 )
             }
         } catch (error: Exception) {
