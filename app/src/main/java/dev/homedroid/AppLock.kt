@@ -90,15 +90,15 @@ object AppLock {
 
     /** Whether this phone has a fingerprint or face enrolled that the app can use. */
     fun biometricAvailable(ctx: Context): Boolean {
-        // Android 9 has BiometricPrompt but no BiometricManager; ask the fingerprint service instead.
-        if (Build.VERSION.SDK_INT < 29) return try {
+        // The platform biometric APIs are available from Android 9 (API 28).
+        if (Build.VERSION.SDK_INT < 28) return false
+        val manager = ctx.getSystemService("biometric") as? BiometricManager ?: return false
+        return if (Build.VERSION.SDK_INT >= 30) {
+            manager.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK) == BiometricManager.BIOMETRIC_SUCCESS
+        } else {
             @Suppress("DEPRECATION")
-            (ctx.getSystemService(Context.FINGERPRINT_SERVICE) as? android.hardware.fingerprint.FingerprintManager)
-                ?.let { it.isHardwareDetected && it.hasEnrolledFingerprints() } == true
-        } catch (_: Exception) { false }
-        val m = ctx.getSystemService(Context.BIOMETRIC_SERVICE) as? BiometricManager ?: return false
-        return if (Build.VERSION.SDK_INT >= 30) m.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK) == BiometricManager.BIOMETRIC_SUCCESS
-        else @Suppress("DEPRECATION") (m.canAuthenticate() == BiometricManager.BIOMETRIC_SUCCESS)
+            manager.canAuthenticate() == BiometricManager.BIOMETRIC_SUCCESS
+        }
     }
 
     /** Seconds in the background before the PIN is asked for again; 0 is at once. */
