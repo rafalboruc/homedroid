@@ -15,6 +15,8 @@
     <!-- Router diagnostics: allow sockets to be bound to a specific Android Network. -->
     <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <!-- Special app access: Android may allow public tethering control when the user grants this in Settings. -->
+    <uses-permission android:name="android.permission.WRITE_SETTINGS" />
     <!-- Wi-Fi repeater: hosting a Wi-Fi Direct group. Nearby devices on Android 13+, location before. -->
     <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
     <uses-permission android:name="android.permission.NEARBY_WIFI_DEVICES" android:usesPermissionFlags="neverForLocation" tools:targetApi="33" />
