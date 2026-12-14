@@ -129,3 +129,7 @@ Panel WWW jest interfejsem administracyjnym do bramy, więc nie może być wysta
 ## Makieta
 
 Otwórz `index.html` obok tego pliku. Zawiera wyłącznie przykładowe dane i lokalne przełączanie zakładek; nie zmienia ustawień Androida ani reguł sieciowych.
+
+## Android 17 / API 37
+
+Audyt wpływu Android 17 na dostęp do LAN, mDNS/SSDP, Wi-Fi i tethering znajduje się w `ANDROID-17-API37-AUDIT.md`. Dokument rozdziela obecny tryb `targetSdk=36` od migracji do `targetSdk=37`.
