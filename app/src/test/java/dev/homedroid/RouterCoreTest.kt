@@ -215,6 +215,23 @@ class RouterCoreTest {
         assertEquals(RouterCore.RadioState.UNKNOWN, wifiRadioStateFromPlatformState(-1))
     }
 
+    @Test fun tetheringInventoryRecordsAndroidReportedInterfacesWithoutInferringZones() {
+        val inventory = RouterCore.TetheringInventory(
+            interfaces = listOf(
+                RouterCore.TetheredInterface(
+                    type = "WIFI",
+                    interfaceName = "swlan0",
+                ),
+            ),
+            observedAtEpochMs = 100,
+        )
+
+        assertEquals(1, inventory.interfaces.size)
+        assertEquals("WIFI", inventory.interfaces.single().type)
+        assertEquals("swlan0", inventory.interfaces.single().interfaceName)
+        assertEquals(RouterCore.Confidence.CONFIRMED, inventory.confidence)
+    }
+
     @Test fun unknownAndUnmappedRelationshipsAreValid() {
         val inventory = RouterCore.Inventory(
             sources = emptyList(),
