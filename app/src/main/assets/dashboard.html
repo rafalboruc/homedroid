@@ -1153,18 +1153,18 @@ html[data-skin^="el-capitane"] * { scrollbar-width: thin; scrollbar-color: color
 .router-selection-list{display:grid;gap:0}
 .router-selection{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid var(--line)}
 .router-selection:last-child{border-bottom:0}
-.router-traffic{margin:14px 0 16px;padding:14px;border:1px solid var(--line);border-radius:var(--r-md);background:var(--surface-2)}
+.router-traffic{margin:14px 0 16px;padding:14px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--surface-2)}
 .router-traffic-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
 .router-traffic-title{font-size:.82rem;font-weight:650;letter-spacing:.02em}
 .router-traffic-live{display:inline-flex;align-items:center;gap:7px;color:var(--muted);font-size:.72rem;font-weight:650;letter-spacing:.06em;text-transform:uppercase}
 .router-traffic-dot{width:7px;height:7px;border-radius:50%;background:var(--muted);transition:background .2s,box-shadow .2s}
-.router-traffic.is-active .router-traffic-dot{background:#20a878;box-shadow:0 0 0 4px color-mix(in srgb,#20a878 16%,transparent)}
+.router-traffic.is-active .router-traffic-dot{background:var(--ok);box-shadow:0 0 0 4px color-mix(in srgb,var(--ok) 16%,transparent)}
 @media(prefers-reduced-motion:no-preference){.router-traffic.is-active .router-traffic-dot{animation:router-traffic-pulse 1.4s ease-in-out infinite}}
-@keyframes router-traffic-pulse{50%{box-shadow:0 0 0 7px color-mix(in srgb,#20a878 0%,transparent)}}
+@keyframes router-traffic-pulse{50%{box-shadow:0 0 0 7px color-mix(in srgb,var(--ok) 0%,transparent)}}
 .router-traffic-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .router-traffic-side{min-width:0;padding:12px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--surface)}
-.router-traffic-side.rx{--traffic-color:#3989df}
-.router-traffic-side.tx{--traffic-color:#20a878}
+.router-traffic-side.rx{--traffic-color:var(--accent)}
+.router-traffic-side.tx{--traffic-color:var(--ok)}
 .router-traffic-label{display:flex;align-items:center;gap:7px;color:var(--muted);font-size:.72rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
 .router-traffic-arrow{font-size:1rem;color:var(--traffic-color)}
 .router-traffic-total{display:block;margin-top:8px;font-size:clamp(1.05rem,2.4vw,1.35rem);font-weight:720;line-height:1.2;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
@@ -7558,11 +7558,9 @@ function stopRouterTrafficPolling(reset = true) {
 function updateRouterTraffic(data) {
   const now = performance.now();
   const c = routerText();
-  const seen = new Set();
   for (const item of data.items || []) {
     const name = item.name;
     if (!name) continue;
-    seen.add(name);
     const previous = routerTrafficSamples.get(name);
     const elapsed = previous ? (now - previous.at) / 1000 : 0;
     const rx = item.rxBytes == null ? null : Number(item.rxBytes);
