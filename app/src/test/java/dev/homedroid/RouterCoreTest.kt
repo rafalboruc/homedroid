@@ -504,4 +504,44 @@ class RouterCoreTest {
         }
     }
 
+
+    @Test fun wifiHardwareRecordsStandardsAndModeSpecificUsableChannels() {
+        val hardware = RouterCore.WifiHardware(
+            band24GhzSupported = true,
+            band5GhzSupported = true,
+            band6GhzSupported = false,
+            band60GhzSupported = false,
+            wifiDirectSupported = false,
+            staApConcurrencySupported = true,
+            bridgedApConcurrencySupported = false,
+            staBridgedApConcurrencySupported = false,
+            staConcurrencyForLocalOnlyConnectionsSupported = false,
+            staConcurrencyForMultiInternetSupported = false,
+            dualBandSimultaneousSupported = false,
+            multiInternetMode = "DISABLED",
+            standards = mapOf("802.11n" to true, "802.11ac" to true, "802.11ax" to false),
+            channels = listOf(
+                RouterCore.WifiChannel("2.4GHz", "STA", 2412, 0),
+                RouterCore.WifiChannel("5GHz", "SAP", 5180, 2),
+            ),
+            observedAtEpochMs = 100,
+        )
+
+        assertEquals(true, hardware.standards!!["802.11n"])
+        assertEquals(false, hardware.standards!!["802.11ax"])
+        assertEquals(2, hardware.channels!!.size)
+        assertEquals("STA", hardware.channels!![0].mode)
+        assertEquals(2412, hardware.channels!![0].frequencyMhz)
+        assertEquals("SAP", hardware.channels!![1].mode)
+    }
+
+    @Test fun wifiChannelRejectsUnknownBandOrMode() {
+        assertThrows(IllegalArgumentException::class.java) {
+            RouterCore.WifiChannel("900MHz", "STA", 900, 0)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            RouterCore.WifiChannel("5GHz", "P2P", 5180, 0)
+        }
+    }
+
 }
