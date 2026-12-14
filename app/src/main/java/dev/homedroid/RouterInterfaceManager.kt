@@ -280,6 +280,10 @@ class RouterInterfaceManager(context: Context) {
         )
     }
 
+    /**
+     * WifiManager.wifiState reflects the regular Wi-Fi client/STA state on devices that
+     * separate it from tethered SoftAP. It must not be interpreted as the SoftAP state.
+     */
     private fun readWifiSource(
         now: Long,
         warnings: MutableList<String>,
@@ -302,10 +306,10 @@ class RouterInterfaceManager(context: Context) {
         return RouterCore.PhysicalSource(
             id = "wifi-radio",
             kind = RouterCore.SourceKind.WIFI,
-            label = "Wi-Fi radio",
+            label = "Wi-Fi client (STA)",
             meta = RouterCore.ObservationMeta(
                 observedAtEpochMs = now,
-                component = "WifiManager",
+                component = "WifiManager.wifiState (STA/client)",
                 accessLevel = RouterCore.AccessLevel.APP_API,
                 confidence = if (supported != null && radioState != RouterCore.RadioState.UNKNOWN)
                     RouterCore.Confidence.CONFIRMED else RouterCore.Confidence.PROBABLE,
