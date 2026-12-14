@@ -138,6 +138,10 @@ Nie budujemy drugiego File Managera ani kolejnego serwera plików. Router ma int
 
 Szczegółowy zakres, model danych, ograniczenia Androida, bezpieczeństwo i kolejność audytu opisuje [USB-DEVICE-STORAGE-FILE-SERVICES.md](USB-DEVICE-STORAGE-FILE-SERVICES.md). Najpierw read-only audit, potem capability matrix i testy na fizycznych urządzeniach — bez atrap kontrolek i bez operacji na nośnikach bez jawnej zgody.
 
+## Telephony Identifiers & Modem Mapping
+
+Wymagania i wstępna macierz dostępu do IMEI, IMSI, ICCID, numeru telefonu, subskrypcji i danych UICC opisane są w [TELEPHONY-IDENTIFIERS-AUDIT.md](TELEPHONY-IDENTIFIERS-AUDIT.md). Dokument rozdziela publiczne API, uprawnienia specjalne i ograniczenia aplikacji zwykłej. Na tym etapie nie dodajemy uprawnień ani kodu — najpierw test runtime bez ujawniania samych identyfikatorów.
+
 ## SIM Inventory & SIM History
 
 Router rozdziela bieżący inwentarz fizycznych slotów, kart/UICC i aktywnych subskrypcji od historii wcześniej obserwowanych kart. Rekord bez aktualnego przypisania do slotu nie jest usuwany, ale nie wolno zgadywać jego poprzedniego slotu. `LAST_KNOWN_SLOT` wymaga wcześniejszej, potwierdzonej obserwacji zapisanej przez HomeDroid; w przeciwnym razie rekord pozostaje nieprzypisany. Szczegółowy model, statusy, lokalna historia, prywatność i plan audytu opisuje [SIM-INVENTORY-HISTORY.md](SIM-INVENTORY-HISTORY.md).
