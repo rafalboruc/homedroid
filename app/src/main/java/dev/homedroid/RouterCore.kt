@@ -212,7 +212,7 @@ object RouterCore {
         }
     }
 
-    /** Interface name and public tethering type; no role is inferred from the name. */
+    /** Interface name and type from the public tethering API or an exact Android Network transport match. */
     data class TetheredInterface(
         val type: String,
         val interfaceName: String,
