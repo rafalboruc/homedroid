@@ -64,6 +64,30 @@ class RouterCoreTest {
         assertEquals(RouterCore.Confidence.PROBABLE, inventory.bindings.single().confidence)
     }
 
+    @Test fun cellularHardwareSeparatesLogicalModemsFromActiveSubscriptions() {
+        val hardware = RouterCore.CellularHardware(
+            activeModemCount = 1,
+            supportedModemCount = 2,
+            activeSubscriptions = listOf(
+                RouterCore.CellularSubscription(
+                    slotIndex = 0,
+                    carrierName = "Example Carrier",
+                    isEmbedded = false,
+                    isOpportunistic = false,
+                    isActiveDataSubscription = true,
+                ),
+            ),
+            observedAtEpochMs = 100,
+            accessLevel = RouterCore.AccessLevel.USER_CONSENT,
+        )
+
+        assertEquals(1, hardware.activeModemCount)
+        assertEquals(2, hardware.supportedModemCount)
+        assertEquals(1, hardware.activeSubscriptions!!.size)
+        assertEquals(0, hardware.activeSubscriptions!!.single().slotIndex)
+        assertEquals(true, hardware.activeSubscriptions!!.single().isActiveDataSubscription)
+    }
+
     @Test fun cellularFeatureAndDataSettingRemainSeparateFromRadioState() {
         val enabled = cellularSourceFromFeature(true, true, 100)
         val disabled = cellularSourceFromFeature(true, false, 100)
