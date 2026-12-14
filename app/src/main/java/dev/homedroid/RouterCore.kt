@@ -34,6 +34,10 @@ object RouterCore {
         UP, DOWN, UNKNOWN
     }
 
+    enum class RadioState {
+        ENABLED, DISABLED, ENABLING, DISABLING, UNKNOWN
+    }
+
     enum class AddressFamily {
         IPV4, IPV6, UNKNOWN
     }
@@ -57,6 +61,8 @@ object RouterCore {
         val kind: SourceKind,
         val label: String? = null,
         val meta: ObservationMeta,
+        val isSupported: Boolean? = null,
+        val radioState: RadioState? = null,
     ) {
         init {
             require(id.isNotBlank())
