@@ -78,7 +78,7 @@ class LocaleCoreTest {
         assertNull(LocaleCore.locale(null))
     }
 
-    @Test fun onlyShippedCataloguesAreSupported() {
+    @Test fun selectableLocalesIncludePolishWithBaseResourceFallback() {
         assertTrue(LocaleCore.supported("en"))
         assertTrue(LocaleCore.supported("en-GB"))
         assertTrue(LocaleCore.supported("pl"))

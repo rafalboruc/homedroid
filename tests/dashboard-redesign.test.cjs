@@ -1036,3 +1036,38 @@ test('the first apk update that moves Alpine asks first, names the big jumps and
     assert.equal(t.prompts[0].locale, loc); assert.notEqual(t.prompts[0].title, copy.en.title('3.25'));
   }
 });
+
+
+test('Polish app locale renders module cards with English fallback instead of undefined copy', () => {
+  const start = script.indexOf('// ---- Modules');
+  const end = script.indexOf('const findMod =', start);
+  const modSlice = script.slice(start, end);
+  const ctx = vm.createContext({
+    URLSearchParams,
+    location: {search: '?appLocale=pl-PL'},
+    navigator: {language: 'en-US'},
+    esc: s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c])),
+    icon: name => \`<i-\${name}/>\`,
+    badge: state => \`<badge>\${state}</badge>\`,
+    appUrl: port => \`http://host:\${port}\`,
+    GUIDES: {},
+    tailscaleInfo: () => '',
+    setHTML() {}, renderJob() {}, $: () => ({}), api: async () => ({}), node: null,
+  });
+  vm.runInContext(modSlice + '\\nthis.exports = {modCard, setModules: value => { modules = value; }};', ctx);
+  assert.equal(vm.runInContext('moduleConnectionLocale()', ctx), 'pl');
+  const apps = [
+    {id: 'battery', name: 'Battery guard', description: 'Battery guard', kind: 'core', installed: true, enabled: false, state: 'stopped'},
+    {id: 'ir', name: 'IR blaster', description: 'IR blaster', kind: 'core', installed: true, enabled: false, available: false, state: 'stopped'},
+    {id: 'mosquitto', name: 'Eclipse Mosquitto', description: 'MQTT broker', kind: 'app', installed: true, enabled: true, state: 'running', hasConnection: true},
+    {id: 'minecraft', name: 'Minecraft', description: 'Minecraft server', kind: 'app', installed: true, enabled: true, state: 'running',
+      server: {eula: false, version: '1.21.1'}, update: {status: 'current'}},
+  ];
+  ctx.exports.setModules({job: {running: false}, core: [], apps});
+  const cards = apps.map(app => ctx.exports.modCard(app));
+  assert.match(cards[0], /Set up/);
+  assert.match(cards[1], /This phone has no IR emitter/);
+  assert.match(cards[2], /MQTT broker for Home Assistant/);
+  assert.match(cards[3], /Review and accept EULA/);
+  for (const card of cards) assert.doesNotMatch(card, /undefined/);
+});

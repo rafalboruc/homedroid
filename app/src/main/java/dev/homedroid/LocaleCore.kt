@@ -5,9 +5,9 @@ import java.util.Locale
 /**
  * The language preference, kept free of Android so it can be unit tested.
  *
- * "system" follows the phone (any Portuguese phone gets Brazilian Portuguese until a
- * pt-PT catalogue exists, Arabic phones get Arabic, Spanish phones of any region get Spanish,
- * and Traditional Chinese phones get zh-TW); the other values pin the app language. [tag] returns the
+ * "system" follows the phone (Polish phones retain Polish as the app locale, Portuguese phones
+ * get Brazilian Portuguese until a pt-PT catalogue exists, and Arabic, Spanish and Traditional
+ * Chinese phones follow their available catalogues); the other values pin the app language. [tag] returns the
  * BCP-47 tag to apply, or null when the phone's own locale should be used.
  */
 object LocaleCore {
@@ -70,7 +70,7 @@ object LocaleCore {
     /** True when [pref] pins a language, false when it follows the phone. */
     fun pinned(pref: String?): Boolean = normalize(pref) != SYSTEM
 
-    /** Whether [tag] is a language this app ships a catalogue for. */
+    /** Whether [tag] is a selectable app locale; missing translated resources fall back to base strings. */
     fun supported(tag: String?): Boolean {
         val language = tag?.substringBefore('-')?.lowercase(Locale.ROOT) ?: return false
         return language == "en" || language == "pl" || language == "pt" || language == "ar" ||
@@ -106,8 +106,9 @@ object LocaleCore {
 
     /**
      * The tag to apply when following a phone set to [system], or null to leave the phone's
-     * locale alone. Arabic keeps its region but gets Western digits. Chinese phones use the
-     * zh-TW catalogue for Hant/TW/HK/MO, and English for Simplified Chinese.
+     * locale alone. Polish phones retain their system locale (untranslated strings use base
+     * resources). Arabic keeps its region but gets Western digits. Chinese phones use the zh-TW
+     * catalogue for Hant/TW/HK/MO, and English for Simplified Chinese.
      */
     fun followed(system: Locale): String? {
         if (system.language.equals("ar", ignoreCase = true)) {
