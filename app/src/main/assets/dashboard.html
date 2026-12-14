@@ -1144,6 +1144,35 @@ html[data-skin^="el-capitane"] dialog[open] { animation: mac-sheet .32s var(--ea
 html[data-skin^="el-capitane"] * { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--text) 28%, transparent) transparent; }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { html[data-skin^="el-capitane"] .side, html[data-skin^="el-capitane"] .top { background: var(--surface); } }
 
+
+/* Router network facts: clear separation between Android capabilities and IP configuration. */
+.router-network-card{display:flex;flex-direction:column;gap:12px}
+.router-network-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.router-network-name{margin:0;font-size:1.05rem;font-weight:700;letter-spacing:-.01em}
+.router-network-sub{margin-top:3px;overflow-wrap:anywhere}
+.router-network-flags{display:flex;flex-wrap:wrap;gap:6px}
+.router-network-flag{display:inline-flex;align-items:center;min-height:25px;padding:3px 8px;border:1px solid var(--line);border-radius:99px;background:var(--surface-2);color:var(--text-2);font-size:.72rem;font-weight:600;line-height:1.25}
+.router-network-flag.good{border-color:color-mix(in srgb,var(--ok) 35%,var(--line));background:var(--ok-soft);color:var(--ok)}
+.router-network-flag.neutral{color:var(--muted)}
+.router-network-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px}
+.router-network-fact{min-width:0;padding:10px 11px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--surface-2)}
+.router-network-fact span{display:block;color:var(--muted);font-size:.72rem;font-weight:600}
+.router-network-fact b{display:block;margin-top:4px;font-size:.88rem;font-weight:650;overflow-wrap:anywhere}
+.router-network-addresses{display:grid;gap:8px}
+.router-network-address{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:9px 0;border-bottom:1px solid var(--line)}
+.router-network-address:last-child{border-bottom:0}
+.router-network-address .mono{overflow-wrap:anywhere;text-align:right}
+.router-network-routes{display:grid;gap:6px;margin-top:6px}
+.router-network-route{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:7px 9px;border-radius:var(--r-sm);background:var(--surface-2)}
+.router-wifi-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;margin:10px 0}
+.router-wifi-fact{padding:10px 11px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--surface-2)}
+.router-wifi-fact b{display:block;font-size:.9rem}
+.router-wifi-fact span{display:block;margin-top:2px;color:var(--muted);font-size:.72rem}
+.router-wifi-standard-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:7px}
+.router-wifi-standard{display:flex;justify-content:space-between;gap:8px;padding:8px 10px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--surface-2);font-size:.8rem}
+.router-wifi-standard b{font-weight:650}
+@media(max-width:480px){.router-network-facts{grid-template-columns:repeat(2,minmax(0,1fr))}.router-network-address .mono{text-align:left;width:100%}}
+
 /* Router page: compact network inventory rows, using the dashboard's shared surface tokens. */
 .router-kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:12px;margin:14px 0}
 .router-kv>div{min-width:0;padding:10px 12px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--surface-2)}
@@ -7450,7 +7479,7 @@ const routerCopy = {
     selected:'Selected', notSet:'Not set', selectionUnknown:'Selection unknown', slot:'Slot', noSubscriptions:'No active subscriptions reported.',
     onlyOne:'Only one active subscription: a SIM selector is not needed.', staState:'Wi-Fi client radio', bands:'Supported bands',
     concurrency:'STA + hotspot concurrency', standards:'Wi-Fi standards reported by Android',
-    apiCaveat:'False means the Android API reports unsupported; vendor and driver support has not been independently verified.',
+    apiCaveat:'False means the Android API reports unsupported; vendor and driver support has not been independently verified.', capInternet:'Internet',capValidated:'Validated',capNotRoaming:'Not roaming',capNotRestricted:'Not restricted',capForeground:'Foreground',capNotVpn:'Not VPN',capNotMetered:'Unmetered',capTrusted:'Trusted',capNotCongested:'Not congested',capNotSuspended:'Not suspended',otherRoutes:'Other routes',
     readAvailable:'Available to read', notAvailable:'Unavailable', access:'Access', noWarnings:'No warnings reported.',
     observed:'Observed', traffic:'Live interface traffic', rx:'RX · Received', tx:'TX · Sent', total:'Cumulative total', speed:'Current rate', live:'Live', idle:'Idle', waiting:'Waiting for sample', delayed:'Update delayed', rxTx:'Android TrafficStats counters are partial; availability depends on the interface.', none:'None reported',
   },
@@ -7469,7 +7498,7 @@ const routerCopy = {
     selected:'Wybrano', notSet:'Nie ustawiono', selectionUnknown:'Nieznany wybór', slot:'Slot', noSubscriptions:'Brak zgłoszonych aktywnych subskrypcji.',
     onlyOne:'Tylko jedna aktywna subskrypcja — wybór SIM nie jest potrzebny.', staState:'Radio klienta Wi-Fi', bands:'Obsługiwane pasma',
     concurrency:'Jednoczesna praca STA + hotspot', standards:'Standardy Wi-Fi zgłoszone przez Androida',
-    apiCaveat:'Wartość „Nie” pochodzi z API Androida; obsługa przez producenta i sterownik nie została niezależnie zweryfikowana.',
+    apiCaveat:'Wartość „Nie” pochodzi z API Androida; obsługa przez producenta i sterownik nie została niezależnie zweryfikowana.', capInternet:'Internet',capValidated:'Zweryfikowana',capNotRoaming:'Bez roamingu',capNotRestricted:'Bez ograniczeń',capForeground:'Na pierwszym planie',capNotVpn:'Nie jest VPN',capNotMetered:'Nietaryfowa',capTrusted:'Zaufana',capNotCongested:'Bez przeciążenia',capNotSuspended:'Nie wstrzymana',otherRoutes:'Pozostałe trasy',
     readAvailable:'Odczyt dostępny', notAvailable:'Niedostępne', access:'Poziom dostępu', noWarnings:'Brak zgłoszonych ostrzeżeń.',
     observed:'Odczytano', traffic:'Ruch interfejsu · na żywo', rx:'RX · Odbiór', tx:'TX · Wysyłanie', total:'Łącznie', speed:'Aktualna prędkość', live:'Na żywo', idle:'Bezczynny', waiting:'Oczekiwanie na próbkę', delayed:'Opóźniona aktualizacja', rxTx:'Liczniki Android TrafficStats są częściowe; dostępność zależy od interfejsu.', none:'Brak danych',
   },
@@ -7503,37 +7532,45 @@ function routerTrafficSpark(history) {
   const max = Math.max(1, ...history);
   return history.map(value => '<span style="--bar-height:'+Math.max(7,Math.round(value/max*100))+'%"></span>').join('');
 }
+function routerCapabilityLabel(value,c) {
+  const labels = {
+    INTERNET:c.capInternet, VALIDATED:c.capValidated, NOT_ROAMING:c.capNotRoaming,
+    NOT_RESTRICTED:c.capNotRestricted, FOREGROUND:c.capForeground, NOT_VPN:c.capNotVpn,
+    NOT_METERED:c.capNotMetered, TRUSTED:c.capTrusted, NOT_CONGESTED:c.capNotCongested,
+    NOT_SUSPENDED:c.capNotSuspended
+  };
+  return labels[value] || String(value || '').replace(/_/g,' ').toLowerCase().replace(/\\b\\w/g, x => x.toUpperCase());
+}
 function routerNetworkCard(n,d,c) {
-  const netdev = d.kernelInterfaces.find(x => x.name === n.interfaceName);
-  const addresses = n.linkAddresses && n.linkAddresses.length ? n.linkAddresses : (netdev ? netdev.addresses : []);
-  const defaults = (n.routes || []).filter(x => x.isDefault);
-  const otherRoutes = (n.routes || []).filter(x => !x.isDefault);
-  const chips = (n.capabilities || []).map(x => '<span class="chip">'+esc(x)+'</span>').join('');
-  return '<div class="card pad"><div class="job-head"><div class="grow"><h3>'+esc(n.interfaceName || n.networkKey)+'</h3><div class="hint">'+esc((n.transports || []).join(' · ') || c.unknown)+' · '+esc(n.networkKey)+'</div></div>'+
-    (n.isActive ? '<span class="badge running">'+esc(c.active)+'</span>' : '<span class="badge plain">'+esc(netdev ? netdev.state : c.unknown)+'</span>')+'</div>'+
-    '<div class="chips">'+chips+'</div><div class="router-kv">'+
-    '<div><span class="hint">'+esc(c.state)+'</span><b>'+esc(netdev ? netdev.state : c.unknown)+'</b></div>'+
-    '<div><span class="hint">'+esc(c.mtu)+'</span><b>'+(netdev && netdev.mtu != null ? netdev.mtu : '—')+'</b></div>'+
-    '<div><span class="hint">'+esc(c.validated)+'</span><b>'+esc(routerBool(n.isValidated,c))+'</b></div>'+
-    '<div><span class="hint">'+esc(n.isMetered === true ? c.metered : n.isMetered === false ? c.unmetered : c.unknown)+'</span><b>'+esc(routerBool(n.isMetered,c))+'</b></div></div>'+
-    (netdev ? '<section class="router-traffic" data-traffic-interface="'+esc(netdev.name)+'">'+
-      '<div class="router-traffic-head"><span class="router-traffic-title">'+esc(c.traffic)+'</span>'+
-      '<span class="router-traffic-live"><i class="router-traffic-dot"></i><span data-traffic-status>'+esc(c.waiting)+'</span></span></div>'+
-      '<div class="router-traffic-grid">'+
-      '<div class="router-traffic-side rx"><div class="router-traffic-label"><span class="router-traffic-arrow">↓</span>'+esc(c.rx)+'</div>'+
-      '<b class="router-traffic-total" data-traffic-rx-total>'+esc(routerFormatBytes(netdev.rxBytes))+'</b>'+
-      '<span class="router-traffic-caption">'+esc(c.total)+'</span>'+
-      '<span class="router-traffic-rate" data-traffic-rx-rate>—</span><span class="router-traffic-caption">'+esc(c.speed)+'</span>'+
-      '<div class="router-traffic-spark" data-traffic-rx-spark aria-hidden="true"></div></div>'+
-      '<div class="router-traffic-side tx"><div class="router-traffic-label"><span class="router-traffic-arrow">↑</span>'+esc(c.tx)+'</div>'+
-      '<b class="router-traffic-total" data-traffic-tx-total>'+esc(routerFormatBytes(netdev.txBytes))+'</b>'+
-      '<span class="router-traffic-caption">'+esc(c.total)+'</span>'+
-      '<span class="router-traffic-rate" data-traffic-tx-rate>—</span><span class="router-traffic-caption">'+esc(c.speed)+'</span>'+
-      '<div class="router-traffic-spark" data-traffic-tx-spark aria-hidden="true"></div></div></div></section>' : '')+
-    '<div class="hint">'+esc(c.address)+': <span class="mono">'+(addresses || []).map(x => esc(x.address)+(x.prefixLength == null ? '' : '/'+x.prefixLength)).join(' · ')+'</span></div>'+
-    '<div class="hint">'+esc(c.gateway)+': <span class="mono">'+defaults.map(x => esc(x.gateway || 'on-link')+' ('+esc(x.destination)+')').join(' · ')+'</span></div>'+
-    '<div class="hint">'+esc(c.dns)+': <span class="mono">'+(n.dnsServers || []).map(esc).join(' · ')+'</span></div>'+
-    (otherRoutes.length ? '<details><summary>Other routes ('+otherRoutes.length+')</summary><div class="hint mono">'+otherRoutes.map(x => esc(x.destination)+' → '+esc(x.gateway || 'on-link')).join('<br>')+'</div></details>' : '')+'</div>';
+  const netdev=d.kernelInterfaces.find(x=>x.name===n.interfaceName);
+  const addresses=n.linkAddresses&&n.linkAddresses.length?n.linkAddresses:(netdev?netdev.addresses:[]);
+  const defaults=(n.routes||[]).filter(x=>x.isDefault), otherRoutes=(n.routes||[]).filter(x=>!x.isDefault);
+  const flags=(n.capabilities||[]).map(x=>{
+    const good=['INTERNET','VALIDATED','NOT_ROAMING','NOT_RESTRICTED','FOREGROUND','NOT_VPN','TRUSTED','NOT_CONGESTED','NOT_SUSPENDED'].includes(x);
+    return '<span class="router-network-flag '+(good?'good':'neutral')+'">'+esc(routerCapabilityLabel(x,c))+'</span>';
+  }).join('');
+  const addressRows=(addresses||[]).map(x=>'<div class="router-network-address"><span class="hint">'+esc(c.address)+'</span><span class="mono">'+esc(x.address)+(x.prefixLength==null?'':'/'+x.prefixLength)+'</span></div>').join('')
+    || '<div class="router-network-address"><span class="hint">'+esc(c.address)+'</span><span class="mono">—</span></div>';
+  const gatewayRows=defaults.map(x=>'<div class="router-network-address"><span class="hint">'+esc(c.gateway)+'</span><span class="mono">'+esc(x.gateway||'on-link')+' ('+esc(x.destination)+')</span></div>').join('')
+    || '<div class="router-network-address"><span class="hint">'+esc(c.gateway)+'</span><span class="mono">—</span></div>';
+  const dnsRows=(n.dnsServers||[]).map(x=>'<div class="router-network-address"><span class="hint">'+esc(c.dns)+'</span><span class="mono">'+esc(x)+'</span></div>').join('')
+    || '<div class="router-network-address"><span class="hint">'+esc(c.dns)+'</span><span class="mono">—</span></div>';
+  return '<div class="card pad router-network-card" data-router-network="'+esc(n.interfaceName||n.networkKey)+'">'+
+    '<div class="router-network-head"><div class="grow"><h3 class="router-network-name">'+esc(n.interfaceName||n.networkKey)+'</h3><div class="hint router-network-sub">'+esc((n.transports||[]).join(' · ')||c.unknown)+' · '+esc(n.networkKey)+'</div></div>'+
+    (n.isActive?'<span class="badge running">'+esc(c.active)+'</span>':'<span class="badge plain">'+esc(netdev?netdev.state:c.unknown)+'</span>')+'</div>'+
+    '<div class="router-network-flags">'+(flags||'<span class="router-network-flag neutral">'+esc(c.none)+'</span>')+'</div>'+
+    '<div class="router-network-facts"><div class="router-network-fact"><span>'+esc(c.state)+'</span><b>'+esc(netdev?netdev.state:c.unknown)+'</b></div>'+
+    '<div class="router-network-fact"><span>'+esc(c.mtu)+'</span><b>'+(netdev&&netdev.mtu!=null?netdev.mtu:'—')+'</b></div>'+
+    '<div class="router-network-fact"><span>'+esc(c.validated)+'</span><b>'+esc(routerBool(n.isValidated,c))+'</b></div>'+
+    '<div class="router-network-fact"><span>'+esc(n.isMetered===true?c.metered:n.isMetered===false?c.unmetered:c.unknown)+'</span><b>'+esc(routerBool(n.isMetered,c))+'</b></div></div>'+
+    '<div class="router-network-addresses">'+addressRows+gatewayRows+dnsRows+'</div>'+
+    (otherRoutes.length?'<details><summary>'+esc(c.otherRoutes)+' ('+otherRoutes.length+')</summary><div class="router-network-routes">'+otherRoutes.map(x=>'<div class="router-network-route"><span class="mono">'+esc(x.destination)+'</span><span class="mono">'+esc(x.gateway||'on-link')+'</span></div>').join('')+'</div></details>':'')+
+    (netdev?'<section class="router-traffic" data-traffic-interface="'+esc(netdev.name)+'"><div class="router-traffic-head"><span class="router-traffic-title">'+esc(c.traffic)+'</span>'+
+    '<span class="router-traffic-live"><i class="router-traffic-dot"></i><span data-traffic-status>'+esc(c.waiting)+'</span></span></div><div class="router-traffic-grid">'+
+    '<div class="router-traffic-side rx"><div class="router-traffic-label"><span class="router-traffic-arrow">↓</span>'+esc(c.rx)+'</div><b class="router-traffic-total" data-traffic-rx-total>'+esc(routerFormatBytes(netdev.rxBytes))+'</b>'+
+    '<span class="router-traffic-caption">'+esc(c.total)+'</span><span class="router-traffic-rate" data-traffic-rx-rate>—</span><span class="router-traffic-caption">'+esc(c.speed)+'</span><div class="router-traffic-spark" data-traffic-rx-spark aria-hidden="true"></div></div>'+
+    '<div class="router-traffic-side tx"><div class="router-traffic-label"><span class="router-traffic-arrow">↑</span>'+esc(c.tx)+'</div><b class="router-traffic-total" data-traffic-tx-total>'+esc(routerFormatBytes(netdev.txBytes))+'</b>'+
+    '<span class="router-traffic-caption">'+esc(c.total)+'</span><span class="router-traffic-rate" data-traffic-tx-rate>—</span><span class="router-traffic-caption">'+esc(c.speed)+'</span><div class="router-traffic-spark" data-traffic-tx-spark aria-hidden="true"></div></div></div></section>':'')+'</div>';
 }
 async function patchRouterContent(target, html) {
   const template = document.createElement('template');
@@ -7677,17 +7714,20 @@ async function renderRouter() {
       '<div><span class="hint">'+esc(c.activeSubs)+'</span><b>'+(Array.isArray(subs) ? subs.length : '—')+'</b></div></div>'+
       '<h3>'+esc(c.activeSubs)+'</h3>'+activeSubs+'<h3>'+esc(c.slots)+'</h3><div class="chips">'+physicalCards+'</div>'+
       '<h3>'+esc(c.defaults)+'</h3><div class="router-selection-list">'+selections+'</div>'+
-      (Array.isArray(subs) && subs.length === 1 ? '<p class="hint">'+esc(c.onlyOne)+'</p>' : '')+'</div>'+
+      (Array.isArray(subs) && subs.length === 1 ? '<p class="hint">'+esc(c.onlyOne)+'</p>' : '')+'</div>'+'<h2>'+esc(c.interfaces)+'</h2><div class="grid">'+(networkCards || '<div class="card pad hint">'+esc(c.noNetworks)+'</div>')+'</div>'+
       '<div class="card pad" style="margin-top:16px"><h2>'+esc(c.messaging)+'</h2><div class="router-kv">'+
       '<div><span class="hint">'+esc(c.messagesSupported)+'</span><b>'+esc(routerBool(ch.telephonyMessagingSupported,c))+'</b></div>'+
       '<div><span class="hint">'+esc(c.smsManager)+'</span>'+routerSelectionHtml(ch.smsManagerDefaultSelection,c)+'</div>'+
       '<div><span class="hint">'+esc(c.mmsConfig)+'</span><b>'+esc(c.mmsNotRead)+'</b></div></div><p class="hint">'+esc(c.mmsInternal)+'</p></div>'+
       '<h2>'+esc(c.interfaces)+'</h2><div class="grid">'+(networkCards || '<div class="card pad hint">'+esc(c.noNetworks)+'</div>')+'</div>'+
       '<div class="card pad" style="margin-top:16px"><h2>'+esc(c.tethering)+'</h2>'+tetheredHtml+'</div>'+
-      '<div class="card pad" style="margin-top:16px"><h2>'+esc(c.wifiHardware)+'</h2><h3>'+esc(c.bands)+'</h3><div class="chips">'+wifiBands+'</div>'+
-      '<div class="router-line"><span>'+esc(c.staState)+'</span><b>'+esc(wifi && wifi.radioState || c.unknown)+'</b></div>'+
-      '<div class="router-line"><span>'+esc(c.concurrency)+'</span><b>'+esc(routerBool(d.wifiHardware && d.wifiHardware.staApConcurrencySupported,c))+'</b></div>'+
-      '<h3>'+esc(c.standards)+'</h3><div class="chips">'+standards+'</div><p class="hint">'+esc(c.apiCaveat)+'</p></div>'+
+      '<div class="card pad" style="margin-top:16px"><h2>'+esc(c.wifiHardware)+'</h2><h3>'+esc(c.bands)+'</h3><div class="router-wifi-facts">'+
+      (d.wifiHardware ? [['2.4 GHz',d.wifiHardware.band24GhzSupported],['5 GHz',d.wifiHardware.band5GhzSupported],['6 GHz',d.wifiHardware.band6GhzSupported],['60 GHz',d.wifiHardware.band60GhzSupported]].map(x=>'<div class="router-wifi-fact"><b>'+esc(x[0])+'</b><span>'+esc(routerBool(x[1],c))+'</span></div>').join('') : '<div class="hint">'+esc(c.notExposed)+'</div>')+'</div>'+
+      '<div class="router-kv"><div><span class="hint">'+esc(c.staState)+'</span><b>'+esc(wifi && wifi.radioState || c.unknown)+'</b></div>'+
+      '<div><span class="hint">'+esc(c.concurrency)+'</span><b>'+esc(routerBool(d.wifiHardware && d.wifiHardware.staApConcurrencySupported,c))+'</b></div></div>'+
+      '<h3>'+esc(c.standards)+'</h3><div class="router-wifi-standard-grid">'+
+      (d.wifiHardware && d.wifiHardware.standards ? Object.entries(d.wifiHardware.standards).map(x=>'<div class="router-wifi-standard"><span>'+esc(x[0])+'</span><b>'+esc(routerBool(x[1],c))+'</b></div>').join('') : '<div class="hint">'+esc(c.notExposed)+'</div>')+
+      '</div><p class="hint">'+esc(c.apiCaveat)+'</p></div>'+
       '<h2>'+esc(c.capabilities)+'</h2>'+capabilityHtml+
       '<div class="card pad" style="margin-top:16px"><div class="job-head"><h2 class="grow">'+esc(c.warnings)+'</h2><span class="badge plain">'+(d.warnings || []).length+'</span></div>'+
       ((d.warnings || []).map(x => '<p class="hint">'+esc(x)+'</p>').join('') || '<p class="hint">'+esc(c.noWarnings)+'</p>')+
