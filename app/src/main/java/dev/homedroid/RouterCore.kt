@@ -80,6 +80,7 @@ object RouterCore {
         val dnsServers: List<String>,
         val meta: ObservationMeta,
         val routes: List<NetworkRoute> = emptyList(),
+        val interfaceName: String? = null,
     ) {
         init {
             require(networkKey.isNotBlank())

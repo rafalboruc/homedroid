@@ -92,6 +92,109 @@ class RouterCoreTest {
         assertNull(inventory.bindings.single().androidNetworkKey)
     }
 
+    @Test fun interfaceNameProducesConfirmedAndroidNetworkBinding() {
+        val network = RouterCore.AndroidNetwork(
+            networkKey = "network-cellular",
+            transports = setOf(RouterCore.Transport.CELLULAR),
+            capabilities = emptySet(),
+            isActive = true,
+            isValidated = true,
+            isMetered = true,
+            isRoaming = false,
+            linkAddresses = emptyList(),
+            dnsServers = emptyList(),
+            meta = meta(),
+            interfaceName = "rmnet0",
+        )
+        val netdev = RouterCore.KernelInterface(
+            name = "rmnet0",
+            state = RouterCore.InterfaceState.UP,
+            isLoopback = false,
+            mtu = 1500,
+            addresses = emptyList(),
+            meta = meta(),
+        )
+
+        val binding = buildInterfaceBindings(listOf(network), listOf(netdev)).single()
+
+        assertEquals("network-cellular", binding.androidNetworkKey)
+        assertEquals("rmnet0", binding.kernelInterfaceName)
+        assertEquals(RouterCore.Confidence.CONFIRMED, binding.confidence)
+        assertEquals(RouterCore.Zone.UNKNOWN, binding.zone)
+        assertNull(binding.physicalSourceId)
+    }
+
+    @Test fun unmatchedNetworkAndKernelInterfaceRemainSeparateAndUnknown() {
+        val network = RouterCore.AndroidNetwork(
+            networkKey = "network-wifi",
+            transports = setOf(RouterCore.Transport.WIFI),
+            capabilities = emptySet(),
+            isActive = false,
+            isValidated = null,
+            isMetered = null,
+            isRoaming = null,
+            linkAddresses = emptyList(),
+            dnsServers = emptyList(),
+            meta = meta(),
+            interfaceName = "swlan0",
+        )
+        val netdev = RouterCore.KernelInterface(
+            name = "wlan-test0",
+            state = RouterCore.InterfaceState.UP,
+            isLoopback = false,
+            mtu = 1500,
+            addresses = emptyList(),
+            meta = meta(),
+        )
+
+        val bindings = buildInterfaceBindings(listOf(network), listOf(netdev))
+
+        assertEquals(2, bindings.size)
+        assertEquals("network-wifi", bindings[0].androidNetworkKey)
+        assertNull(bindings[0].kernelInterfaceName)
+        assertEquals(RouterCore.Confidence.UNKNOWN, bindings[0].confidence)
+        assertNull(bindings[1].androidNetworkKey)
+        assertEquals("wlan-test0", bindings[1].kernelInterfaceName)
+        assertEquals(RouterCore.Confidence.UNKNOWN, bindings[1].confidence)
+    }
+
+    @Test fun multipleAndroidNetworksCanShareOneConfirmedKernelInterface() {
+        fun network(key: String) = RouterCore.AndroidNetwork(
+            networkKey = key,
+            transports = setOf(RouterCore.Transport.CELLULAR),
+            capabilities = emptySet(),
+            isActive = false,
+            isValidated = null,
+            isMetered = null,
+            isRoaming = null,
+            linkAddresses = emptyList(),
+            dnsServers = emptyList(),
+            meta = meta(),
+            interfaceName = "rmnet0",
+        )
+        val netdev = RouterCore.KernelInterface(
+            name = "rmnet0",
+            state = RouterCore.InterfaceState.UP,
+            isLoopback = false,
+            mtu = 1500,
+            addresses = emptyList(),
+            meta = meta(),
+        )
+
+        val bindings = buildInterfaceBindings(
+            listOf(network("network-a"), network("network-b")),
+            listOf(netdev),
+        )
+
+        assertEquals(2, bindings.size)
+        assertEquals(
+            setOf("network-a", "network-b"),
+            bindings.mapNotNull { it.androidNetworkKey }.toSet(),
+        )
+        assertTrue(bindings.all { it.kernelInterfaceName == "rmnet0" })
+        assertTrue(bindings.all { it.confidence == RouterCore.Confidence.CONFIRMED })
+    }
+
     @Test fun emptyInventoryIsNotAnObservationOfZeroTrafficOrNoConnectivity() {
         val inventory = RouterCore.Inventory(
             sources = emptyList(),

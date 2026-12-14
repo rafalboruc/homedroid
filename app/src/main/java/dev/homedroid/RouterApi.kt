@@ -42,6 +42,7 @@ class RouterApi(context: android.content.Context) {
                 .put("transports", JSONArray(item.transports.map { it.name }))
                 .put("capabilities", JSONArray(item.capabilities))
                 .put("isActive", item.isActive)
+                .put("interfaceName", item.interfaceName.jsonValue())
                 .put("isValidated", item.isValidated.jsonValue())
                 .put("isMetered", item.isMetered.jsonValue())
                 .put("isRoaming", item.isRoaming.jsonValue())

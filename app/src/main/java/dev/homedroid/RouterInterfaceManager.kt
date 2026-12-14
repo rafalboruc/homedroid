@@ -84,13 +84,7 @@ class RouterInterfaceManager(context: Context) {
             warnings += "Kernel interface inventory incomplete: ${it.javaClass.simpleName}"
         }.getOrDefault(emptyList())
 
-        // Keep associations explicitly unknown. Matching by interface-name conventions or
-        // transport type would silently turn guesses into topology facts.
-        val bindings = networks.map {
-            RouterCore.InterfaceBinding(androidNetworkKey = it.networkKey)
-        } + interfaces.map {
-            RouterCore.InterfaceBinding(kernelInterfaceName = it.name)
-        }
+        val bindings = buildInterfaceBindings(networks, interfaces)
 
         val meta = RouterCore.ObservationMeta(
             observedAtEpochMs = now,
@@ -141,6 +135,7 @@ class RouterInterfaceManager(context: Context) {
 
         return RouterCore.AndroidNetwork(
             networkKey = "android-network-${network.hashCode().toUInt().toString(16)}",
+            interfaceName = links?.interfaceName?.takeIf { it.isNotBlank() },
             transports = transports,
             capabilities = capabilityNames,
             isActive = active,
@@ -209,4 +204,41 @@ class RouterInterfaceManager(context: Context) {
         is Inet6Address -> RouterCore.AddressFamily.IPV6
         else -> RouterCore.AddressFamily.UNKNOWN
     }
+}
+
+
+internal fun buildInterfaceBindings(
+    networks: List<RouterCore.AndroidNetwork>,
+    interfaces: List<RouterCore.KernelInterface>,
+): List<RouterCore.InterfaceBinding> {
+    val interfacesByName = interfaces.associateBy { it.name }
+    val matchedInterfaceNames = mutableSetOf<String>()
+
+    val networkBindings = networks.map { network ->
+        val interfaceName = network.interfaceName
+
+        if (interfaceName != null && interfacesByName.containsKey(interfaceName)) {
+            matchedInterfaceNames += interfaceName
+
+            RouterCore.InterfaceBinding(
+                androidNetworkKey = network.networkKey,
+                kernelInterfaceName = interfaceName,
+                confidence = RouterCore.Confidence.CONFIRMED,
+            )
+        } else {
+            RouterCore.InterfaceBinding(
+                androidNetworkKey = network.networkKey,
+            )
+        }
+    }
+
+    val unboundKernelBindings = interfaces
+        .filterNot { it.name in matchedInterfaceNames }
+        .map {
+            RouterCore.InterfaceBinding(
+                kernelInterfaceName = it.name,
+            )
+        }
+
+    return networkBindings + unboundKernelBindings
 }
