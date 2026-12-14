@@ -101,6 +101,32 @@ object RouterCore {
         }
     }
 
+    /** Public Wi-Fi chipset capabilities and supported concurrency modes. Null means not exposed by this API/version. */
+    data class WifiHardware(
+        val band24GhzSupported: Boolean?,
+        val band5GhzSupported: Boolean?,
+        val band6GhzSupported: Boolean?,
+        val band60GhzSupported: Boolean?,
+        val wifiDirectSupported: Boolean?,
+        val staApConcurrencySupported: Boolean?,
+        val bridgedApConcurrencySupported: Boolean?,
+        val staBridgedApConcurrencySupported: Boolean?,
+        val staConcurrencyForLocalOnlyConnectionsSupported: Boolean?,
+        val staConcurrencyForMultiInternetSupported: Boolean?,
+        val dualBandSimultaneousSupported: Boolean?,
+        val multiInternetMode: String?,
+        val observedAtEpochMs: Long,
+        val component: String = "WifiManager",
+        val accessLevel: AccessLevel = AccessLevel.APP_API,
+        val confidence: Confidence = Confidence.CONFIRMED,
+    ) {
+        init {
+            require(observedAtEpochMs >= 0)
+            require(component.isNotBlank())
+            require(multiInternetMode == null || multiInternetMode in setOf("DISABLED", "DBS_AP", "MULTI_AP", "UNKNOWN"))
+        }
+    }
+
     /** Currently tethered downstream interfaces reported by Android's public tethering API. */
     data class TetheringInventory(
         val interfaces: List<TetheredInterface>,
@@ -269,6 +295,7 @@ object RouterCore {
         val warnings: List<String> = emptyList(),
         val capabilities: List<Capability> = emptyList(),
         val cellularHardware: CellularHardware? = null,
+        val wifiHardware: WifiHardware? = null,
         val tethering: TetheringInventory? = null,
     ) {
         init {
