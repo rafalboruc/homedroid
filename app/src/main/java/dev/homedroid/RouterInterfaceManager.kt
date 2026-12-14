@@ -124,8 +124,8 @@ class RouterInterfaceManager(context: Context) {
     }
 
     /**
-     * Reports Android's declared telephony feature, not a verified modem count or radio state.
-     * SIM identifiers, subscription details and cellular control are intentionally out of scope.
+     * Reports public Android telephony state. Persistent SIM/device identifiers and cellular
+     * control are intentionally out of scope.
      */
     private fun hasCellularServicePermissions(): Boolean =
         appContext.checkSelfPermission(android.Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED &&
@@ -209,7 +209,7 @@ class RouterInterfaceManager(context: Context) {
             observedAtEpochMs = now,
             accessLevel = if (subscriptions != null) RouterCore.AccessLevel.USER_CONSENT
                 else RouterCore.AccessLevel.APP_API,
-            confidence = if (activeModemCount != null || subscriptions != null)
+            confidence = if (activeModemCount != null || subscriptions != null || physicalCards != null)
                 RouterCore.Confidence.CONFIRMED else RouterCore.Confidence.UNKNOWN,
         )
     }
