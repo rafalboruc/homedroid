@@ -265,6 +265,31 @@ class RouterCoreTest {
         assertEquals(RouterCore.RadioState.UNKNOWN, wifiRadioStateFromPlatformState(-1))
     }
 
+    @Test fun android17LocalNetworkPermissionIsNotRequiredForTarget36() {
+        assertEquals(
+            RouterCore.LocalNetworkAccessState.NOT_REQUIRED,
+            localNetworkAccessState(platformApi = 37, targetSdk = 36, permissionGranted = false),
+        )
+    }
+
+    @Test fun android16DoesNotEnforceAndroid17LocalNetworkPermissionForTarget37() {
+        assertEquals(
+            RouterCore.LocalNetworkAccessState.NOT_REQUIRED,
+            localNetworkAccessState(platformApi = 36, targetSdk = 37, permissionGranted = false),
+        )
+    }
+
+    @Test fun android17Target37RequiresExplicitLocalNetworkGrant() {
+        assertEquals(
+            RouterCore.LocalNetworkAccessState.DENIED,
+            localNetworkAccessState(platformApi = 37, targetSdk = 37, permissionGranted = false),
+        )
+        assertEquals(
+            RouterCore.LocalNetworkAccessState.GRANTED,
+            localNetworkAccessState(platformApi = 37, targetSdk = 37, permissionGranted = true),
+        )
+    }
+
     @Test fun tetheringInventoryRecordsAndroidReportedInterfacesWithoutInferringZones() {
         val inventory = RouterCore.TetheringInventory(
             interfaces = listOf(
