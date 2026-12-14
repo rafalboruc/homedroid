@@ -51,6 +51,20 @@ class RouterApi(context: android.content.Context) {
         .put("staConcurrencyForMultiInternetSupported", staConcurrencyForMultiInternetSupported.jsonValue())
         .put("dualBandSimultaneousSupported", dualBandSimultaneousSupported.jsonValue())
         .put("multiInternetMode", multiInternetMode.jsonValue())
+        .put("standards", standards?.let { values ->
+            JSONObject().also { out -> values.forEach { (name, supported) -> out.put(name, supported) } }
+        } ?: JSONObject.NULL)
+        .put("channels", channels?.let { values ->
+            JSONArray().also { out ->
+                values.forEach { channel ->
+                    out.put(JSONObject()
+                        .put("band", channel.band)
+                        .put("mode", channel.mode)
+                        .put("frequencyMhz", channel.frequencyMhz)
+                        .put("channelWidthCode", channel.channelWidthCode))
+                }
+            }
+        } ?: JSONObject.NULL)
         .put("observedAtEpochMs", observedAtEpochMs)
         .put("source", component)
         .put("accessLevel", accessLevel.name)
