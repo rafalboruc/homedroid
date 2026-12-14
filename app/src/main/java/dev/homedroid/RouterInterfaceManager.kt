@@ -5,6 +5,7 @@ import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.wifi.WifiManager
 import android.telephony.TelephonyManager
+import android.telephony.SubscriptionManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.os.Build
@@ -92,6 +93,9 @@ class RouterInterfaceManager(context: Context) {
             .hasSystemFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS)
         val cellularDataFeatureSupported = appContext.packageManager
             .hasSystemFeature(PackageManager.FEATURE_TELEPHONY_DATA)
+        val cellularSubscriptionFeatureSupported = appContext.packageManager
+            .hasSystemFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION)
+        val cellularHardware = readCellularHardware(now, warnings, cellularSubscriptionFeatureSupported)
         val sources = listOfNotNull(readCellularSource(now, warnings)) + readWifiSource(now, warnings)
         val bindings = buildInterfaceBindings(networks, interfaces)
 
@@ -109,7 +113,11 @@ class RouterInterfaceManager(context: Context) {
             bindings = bindings,
             meta = meta,
             warnings = warnings,
-            capabilities = capabilities(now, cellularPermissionGranted, cellularRadioAccessSupported, cellularDataFeatureSupported)
+            capabilities = capabilities(
+                now, cellularPermissionGranted, cellularRadioAccessSupported,
+                cellularDataFeatureSupported, cellularSubscriptionFeatureSupported
+            ),
+            cellularHardware = cellularHardware
         )
     }
 
@@ -120,6 +128,69 @@ class RouterInterfaceManager(context: Context) {
     private fun hasCellularServicePermissions(): Boolean =
         appContext.checkSelfPermission(android.Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED &&
             appContext.checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+
+    /**
+     * Reads logical modem counts and active subscription metadata only.
+     * No SIM serial, ICCID, IMSI, IMEI, phone number or cell location is requested.
+     */
+    private fun readCellularHardware(
+        now: Long,
+        warnings: MutableList<String>,
+        subscriptionFeatureSupported: Boolean,
+    ): RouterCore.CellularHardware? {
+        if (!subscriptionFeatureSupported) return null
+
+        val telephony = runCatching {
+            appContext.getSystemService(TelephonyManager::class.java)
+        }.onFailure {
+            warnings += "Cellular modem inventory unavailable: ${it.javaClass.simpleName}"
+        }.getOrNull()
+
+        val activeModemCount = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            runCatching { telephony?.activeModemCount }
+                .onFailure { warnings += "Active modem count unavailable: ${it.javaClass.simpleName}" }
+                .getOrNull()
+        } else null
+
+        val supportedModemCount = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            runCatching { telephony?.supportedModemCount }
+                .onFailure { warnings += "Supported modem count unavailable: ${it.javaClass.simpleName}" }
+                .getOrNull()
+        } else null
+
+        val subscriptions = if (
+            appContext.checkSelfPermission(android.Manifest.permission.READ_PHONE_STATE) ==
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            runCatching {
+                val manager = appContext.getSystemService(SubscriptionManager::class.java)
+                val activeDataSubId = SubscriptionManager.getActiveDataSubscriptionId()
+                manager?.activeSubscriptionInfoList.orEmpty().map { info ->
+                    RouterCore.CellularSubscription(
+                        slotIndex = info.simSlotIndex.takeIf { it >= 0 },
+                        carrierName = info.carrierName?.toString()?.takeIf { it.isNotBlank() },
+                        isEmbedded = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) info.isEmbedded else null,
+                        isOpportunistic = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) info.isOpportunistic else null,
+                        isActiveDataSubscription = if (activeDataSubId >= 0)
+                            info.subscriptionId == activeDataSubId else null,
+                    )
+                }
+            }.onFailure {
+                warnings += "Active SIM subscriptions unavailable: ${it.javaClass.simpleName}"
+            }.getOrNull()
+        } else null
+
+        return RouterCore.CellularHardware(
+            activeModemCount = activeModemCount,
+            supportedModemCount = supportedModemCount,
+            activeSubscriptions = subscriptions,
+            observedAtEpochMs = now,
+            accessLevel = if (subscriptions != null) RouterCore.AccessLevel.USER_CONSENT
+                else RouterCore.AccessLevel.APP_API,
+            confidence = if (activeModemCount != null || subscriptions != null)
+                RouterCore.Confidence.CONFIRMED else RouterCore.Confidence.UNKNOWN,
+        )
+    }
 
     private fun readCellularSource(
         now: Long,
@@ -307,7 +378,13 @@ class RouterInterfaceManager(context: Context) {
         )
     }
 
-    private fun capabilities(now: Long, cellularServicePermissionsGranted: Boolean, cellularRadioAccessSupported: Boolean, cellularDataFeatureSupported: Boolean): List<RouterCore.Capability> {
+    private fun capabilities(
+        now: Long,
+        cellularServicePermissionsGranted: Boolean,
+        cellularRadioAccessSupported: Boolean,
+        cellularDataFeatureSupported: Boolean,
+        cellularSubscriptionFeatureSupported: Boolean,
+    ): List<RouterCore.Capability> {
         val adapter = "android-read-only"
         fun available(operation: String) = RouterCore.Capability(
             id = operation,
@@ -335,6 +412,27 @@ class RouterInterfaceManager(context: Context) {
             available("wifi.radio.read"),
             available("cellular.source.read"),
             available("cellular.data_setting.read"),
+            if (cellularSubscriptionFeatureSupported && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R)
+                available("cellular.modem_inventory.read")
+            else unavailable("cellular.modem_inventory.read", "Logical modem counts are unavailable on this Android version or device."),
+            if (cellularSubscriptionFeatureSupported && appContext.checkSelfPermission(android.Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED)
+                RouterCore.Capability(
+                    id = "cellular.subscriptions.read",
+                    operation = "cellular.subscriptions.read",
+                    accessLevel = RouterCore.AccessLevel.USER_CONSENT,
+                    available = true,
+                    adapterId = adapter,
+                    verifiedAtEpochMs = now
+                )
+            else RouterCore.Capability(
+                id = "cellular.subscriptions.read",
+                operation = "cellular.subscriptions.read",
+                accessLevel = RouterCore.AccessLevel.UNAVAILABLE,
+                available = false,
+                reason = if (!cellularSubscriptionFeatureSupported) "This device does not expose telephony subscriptions." else "Grant READ_PHONE_STATE to inspect active subscriptions.",
+                adapterId = adapter,
+                verifiedAtEpochMs = now
+            ),
             if (cellularDataFeatureSupported) available("cellular.data_connection.read") else unavailable(
                 "cellular.data_connection.read",
                 "This device does not expose the telephony data feature."
