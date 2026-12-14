@@ -36,6 +36,7 @@ class RouterApi(context: android.content.Context) {
         .put("cellularHardware", cellularHardware?.toJson() ?: JSONObject.NULL)
         .put("wifiHardware", wifiHardware?.toJson() ?: JSONObject.NULL)
         .put("tethering", tethering?.toJson() ?: JSONObject.NULL)
+        .put("localNetworkAccess", localNetworkAccess?.toJson() ?: JSONObject.NULL)
         .put("warnings", JSONArray(warnings))
 
     private fun RouterCore.WifiHardware.toJson() = JSONObject()
@@ -69,6 +70,17 @@ class RouterApi(context: android.content.Context) {
         .put("source", component)
         .put("accessLevel", accessLevel.name)
         .put("confidence", confidence.name)
+
+    private fun RouterCore.LocalNetworkAccess.toJson() = JSONObject()
+        .put("state", state.name)
+        .put("platformApi", platformApi)
+        .put("targetSdk", targetSdk)
+        .put("permissionRequired", permissionRequired)
+        .put("permissionGranted", permissionGranted.jsonValue())
+        .put("accessAllowed", accessAllowed)
+        .put("permission", LocalNetworkAccess.PERMISSION)
+        .put("observedAtEpochMs", observedAtEpochMs)
+        .put("source", component)
 
     private fun RouterCore.TetheringInventory.toJson() = JSONObject()
         .put("interfaces", JSONArray().also { out ->
