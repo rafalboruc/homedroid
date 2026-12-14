@@ -1,5 +1,6 @@
 package dev.homedroid
 
+import android.net.wifi.WifiManager
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -10,7 +11,13 @@ class RouterCoreTest {
     )
 
     @Test fun physicalSourceAndroidNetworkAndKernelInterfaceAreIndependentModels() {
-        val source = RouterCore.PhysicalSource("modem-1", RouterCore.SourceKind.CELLULAR, meta = meta())
+        val source = RouterCore.PhysicalSource(
+            id = "modem-1",
+            kind = RouterCore.SourceKind.CELLULAR,
+            meta = meta(),
+            isSupported = true,
+            radioState = RouterCore.RadioState.ENABLED,
+        )
         val network = RouterCore.AndroidNetwork(
             networkKey = "network-session-1",
             transports = setOf(RouterCore.Transport.CELLULAR),
@@ -49,10 +56,32 @@ class RouterCoreTest {
         )
 
         assertEquals(1, inventory.sources.size)
+        assertTrue(inventory.sources.single().isSupported == true)
+        assertEquals(RouterCore.RadioState.ENABLED, inventory.sources.single().radioState)
         assertEquals(1, inventory.androidNetworks.size)
         assertEquals(1, inventory.kernelInterfaces.size)
         assertEquals(RouterCore.Zone.UPLINK, inventory.bindings.single().zone)
         assertEquals(RouterCore.Confidence.PROBABLE, inventory.bindings.single().confidence)
+    }
+
+    @Test fun wifiRadioStateMapsAndroidPlatformStates() {
+        assertEquals(
+            RouterCore.RadioState.ENABLED,
+            wifiRadioStateFromPlatformState(WifiManager.WIFI_STATE_ENABLED),
+        )
+        assertEquals(
+            RouterCore.RadioState.DISABLED,
+            wifiRadioStateFromPlatformState(WifiManager.WIFI_STATE_DISABLED),
+        )
+        assertEquals(
+            RouterCore.RadioState.ENABLING,
+            wifiRadioStateFromPlatformState(WifiManager.WIFI_STATE_ENABLING),
+        )
+        assertEquals(
+            RouterCore.RadioState.DISABLING,
+            wifiRadioStateFromPlatformState(WifiManager.WIFI_STATE_DISABLING),
+        )
+        assertEquals(RouterCore.RadioState.UNKNOWN, wifiRadioStateFromPlatformState(-1))
     }
 
     @Test fun unknownAndUnmappedRelationshipsAreValid() {
