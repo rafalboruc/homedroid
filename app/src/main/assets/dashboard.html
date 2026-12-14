@@ -9155,7 +9155,7 @@ function bgBody(v, copy) {
 // Switches a smart plug so a phone that stays on its charger cycles between two levels. Polls while open for the level.
 // The page follows the browser language (batteryGuardCopy); the saved addresses arrive masked and are never shown in full.
 const bg = {s: null};
-const bgLocale = moduleConnectionLocale(), bgCopy = batteryGuardCopy[bgLocale];
+const bgLocale = moduleConnectionLocale(), bgCopy = batteryGuardCopy[bgLocale] || batteryGuardCopy.en;
 function bgChrome() {
   const view = $('section[data-view="battery"]'), nav = $('a[data-tab="battery"]');
   view.lang = nav.lang = bgLocale; view.dir = bgLocale === 'ar' ? 'rtl' : 'ltr';
