@@ -11,6 +11,7 @@ import android.telephony.SubscriptionManager
 import android.telephony.SmsManager
 import android.net.Network
 import android.net.NetworkCapabilities
+import android.net.TrafficStats
 import android.os.Build
 import java.net.Inet4Address
 import java.net.Inet6Address
@@ -74,6 +75,15 @@ class RouterInterfaceManager(context: Context) {
                     }
                 }.getOrDefault(emptyList())
 
+                val rxBytes = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    runCatching { TrafficStats.getRxBytes(networkInterface.name) }
+                        .getOrNull()?.takeIf { it >= 0L }
+                } else null
+                val txBytes = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    runCatching { TrafficStats.getTxBytes(networkInterface.name) }
+                        .getOrNull()?.takeIf { it >= 0L }
+                } else null
+
                 RouterCore.KernelInterface(
                     name = networkInterface.name,
                     state = if (runCatching { networkInterface.isUp }.getOrDefault(false))
@@ -87,7 +97,9 @@ class RouterInterfaceManager(context: Context) {
                         accessLevel = RouterCore.AccessLevel.OBSERVE,
                         confidence = RouterCore.Confidence.CONFIRMED
                     ),
-                    ifIndex = networkInterface.index.takeIf { it >= 0 }
+                    ifIndex = networkInterface.index.takeIf { it >= 0 },
+                    rxBytes = rxBytes,
+                    txBytes = txBytes
                 )
             }
         }.onFailure {
