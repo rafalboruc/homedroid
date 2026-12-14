@@ -230,27 +230,59 @@ class RouterInterfaceManager(context: Context) {
                 .getOrNull()
         } else null
 
-        val subscriptions = if (
+        val subscriptionInfos = if (
             appContext.checkSelfPermission(android.Manifest.permission.READ_PHONE_STATE) ==
             PackageManager.PERMISSION_GRANTED
         ) {
             runCatching {
-                val manager = appContext.getSystemService(SubscriptionManager::class.java)
-                val activeDataSubId = SubscriptionManager.getActiveDataSubscriptionId()
-                manager?.activeSubscriptionInfoList.orEmpty().map { info ->
-                    RouterCore.CellularSubscription(
-                        slotIndex = info.simSlotIndex.takeIf { it >= 0 },
-                        carrierName = info.carrierName?.toString()?.takeIf { it.isNotBlank() },
-                        isEmbedded = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) info.isEmbedded else null,
-                        isOpportunistic = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) info.isOpportunistic else null,
-                        isActiveDataSubscription = if (activeDataSubId >= 0)
-                            info.subscriptionId == activeDataSubId else null,
-                    )
-                }
+                appContext.getSystemService(SubscriptionManager::class.java)
+                    ?.activeSubscriptionInfoList.orEmpty()
             }.onFailure {
                 warnings += "Active SIM subscriptions unavailable: ${it.javaClass.simpleName}"
             }.getOrNull()
         } else null
+
+        val activeDataSubId = runCatching {
+            SubscriptionManager.getActiveDataSubscriptionId()
+        }.getOrDefault(SubscriptionManager.INVALID_SUBSCRIPTION_ID)
+
+        val subscriptions = subscriptionInfos?.map { info ->
+            RouterCore.CellularSubscription(
+                slotIndex = info.simSlotIndex.takeIf { it >= 0 },
+                carrierName = info.carrierName?.toString()?.takeIf { it.isNotBlank() },
+                isEmbedded = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) info.isEmbedded else null,
+                isOpportunistic = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) info.isOpportunistic else null,
+                isActiveDataSubscription = if (activeDataSubId >= 0)
+                    info.subscriptionId == activeDataSubId else null,
+            )
+        }
+
+        fun defaultSelection(label: String, readSubscriptionId: () -> Int): RouterCore.DefaultSubscriptionSelection {
+            val subscriptionId = runCatching(readSubscriptionId).onFailure {
+                warnings += "Default SIM selection ($label) unavailable: ${it.javaClass.simpleName}"
+            }.getOrNull() ?: return RouterCore.DefaultSubscriptionSelection(
+                RouterCore.SubscriptionSelectionState.UNKNOWN
+            )
+            if (subscriptionId == SubscriptionManager.INVALID_SUBSCRIPTION_ID) {
+                return RouterCore.DefaultSubscriptionSelection(RouterCore.SubscriptionSelectionState.NOT_SET)
+            }
+            val selected = subscriptionInfos?.firstOrNull { it.subscriptionId == subscriptionId }
+            return RouterCore.DefaultSubscriptionSelection(
+                state = RouterCore.SubscriptionSelectionState.SELECTED,
+                slotIndex = selected?.simSlotIndex?.takeIf { it >= 0 },
+                carrierName = selected?.carrierName?.toString()?.takeIf { it.isNotBlank() },
+            )
+        }
+
+        val defaultDataSelection = defaultSelection("DATA") {
+            SubscriptionManager.getDefaultDataSubscriptionId()
+        }
+        val defaultVoiceSelection = defaultSelection("VOICE") {
+            SubscriptionManager.getDefaultVoiceSubscriptionId()
+        }
+        val defaultSmsSelection = defaultSelection("SMS") {
+            SubscriptionManager.getDefaultSmsSubscriptionId()
+        }
 
         val physicalCards = if (
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
@@ -276,6 +308,9 @@ class RouterInterfaceManager(context: Context) {
             supportedModemCount = supportedModemCount,
             activeSubscriptions = subscriptions,
             physicalCards = physicalCards,
+            defaultDataSelection = defaultDataSelection,
+            defaultVoiceSelection = defaultVoiceSelection,
+            defaultSmsSelection = defaultSmsSelection,
             observedAtEpochMs = now,
             accessLevel = if (subscriptions != null) RouterCore.AccessLevel.USER_CONSENT
                 else RouterCore.AccessLevel.APP_API,
