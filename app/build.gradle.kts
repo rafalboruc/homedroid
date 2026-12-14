@@ -67,13 +67,13 @@ android {
         }
     }
 
-    // One APK per ABI keeps downloads small; the universal APK is for convenience.
+    // Build only for our ARM64 test and target devices.
     splits {
         abi {
             isEnable = true
             reset()
-            include("arm64-v8a", "armeabi-v7a", "x86_64")
-            isUniversalApk = true
+            include("arm64-v8a")
+            isUniversalApk = false
         }
     }
 
