@@ -88,6 +88,34 @@ class RouterCoreTest {
         assertEquals(true, hardware.activeSubscriptions!!.single().isActiveDataSubscription)
     }
 
+    @Test fun cellularHardwareModelsPhysicalUiccCardsWithoutPersistentIdentifiers() {
+        val hardware = RouterCore.CellularHardware(
+            activeModemCount = 2,
+            supportedModemCount = 2,
+            activeSubscriptions = emptyList(),
+            physicalCards = listOf(
+                RouterCore.CellularCard(
+                    physicalSlotIndex = 0,
+                    isEuicc = false,
+                    isRemovable = true,
+                    supportsMultipleEnabledProfiles = false,
+                ),
+                RouterCore.CellularCard(
+                    physicalSlotIndex = 1,
+                    isEuicc = true,
+                    isRemovable = false,
+                    supportsMultipleEnabledProfiles = true,
+                ),
+            ),
+            observedAtEpochMs = 100,
+        )
+
+        assertEquals(2, hardware.physicalCards!!.size)
+        assertEquals(false, hardware.physicalCards!![0].isEuicc)
+        assertEquals(true, hardware.physicalCards!![1].isEuicc)
+        assertEquals(true, hardware.physicalCards!![1].supportsMultipleEnabledProfiles)
+    }
+
     @Test fun cellularFeatureAndDataSettingRemainSeparateFromRadioState() {
         val enabled = cellularSourceFromFeature(true, true, 100)
         val disabled = cellularSourceFromFeature(true, false, 100)
