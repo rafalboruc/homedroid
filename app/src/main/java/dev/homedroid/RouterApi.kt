@@ -141,6 +141,11 @@ class RouterApi(context: android.content.Context) {
         return Response.json(out)
     }
 
+    private fun RouterCore.DefaultSubscriptionSelection.toJson() = JSONObject()
+        .put("state", state.name)
+        .put("slotIndex", slotIndex.jsonValue())
+        .put("carrierName", carrierName.jsonValue())
+
     private fun RouterCore.WifiHardware.toJson() = JSONObject()
         .put("band24GhzSupported", band24GhzSupported.jsonValue())
         .put("band5GhzSupported", band5GhzSupported.jsonValue())
@@ -224,6 +229,9 @@ class RouterApi(context: android.content.Context) {
                 }
             }
         } ?: JSONObject.NULL)
+        .put("defaultDataSelection", defaultDataSelection?.toJson() ?: JSONObject.NULL)
+        .put("defaultVoiceSelection", defaultVoiceSelection?.toJson() ?: JSONObject.NULL)
+        .put("defaultSmsSelection", defaultSmsSelection?.toJson() ?: JSONObject.NULL)
         .put("observedAtEpochMs", observedAtEpochMs)
         .put("source", component)
         .put("accessLevel", accessLevel.name)
