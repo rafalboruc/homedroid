@@ -7431,7 +7431,7 @@ const routerCopy = {
     concurrency:'STA + hotspot concurrency', standards:'Wi-Fi standards reported by Android',
     apiCaveat:'False means the Android API reports unsupported; vendor and driver support has not been independently verified.',
     readAvailable:'Available to read', notAvailable:'Unavailable', access:'Access', noWarnings:'No warnings reported.',
-    observed:'Observed', rxTx:'Traffic counters are not exposed by the current app-level interface API.', none:'None reported',
+    observed:'Observed', traffic:'Interface traffic (cumulative)', rx:'RX', tx:'TX', rxTx:'Android TrafficStats counters are partial; availability depends on the interface.', none:'None reported',
   },
   pl: {
     title:'Router', subtitle:'Odczyt sprzętu sieciowego, sieci Androida i rzeczywistych możliwości telefonu — bez zmian konfiguracji.',
@@ -7450,7 +7450,7 @@ const routerCopy = {
     concurrency:'Jednoczesna praca STA + hotspot', standards:'Standardy Wi-Fi zgłoszone przez Androida',
     apiCaveat:'Wartość „Nie” pochodzi z API Androida; obsługa przez producenta i sterownik nie została niezależnie zweryfikowana.',
     readAvailable:'Odczyt dostępny', notAvailable:'Niedostępne', access:'Poziom dostępu', noWarnings:'Brak zgłoszonych ostrzeżeń.',
-    observed:'Odczytano', rxTx:'Bieżące API aplikacji nie udostępnia liczników ruchu rx/tx dla interfejsów.', none:'Brak danych',
+    observed:'Odczytano', traffic:'Ruch interfejsu (narastająco)', rx:'RX', tx:'TX', rxTx:'Liczniki Android TrafficStats są częściowe; dostępność zależy od interfejsu.', none:'Brak danych',
   },
 };
 const routerText = () => routerCopy[moduleConnectionLocale()] || routerCopy.en;
@@ -7460,6 +7460,13 @@ function routerSelectionHtml(x,c) {
   if (x.state === 'NOT_SET') return '<span class="badge">'+esc(c.notSet)+'</span>';
   const detail = [x.carrierName, x.slotIndex == null ? '' : c.slot+' '+x.slotIndex].filter(Boolean).join(' · ');
   return '<span class="badge running">'+esc(c.selected)+(detail ? ' · '+esc(detail) : '')+'</span>';
+}
+function routerFormatBytes(value) {
+  if (value == null || !Number.isFinite(Number(value)) || Number(value) < 0) return '—';
+  const units = ['B','KiB','MiB','GiB','TiB'];
+  let amount = Number(value), unit = 0;
+  while (amount >= 1024 && unit < units.length - 1) { amount /= 1024; unit++; }
+  return (unit === 0 ? Math.round(amount) : amount.toFixed(1))+' '+units[unit];
 }
 function routerNetworkCard(n,d,c) {
   const netdev = d.kernelInterfaces.find(x => x.name === n.interfaceName);
@@ -7474,6 +7481,9 @@ function routerNetworkCard(n,d,c) {
     '<div><span class="hint">'+esc(c.mtu)+'</span><b>'+(netdev && netdev.mtu != null ? netdev.mtu : '—')+'</b></div>'+
     '<div><span class="hint">'+esc(c.validated)+'</span><b>'+esc(routerBool(n.isValidated,c))+'</b></div>'+
     '<div><span class="hint">'+esc(n.isMetered === true ? c.metered : n.isMetered === false ? c.unmetered : c.unknown)+'</span><b>'+esc(routerBool(n.isMetered,c))+'</b></div></div>'+
+    '<div class="hint">'+esc(c.traffic)+': <span class="mono">'+
+      esc(c.rx)+' '+esc(routerFormatBytes(netdev && netdev.rxBytes))+' · '+
+      esc(c.tx)+' '+esc(routerFormatBytes(netdev && netdev.txBytes))+'</span></div>'+
     '<div class="hint">'+esc(c.address)+': <span class="mono">'+(addresses || []).map(x => esc(x.address)+(x.prefixLength == null ? '' : '/'+x.prefixLength)).join(' · ')+'</span></div>'+
     '<div class="hint">'+esc(c.gateway)+': <span class="mono">'+defaults.map(x => esc(x.gateway || 'on-link')+' ('+esc(x.destination)+')').join(' · ')+'</span></div>'+
     '<div class="hint">'+esc(c.dns)+': <span class="mono">'+(n.dnsServers || []).map(esc).join(' · ')+'</span></div>'+
