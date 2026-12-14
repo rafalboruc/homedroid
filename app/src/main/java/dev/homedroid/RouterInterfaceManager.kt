@@ -140,9 +140,12 @@ class RouterInterfaceManager(context: Context) {
             .getOrNull()
 
         var serviceState: String? = null
-        var voiceRegistrationState: String? = null
-        var dataRegistrationState: String? = null
+        var isRoaming: Boolean? = null
+        var operatorName: String? = null
         var emergencyOnly: Boolean? = null
+        var dataConnectionState: String? = null
+        var dataConnectionAllowed: Boolean? = null
+        var dataActivity: String? = null
         var dataNetworkType: Int? = null
         var dataNetworkTypeName: String? = null
 
@@ -157,9 +160,9 @@ class RouterInterfaceManager(context: Context) {
                 }
                 if (state != null) {
                     serviceState = cellularServiceStateName(state.state)
-                    voiceRegistrationState = cellularRegistrationStateName(state.voiceRegState)
-                    dataRegistrationState = cellularRegistrationStateName(state.dataRegState)
-                    emergencyOnly = state.isEmergencyOnly
+                    isRoaming = state.roaming
+                    operatorName = state.operatorAlphaLong?.takeIf { it.isNotBlank() }
+                    emergencyOnly = serviceState == "EMERGENCY_ONLY"
                 }
                 dataNetworkType = telephony.dataNetworkType
                 dataNetworkTypeName = dataNetworkType?.let { TelephonyManager.getNetworkTypeName(it) }
@@ -168,14 +171,29 @@ class RouterInterfaceManager(context: Context) {
             }
         }
 
+        if (telephony != null && appContext.packageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_DATA)) {
+            runCatching {
+                dataConnectionState = cellularDataConnectionStateName(telephony.dataState)
+                dataActivity = cellularDataActivityName(telephony.dataActivity)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    dataConnectionAllowed = telephony.isDataConnectionAllowed
+                }
+            }.onFailure {
+                warnings += "Cellular data connection status unavailable: ${it.javaClass.simpleName}"
+            }
+        }
+
         return cellularSourceFromFeature(
             supported = supported,
             dataEnabled = dataEnabled,
             now = now,
             serviceState = serviceState,
-            voiceRegistrationState = voiceRegistrationState,
-            dataRegistrationState = dataRegistrationState,
+            isRoaming = isRoaming,
+            operatorName = operatorName,
             emergencyOnly = emergencyOnly,
+            dataConnectionState = dataConnectionState,
+            dataConnectionAllowed = dataConnectionAllowed,
+            dataActivity = dataActivity,
             dataNetworkType = dataNetworkType,
             dataNetworkTypeName = dataNetworkTypeName,
         )
@@ -343,9 +361,12 @@ internal fun cellularSourceFromFeature(
     dataEnabled: Boolean?,
     now: Long,
     serviceState: String? = null,
-    voiceRegistrationState: String? = null,
-    dataRegistrationState: String? = null,
+    isRoaming: Boolean? = null,
+    operatorName: String? = null,
     emergencyOnly: Boolean? = null,
+    dataConnectionState: String? = null,
+    dataConnectionAllowed: Boolean? = null,
+    dataActivity: String? = null,
     dataNetworkType: Int? = null,
     dataNetworkTypeName: String? = null,
 ): RouterCore.PhysicalSource? {
@@ -366,9 +387,12 @@ internal fun cellularSourceFromFeature(
         radioState = if (serviceState == "POWER_OFF") RouterCore.RadioState.DISABLED else RouterCore.RadioState.UNKNOWN,
         dataEnabled = dataEnabled,
         serviceState = serviceState,
-        voiceRegistrationState = voiceRegistrationState,
-        dataRegistrationState = dataRegistrationState,
+        isRoaming = isRoaming,
+        operatorName = operatorName,
         emergencyOnly = emergencyOnly,
+        dataConnectionState = dataConnectionState,
+        dataConnectionAllowed = dataConnectionAllowed,
+        dataActivity = dataActivity,
         dataNetworkType = dataNetworkType,
         dataNetworkTypeName = dataNetworkTypeName,
     )
@@ -383,11 +407,21 @@ internal fun cellularServiceStateName(state: Int): String = when (state) {
     else -> "UNKNOWN"
 }
 
-internal fun cellularRegistrationStateName(state: Int): String = when (state) {
-    android.telephony.ServiceState.STATE_IN_SERVICE -> "IN_SERVICE"
-    android.telephony.ServiceState.STATE_OUT_OF_SERVICE -> "OUT_OF_SERVICE"
-    android.telephony.ServiceState.STATE_EMERGENCY_ONLY -> "EMERGENCY_ONLY"
-    android.telephony.ServiceState.STATE_POWER_OFF -> "POWER_OFF"
+internal fun cellularDataConnectionStateName(state: Int): String = when (state) {
+    TelephonyManager.DATA_DISCONNECTED -> "DISCONNECTED"
+    TelephonyManager.DATA_CONNECTING -> "CONNECTING"
+    TelephonyManager.DATA_CONNECTED -> "CONNECTED"
+    TelephonyManager.DATA_SUSPENDED -> "SUSPENDED"
+    else -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && state == TelephonyManager.DATA_DISCONNECTING)
+        "DISCONNECTING" else "UNKNOWN"
+}
+
+internal fun cellularDataActivityName(state: Int): String = when (state) {
+    TelephonyManager.DATA_ACTIVITY_NONE -> "NONE"
+    TelephonyManager.DATA_ACTIVITY_IN -> "IN"
+    TelephonyManager.DATA_ACTIVITY_OUT -> "OUT"
+    TelephonyManager.DATA_ACTIVITY_INOUT -> "INOUT"
+    TelephonyManager.DATA_ACTIVITY_DORMANT -> "DORMANT"
     else -> "UNKNOWN"
 }
 
