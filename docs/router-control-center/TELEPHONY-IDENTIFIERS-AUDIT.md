@@ -1,0 +1,104 @@
+# Telephony Identifiers & Modem Mapping — Read-only Audit
+
+> Status: wstępny audyt dokumentacji Android 17 / API 37 i manifestu HomeDroid. To nie jest jeszcze wynik testu runtime na Galaxy A16. Nie dodano żadnego kodu ani nowych uprawnień.
+
+## Cel
+
+Ustalić rzeczywistą dostępność danych identyfikacyjnych modemów, kart SIM/UICC i subskrypcji. Router ma prezentować pełne dane, jeśli system legalnie je udostępnia, ale każde pole musi mieć rozpoznane źródło, wymagane uprawnienia i zachowanie przy braku dostępu.
+
+## Stan manifestu HomeDroid
+
+Na branchu `feature/router-engine-readonly`, w `app/src/main/AndroidManifest.xml`, obecnie zadeklarowano:
+- `READ_PHONE_STATE`
+- `READ_BASIC_PHONE_STATE`
+
+Nie są obecnie zadeklarowane:
+- `READ_PHONE_NUMBERS`
+- `USE_ICC_AUTH_WITH_DEVICE_IDENTIFIER`
+- `READ_PRIVILEGED_PHONE_STATE`
+
+Nie dodawać ich automatycznie. Część jest uprawnieniem uprzywilejowanym, a część może wymagać osobnej decyzji produktowej i runtime permission flow.
+
+## Wstępna macierz publicznych API
+
+### IMEI / MEID
+
+- API: `TelephonyManager.getImei()`, `getImei(slotIndex)`, `getMeid()`.
+- Od Android 10 identyfikatory trwałe podlegają ograniczeniom.
+- Dostęp jest możliwy m.in. dla aplikacji uprzywilejowanej/systemowej, Device Owner, określonych Profile Owner, aplikacji z carrier privileges, default SMS role lub z odpowiednim `USE_ICC_AUTH_WITH_DEVICE_IDENTIFIER` — zależnie od konkretnej metody i wersji.
+- Zwykła aplikacja targetująca nowoczesny SDK nie uzyskuje IMEI tylko przez `READ_PHONE_STATE`; brak dostępu może skutkować `SecurityException`.
+- `getImei(slotIndex)` wiąże IMEI z indeksem slotu, ale nie wolno utożsamiać tego automatycznie z fizycznym slotem SIM bez potwierdzonego mapowania.
+
+### IMSI
+
+- API: `TelephonyManager.getSubscriberId()` lub wariant dla konkretnej subskrypcji.
+- Od Android 10 dostęp ograniczony do uprzywilejowanych/systemowych i określonych wyjątków (m.in. Device/Profile Owner, carrier privileges, default SMS role, odpowiednie uprawnienie ICC/device identifier).
+- `READ_PHONE_STATE` samo nie wystarcza dla zwykłej aplikacji targetującej API 29+.
+- Traktować IMSI jako pole opcjonalne z jawnie raportowanym statusem dostępu.
+
+### ICCID
+
+- API: `SubscriptionInfo.getIccId()`; dla historii subskrypcji również `SubscriptionManager.getAllSubscriptionInfoList()` (API 34+).
+- Od poprawki bezpieczeństwa Android 10 z 2021-04-05 ICCID jest zwracany, gdy aplikacja ma `READ_PRIVILEGED_PHONE_STATE`, carrier privileges albo jest Device Owner/Profile Owner z `READ_PHONE_STATE` (dokumentacja zaznacza ograniczenia/deprecację ścieżki Profile Owner).
+- `getAllSubscriptionInfoList()` wymaga `READ_PHONE_STATE` lub carrier privileges, ale bez `USE_ICC_AUTH_WITH_DEVICE_IDENTIFIER` pole ICCID może zostać wyczyszczone.
+- Nie zakładać, że dostęp do listy rekordów oznacza dostęp do ICCID.
+
+### Numer telefonu (MSISDN)
+
+- API: `SubscriptionManager.getPhoneNumber(subscriptionId)` (API 33+), albo wariant ze źródłem.
+- Wymaga `READ_PHONE_NUMBERS`, `READ_PRIVILEGED_PHONE_STATE` lub carrier privileges.
+- Zwrócona wartość może być pusta; Android nie gwarantuje poprawności ani formatu. Źródła mogą obejmować carrier, UICC, TS43 i IMS.
+- Nie używać numeru jako pewnego identyfikatora karty ani do uwierzytelniania.
+
+### Operator / MCC / MNC / subskrypcja
+
+- Aktywne rekordy: `SubscriptionManager.getActiveSubscriptionInfoList()`; wymaga `READ_PHONE_STATE` lub carrier privileges.
+- Rekordy obecne i historyczne: `getAllSubscriptionInfoList()` (API 34+), z ograniczeniami widoczności i pól wrażliwych.
+- `SubscriptionInfo` udostępnia m.in. nazwę operatora, indeks slotu, identyfikator subskrypcji i metadane. Dostępność poszczególnych pól trzeba weryfikować niezależnie.
+- Numer subskrypcji nie jest stabilnym identyfikatorem fizycznej karty i nie powinien samodzielnie stanowić klucza SIM History.
+
+### UICC / eUICC / card ID / port
+
+- `TelephonyManager.getUiccCardsInfo()` zwraca karty, które system udostępnia; lista kart nie musi enumerować pustych fizycznych slotów.
+- Zakres pól `UiccCardInfo` zależy od uprawnień.
+- Card ID jest identyfikatorem karty w obrębie urządzenia, ale nie jest tym samym co ICCID ani fizyczny slot.
+- Mapowanie slot ↔ port ↔ modem ↔ subscription musi być osobnym, jawnie potwierdzanym wynikiem audytu.
+- Nie opierać uniwersalnej enumeracji slotów na vendor properties.
+
+## Aktualne wnioski dla HomeDroid
+
+Na podstawie manifestu:
+- Odczyt podstawowych danych telephony i aktywnych subskrypcji jest już częścią obecnej architektury.
+- Pełny numer telefonu nie jest obecnie zagwarantowany, bo manifest nie deklaruje `READ_PHONE_NUMBERS`.
+- ICCID nie jest obecnie zagwarantowany; samo `READ_PHONE_STATE` nie wystarczy w zwykłej aplikacji.
+- IMEI i IMSI nie są obecnie zagwarantowane; nie należy zakładać, że da się je odczytać z uprawnieniami obecnie zadeklarowanymi.
+- Nie dodawać na tym etapie nowych permissions ani próbować omijać ograniczeń systemu.
+
+## Następny test runtime — Galaxy A16
+
+Wykonać wyłącznie odczyt stanu uprawnień i ról aplikacji. Nie wyświetlać ani nie kopiować wartości IMEI/ICCID/IMSI/numeru telefonu do logów.
+
+Sprawdzić:
+1. czy `READ_PHONE_STATE` jest przyznane;
+2. czy `READ_BASIC_PHONE_STATE` jest przyznane;
+3. czy aplikacja jest Device Owner/Profile Owner/system app;
+4. czy aplikacja ma carrier privileges dla aktywnej subskrypcji;
+5. czy HomeDroid jest default SMS role holder (tylko odczyt roli).
+
+Następnie przygotować kontrolowany test API, który raportuje wyłącznie `AVAILABLE`, `EMPTY`, `SECURITY_EXCEPTION`, `UNSUPPORTED` lub `ERROR`, bez wypisywania samych identyfikatorów.
+
+## Źródła Android
+
+- TelephonyManager: https://developer.android.com/reference/android/telephony/TelephonyManager
+- SubscriptionManager: https://developer.android.com/reference/android/telephony/SubscriptionManager
+- SubscriptionInfo: https://developer.android.com/reference/android/telephony/SubscriptionInfo
+- Android device identifiers: https://source.android.com/docs/core/connect/device-identifiers
+- Android 17 platform source: https://android.googlesource.com/platform/frameworks/base/+/refs/heads/android17-release/telephony/java/android/telephony/TelephonyManager.java
+
+## Kolejność
+
+1. Odczytać przyznane uprawnienia/role HomeDroid na Galaxy A16.
+2. Przetestować API bez ujawniania wartości identyfikatorów.
+3. Dla każdej właściwości oznaczyć: dostępne, puste, zablokowane, nieobsługiwane lub nieznane.
+4. Dopiero po macierzy wyników ustalić, czy i jakie dodatkowe uprawnienia/role mają sens.
+5. Oddzielnie przeprowadzić audyt zarządzania SIM/eSIM — odczyt identyfikatorów nie oznacza prawa do zmiany profilu, PIN, preferencji czy aktywacji.
