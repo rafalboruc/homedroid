@@ -119,6 +119,8 @@ object RouterCore {
     data class TetheredInterface(
         val type: String,
         val interfaceName: String,
+        /** Transport reported for the exact same interface by ConnectivityManager, if matched. */
+        val networkTransport: Transport? = null,
     ) {
         init {
             require(type.isNotBlank())
