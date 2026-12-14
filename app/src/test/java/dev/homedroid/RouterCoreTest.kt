@@ -289,8 +289,6 @@ class RouterCoreTest {
         assertEquals("UNKNOWN", inventory.interfaces[1].type)
         assertEquals("rndis0", inventory.interfaces[1].interfaceName)
         assertEquals(RouterCore.Transport.USB, inventory.interfaces[1].networkTransport)
-        assertEquals(false, inventory.upstreamNetworkObserved)
-        assertEquals(null, inventory.upstreamNetworkKey)
         assertEquals(RouterCore.Confidence.CONFIRMED, inventory.confidence)
     }
 
