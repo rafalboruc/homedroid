@@ -86,7 +86,7 @@ class RouterInterfaceManager(context: Context) {
             warnings += "Kernel interface inventory incomplete: ${it.javaClass.simpleName}"
         }.getOrDefault(emptyList())
 
-        val sources = listOf(readWifiSource(now, warnings))
+        val sources = listOfNotNull(readCellularSource(now, warnings)) + readWifiSource(now, warnings)
         val bindings = buildInterfaceBindings(networks, interfaces)
 
         val meta = RouterCore.ObservationMeta(
@@ -104,6 +104,38 @@ class RouterInterfaceManager(context: Context) {
             meta = meta,
             warnings = warnings,
             capabilities = capabilities(now)
+        )
+    }
+
+    /**
+     * Reports Android's declared telephony feature, not a verified modem count or radio state.
+     * SIM identifiers, subscription details and cellular control are intentionally out of scope.
+     */
+    private fun readCellularSource(
+        now: Long,
+        warnings: MutableList<String>,
+    ): RouterCore.PhysicalSource? {
+        val supported = runCatching {
+            appContext.packageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY)
+        }.onFailure {
+            warnings += "Cellular telephony feature status unavailable: ${it.javaClass.simpleName}"
+        }.getOrNull()
+
+        if (supported == false) return null
+
+        return RouterCore.PhysicalSource(
+            id = "cellular-telephony",
+            kind = RouterCore.SourceKind.CELLULAR,
+            label = "Cellular telephony",
+            meta = RouterCore.ObservationMeta(
+                observedAtEpochMs = now,
+                component = "PackageManager",
+                accessLevel = RouterCore.AccessLevel.APP_API,
+                confidence = if (supported == true)
+                    RouterCore.Confidence.CONFIRMED else RouterCore.Confidence.UNKNOWN,
+            ),
+            isSupported = supported,
+            radioState = RouterCore.RadioState.UNKNOWN,
         )
     }
 
@@ -231,6 +263,7 @@ class RouterInterfaceManager(context: Context) {
             available("routes.read"),
             available("dns.read"),
             available("wifi.radio.read"),
+            available("cellular.source.read"),
             unavailable("routes.apply", "The current adapter is read-only."),
             unavailable("firewall.rules.apply", "System packet filtering is not implemented."),
             unavailable("nat.configure", "NAT configuration is not implemented."),
