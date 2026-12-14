@@ -51,6 +51,17 @@ class RouterApi(context: android.content.Context) {
                 }
             }
         } ?: JSONObject.NULL)
+        .put("physicalCards", physicalCards?.let { cards ->
+            JSONArray().also { out ->
+                cards.forEach { card ->
+                    out.put(JSONObject()
+                        .put("physicalSlotIndex", card.physicalSlotIndex.jsonValue())
+                        .put("isEuicc", card.isEuicc)
+                        .put("isRemovable", card.isRemovable)
+                        .put("supportsMultipleEnabledProfiles", card.supportsMultipleEnabledProfiles.jsonValue()))
+                }
+            }
+        } ?: JSONObject.NULL)
         .put("observedAtEpochMs", observedAtEpochMs)
         .put("source", component)
         .put("accessLevel", accessLevel.name)
