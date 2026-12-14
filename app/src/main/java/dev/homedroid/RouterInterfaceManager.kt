@@ -156,7 +156,7 @@ class RouterInterfaceManager(context: Context) {
                 val state = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     telephony.getServiceState(TelephonyManager.INCLUDE_LOCATION_DATA_NONE)
                 } else {
-                    telephony.voiceServiceState
+                    telephony.serviceState
                 }
                 if (state != null) {
                     voiceServiceState = cellularServiceStateName(state.state)
