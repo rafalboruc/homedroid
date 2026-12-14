@@ -101,6 +101,7 @@ class RouterInterfaceManager(context: Context) {
         val cellularSubscriptionFeatureSupported = appContext.packageManager
             .hasSystemFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION)
         val cellularHardware = readCellularHardware(now, warnings, cellularSubscriptionFeatureSupported)
+        val wifiHardware = readWifiHardware(now, warnings)
         val tethering = readTetheringInventory(now, warnings, networks)
         val sources = listOfNotNull(readCellularSource(now, warnings)) + readWifiSource(now, warnings)
         val bindings = buildInterfaceBindings(networks, interfaces)
@@ -123,9 +124,11 @@ class RouterInterfaceManager(context: Context) {
                 now, cellularPermissionGranted, cellularRadioAccessSupported,
                 cellularDataFeatureSupported, cellularSubscriptionFeatureSupported,
                 Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                    appContext.checkSelfPermission(android.Manifest.permission.READ_BASIC_PHONE_STATE) == PackageManager.PERMISSION_GRANTED
+                    appContext.checkSelfPermission(android.Manifest.permission.READ_BASIC_PHONE_STATE) == PackageManager.PERMISSION_GRANTED,
+                wifiHardwareReadAvailable = wifiHardware != null
             ),
             cellularHardware = cellularHardware,
+            wifiHardware = wifiHardware,
             tethering = tethering
         )
     }
@@ -366,6 +369,82 @@ class RouterInterfaceManager(context: Context) {
     }
 
     /**
+     * Reads public Wi-Fi chipset capabilities. This does not start scans or alter radio state.
+     * API-age gaps are represented as null rather than unsupported.
+     */
+    private fun readWifiHardware(
+        now: Long,
+        warnings: MutableList<String>,
+    ): RouterCore.WifiHardware? {
+        val wifi = runCatching {
+            appContext.getSystemService(WifiManager::class.java)
+        }.onFailure {
+            warnings += "Wi-Fi hardware inventory unavailable: ${it.javaClass.simpleName}"
+        }.getOrNull() ?: return null
+
+        fun readFlag(name: String, read: () -> Boolean): Boolean? =
+            runCatching(read).onFailure {
+                warnings += "Wi-Fi capability $name unavailable: ${it.javaClass.simpleName}"
+            }.getOrNull()
+
+        val band24 = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
+            readFlag("2.4GHz") { wifi.is24GHzBandSupported() } else null
+        val band5 = readFlag("5GHz") { wifi.is5GHzBandSupported() }
+        val band6 = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R)
+            readFlag("6GHz") { wifi.is6GHzBandSupported() } else null
+        val band60 = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
+            readFlag("60GHz") { wifi.is60GHzBandSupported() } else null
+        val p2p = readFlag("Wi-Fi Direct") { wifi.isP2pSupported() }
+        val staAp = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R)
+            readFlag("STA+AP") { wifi.isStaApConcurrencySupported() } else null
+        val bridgedAp = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
+            readFlag("bridged AP") { wifi.isBridgedApConcurrencySupported() } else null
+        val staBridgedAp = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
+            readFlag("STA+bridged AP") { wifi.isStaBridgedApConcurrencySupported() } else null
+        val staLocalOnly = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
+            readFlag("multiple STA local-only") { wifi.isStaConcurrencyForLocalOnlyConnectionsSupported() } else null
+        val staMultiInternet = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
+            readFlag("multiple STA internet") { wifi.isStaConcurrencyForMultiInternetSupported() } else null
+        val dualBandSimultaneous = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+            readFlag("dual-band simultaneous") { wifi.isDualBandSimultaneousSupported() } else null
+
+        val multiInternetMode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            runCatching {
+                when (wifi.staConcurrencyForMultiInternetMode) {
+                    WifiManager.WIFI_MULTI_INTERNET_MODE_DISABLED -> "DISABLED"
+                    WifiManager.WIFI_MULTI_INTERNET_MODE_DBS_AP -> "DBS_AP"
+                    WifiManager.WIFI_MULTI_INTERNET_MODE_MULTI_AP -> "MULTI_AP"
+                    else -> "UNKNOWN"
+                }
+            }.onFailure {
+                warnings += "Wi-Fi multi-internet mode unavailable: ${it.javaClass.simpleName}"
+            }.getOrNull()
+        } else null
+
+        val observedValues = listOf(
+            band24, band5, band6, band60, p2p, staAp, bridgedAp, staBridgedAp,
+            staLocalOnly, staMultiInternet, dualBandSimultaneous
+        )
+        return RouterCore.WifiHardware(
+            band24GhzSupported = band24,
+            band5GhzSupported = band5,
+            band6GhzSupported = band6,
+            band60GhzSupported = band60,
+            wifiDirectSupported = p2p,
+            staApConcurrencySupported = staAp,
+            bridgedApConcurrencySupported = bridgedAp,
+            staBridgedApConcurrencySupported = staBridgedAp,
+            staConcurrencyForLocalOnlyConnectionsSupported = staLocalOnly,
+            staConcurrencyForMultiInternetSupported = staMultiInternet,
+            dualBandSimultaneousSupported = dualBandSimultaneous,
+            multiInternetMode = multiInternetMode,
+            observedAtEpochMs = now,
+            confidence = if (observedValues.any { it != null }) RouterCore.Confidence.CONFIRMED
+                else RouterCore.Confidence.UNKNOWN,
+        )
+    }
+
+    /**
      * WifiManager.wifiState reflects the regular Wi-Fi client/STA state on devices that
      * separate it from tethered SoftAP. It must not be interpreted as the SoftAP state.
      */
@@ -474,6 +553,7 @@ class RouterInterfaceManager(context: Context) {
         cellularDataFeatureSupported: Boolean,
         cellularSubscriptionFeatureSupported: Boolean,
         cellularUiccReadAvailable: Boolean,
+        wifiHardwareReadAvailable: Boolean,
     ): List<RouterCore.Capability> {
         val adapter = "android-read-only"
         fun available(operation: String) = RouterCore.Capability(
@@ -500,6 +580,10 @@ class RouterInterfaceManager(context: Context) {
             available("routes.read"),
             available("dns.read"),
             available("wifi.radio.read"),
+            if (wifiHardwareReadAvailable) available("wifi.hardware.read") else unavailable(
+                "wifi.hardware.read",
+                "WifiManager hardware capability inventory is unavailable."
+            ),
             if (Build.VERSION.SDK_INT >= 36) available("tethering.interfaces.read") else unavailable(
                 "tethering.interfaces.read",
                 "Requires Android 16 (API 36) public tethered-interface inventory API."
