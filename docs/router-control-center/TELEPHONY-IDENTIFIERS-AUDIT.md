@@ -74,6 +74,29 @@ Na podstawie manifestu:
 - IMEI i IMSI nie są obecnie zagwarantowane; nie należy zakładać, że da się je odczytać z uprawnieniami obecnie zadeklarowanymi.
 - Nie dodawać na tym etapie nowych permissions ani próbować omijać ograniczeń systemu.
 
+## Wyniki runtime — Galaxy A16 (14.12.2026)
+
+Odczyt ADB z pakietu `dev.homedroid`:
+
+| Kontrola | Wynik |
+|---|---|
+| `READ_PHONE_STATE` | zadeklarowane i przyznane |
+| `READ_BASIC_PHONE_STATE` | zadeklarowane i przyznane |
+| `READ_PHONE_NUMBERS` | brak deklaracji w zainstalowanym pakiecie |
+| `USE_ICC_AUTH_WITH_DEVICE_IDENTIFIER` | brak deklaracji w zainstalowanym pakiecie |
+| `READ_PRIVILEGED_PHONE_STATE` | brak deklaracji w zainstalowanym pakiecie |
+| Rola default SMS | `com.samsung.android.messaging`; HomeDroid jej nie posiada |
+| Device Owner | brak wpisów / nie jest Device Owner |
+| Profile Owner | brak wpisów w wyniku `dpm list-owners`; nie wykazano Profile Owner |
+| Ścieżka APK | `/data/app/...`; zwykła instalacja użytkownika, nie lokalizacja systemowej aplikacji |
+
+Wnioski:
+- HomeDroid ma przyznany podstawowy dostęp do stanu telefonu i podstawowych metadanych UICC.
+- Nie ma aktualnie ścieżki dostępu wynikającej z roli default SMS, Device Owner ani instalacji systemowej.
+- Nie zadeklarowano uprawnień związanych z numerem telefonu ani ICC/device identifiers.
+- Wynik nie rozstrzyga jeszcze carrier privileges. Należy sprawdzić je przez API `TelephonyManager.hasCarrierPrivileges()` dla odpowiednich instancji/subskrypcji; nie wyciągać wniosku z samego statusu aplikacji.
+- Sama obecność `READ_PHONE_STATE` i `READ_BASIC_PHONE_STATE` nie potwierdza dostępu do IMEI, IMSI ani pełnego ICCID.
+
 ## Następny test runtime — Galaxy A16
 
 Wykonać wyłącznie odczyt stanu uprawnień i ról aplikacji. Nie wyświetlać ani nie kopiować wartości IMEI/ICCID/IMSI/numeru telefonu do logów.
