@@ -972,7 +972,9 @@ test('the first apk update that moves Alpine asks first, names the big jumps and
     ];
     const ctx = vm.createContext({
       navigator: {language}, esc: s => String(s).replaceAll('<', '&lt;'), modules: {core: [], job: {running: false}, apps, alpineMigration: migration},
-      moduleConnectionLocale: () => /^pt/i.test(language) ? 'pt-BR' : /^ar/i.test(language) ? 'ar' : /^ru/i.test(language) ? 'ru' : 'en',
+      moduleConnectionLocale: () => /^pl/i.test(language) ? 'pl' : /^pt/i.test(language) ? 'pt-BR' : /^ar/i.test(language) ? 'ar' : /^ru/i.test(language) ? 'ru' : 'en',
+      localeCopy: (catalog, locale) => catalog?.[locale] || catalog?.en || null,
+      localeTag: (catalog, locale) => catalog?.[locale] ? locale : 'en',
       findMod: id => apps.find(a => a.id === id),
       ask: async o => { prompts.push(o); return answers.shift(); },
       api: async (path, options) => { calls.push({path, body: options.body && JSON.parse(JSON.stringify(options.body))}); },

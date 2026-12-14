@@ -183,10 +183,10 @@ test("navigation uses the target activity as the selected tab identity", () => {
   }
 });
 
-test("language preference only offers shipped catalogues", () => {
+test("language preference offers Polish with base-resource fallback", () => {
   const core = read(path.join(root, "app/src/main/java/dev/homedroid/LocaleCore.kt"));
   const config = read(path.join(root, "app/src/main/java/dev/homedroid/Config.kt"));
-  assert.match(core, /val offered = listOf\(SYSTEM, ENGLISH, PORTUGUESE_BRAZIL, ARABIC, TRADITIONAL_CHINESE, SPANISH, RUSSIAN\)/);
+  assert.match(core, /val offered = listOf\(SYSTEM, ENGLISH, POLISH, PORTUGUESE_BRAZIL, ARABIC, TRADITIONAL_CHINESE, SPANISH, RUSSIAN\)/);
   assert.match(core, /const val DEFAULT = ENGLISH/);
   assert.match(config, /prefs\.getString\("language", LocaleCore\.DEFAULT\)/);
   assert.ok(fs.existsSync(PT), "values-pt-rBR/strings.xml is missing");
