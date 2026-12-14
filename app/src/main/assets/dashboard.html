@@ -7733,7 +7733,7 @@ function routerSimPhysicalCard(slot, card, subscriptions, ch, c) {
   ].map(([label, value]) => {
     const selected = value && value.state === 'SELECTED' && value.slotIndex === slot;
     return '<div class="router-physical-selection"><span>' + esc(label) + '</span><b>' +
-      esc(selected ? c.selected : c.notSelected) + '</b></div>';
+      esc(selected ? c.selected : value && value.state === 'NOT_SET' ? c.notSelected : c.selectionUnknown) + '</b></div>';
   }).join('');
   return '<div class="card pad router-physical-card">' +
     '<div class="router-physical-head"><div><h3>' + esc(title) + '</h3><div class="hint">' + esc(c.slot) + ' ' + slot + ' · ' + esc(meta) + '</div></div>' +
@@ -7754,7 +7754,7 @@ function routerPhysicalAdapterCard(item, d, c) {
   const state = network || (netdev && netdev.state === 'UP') ? c.activeState : c.notReported;
   return '<div class="card pad router-physical-card">' +
     '<div class="router-physical-head"><div><h3>' + esc(title) + '</h3><div class="hint">' + esc(type || c.unknown) + ' · <span class="mono">' + esc(item.interfaceName) + '</span></div></div>' +
-    '<span class="badge running">' + esc(state) + '</span></div>' +
+    '<span class="badge ' + (state === c.activeState ? 'running' : 'plain') + '">' + esc(state) + '</span></div>' +
     '<div class="router-physical-facts"><div><span class="hint">' + esc(c.interface) + '</span><b class="mono">' + esc(item.interfaceName) + '</b></div>' +
     '<div><span class="hint">' + esc(c.address) + '</span><b class="mono">' + esc(ip) + '</b></div></div></div>';
 }
@@ -7839,14 +7839,13 @@ async function renderRouter() {
     const adapterPhysicalCards = tethered.map(x => routerPhysicalAdapterCard(x,d,c)).join('');
     const physicalPanel = '<div class="section-head"><h2>' + esc(c.physicalAdapters) + '</h2><span class="badge plain">READ ONLY</span></div>' +
       '<div class="grid router-physical-grid">' + simPhysicalCards + staPhysicalCard + adapterPhysicalCards + '</div>';
-    patchRouterContent(routerContent,
-      physicalPanel +
-      routerWifiBandsCard(d,c) +
-      routerControlAvailabilityHtml(controlAvailability,c)+
-      '<div class="card pad" style="margin-top:16px"><div class="hint">'+esc(c.activeConnection)+'</div><h2>'+esc(active ? active.transports.join(' + ') : c.noActive)+'</h2>'+
-      '<div class="title">'+esc(active && active.interfaceName || '—')+'</div><div class="mono">'+esc(active ? active.linkAddresses.map(a => a.address).join(' · ') : '—')+'</div>'+
-      '<div class="chips">'+(active ? active.capabilities.map(x => '<span class="chip">'+esc(x)+'</span>').join('') : '')+'</div></div>'+
-      '<div class="card pad" style="margin-top:16px"><div class="job-head"><h2 class="grow">'+esc(c.sim)+'</h2><span class="badge plain">READ ONLY</span></div>'+
+    const wifiDetailsHtml = '<div class="card pad" style="margin-top:16px"><h2>'+esc(c.wifiHardware)+'</h2>'+
+      '<div class="router-kv"><div><span class="hint">'+esc(c.staState)+'</span><b>'+esc(wifi && wifi.radioState || c.unknown)+'</b></div>'+
+      '<div><span class="hint">'+esc(c.concurrency)+'</span><b>'+esc(routerBool(d.wifiHardware && d.wifiHardware.staApConcurrencySupported,c))+'</b></div></div>'+
+      '<h3>'+esc(c.standards)+'</h3><div class="router-wifi-standard-grid">'+
+      (d.wifiHardware && d.wifiHardware.standards ? Object.entries(d.wifiHardware.standards).map(x=>'<div class="router-wifi-standard"><span>'+esc(x[0])+'</span><b>'+esc(routerBool(x[1],c))+'</b></div>').join('') : '<div class="hint">'+esc(c.notExposed)+'</div>')+
+      '</div><p class="hint">'+esc(c.apiCaveat)+'</p></div>';
+    const simDetailsHtml = '<div class="card pad" style="margin-top:16px"><div class="job-head"><h2 class="grow">'+esc(c.sim)+'</h2><span class="badge plain">READ ONLY</span></div>'+
       '<div class="router-kv"><div><span class="hint">'+esc(c.modems)+'</span><b>'+(ch.activeModemCount == null ? '—' : ch.activeModemCount)+' / '+(ch.supportedModemCount == null ? '—' : ch.supportedModemCount)+'</b></div>'+
       '<div><span class="hint">'+esc(c.slots)+'</span><b>'+(Array.isArray(cards) ? cards.length : '—')+'</b></div>'+
       '<div><span class="hint">'+esc(c.activeSubs)+'</span><b>'+(Array.isArray(subs) ? subs.length : '—')+'</b></div></div>'+
@@ -7856,15 +7855,19 @@ async function renderRouter() {
       '<h3>'+esc(c.messaging)+'</h3><div class="router-kv">'+
       '<div><span class="hint">'+esc(c.messagesSupported)+'</span><b>'+esc(routerBool(ch.telephonyMessagingSupported,c))+'</b></div>'+
       '<div><span class="hint">'+esc(c.smsManager)+'</span>'+routerSelectionHtml(ch.smsManagerDefaultSelection,c)+'</div>'+
-      '<div><span class="hint">'+esc(c.mmsConfig)+'</span><b>'+esc(c.mmsNotRead)+'</b></div></div><p class="hint">'+esc(c.mmsInternal)+'</p></div>'+
+      '<div><span class="hint">'+esc(c.mmsConfig)+'</span><b>'+esc(c.mmsNotRead)+'</b></div></div><p class="hint">'+esc(c.mmsInternal)+'</p></div>';
+    const activeConnectionHtml = '<div class="card pad" style="margin-top:16px"><div class="hint">'+esc(c.activeConnection)+'</div><h2>'+esc(active ? active.transports.join(' + ') : c.noActive)+'</h2>'+
+      '<div class="title">'+esc(active && active.interfaceName || '—')+'</div><div class="mono">'+esc(active ? active.linkAddresses.map(a => a.address).join(' · ') : '—')+'</div>'+
+      '<div class="chips">'+(active ? active.capabilities.map(x => '<span class="chip">'+esc(x)+'</span>').join('') : '')+'</div></div>';
+    patchRouterContent(routerContent,
+      physicalPanel +
+      routerWifiBandsCard(d,c) +
+      wifiDetailsHtml +
+      simDetailsHtml +
       '<h2>'+esc(c.interfaces)+'</h2><div class="grid router-network-grid">'+networkCards+'</div>'+
       '<div class="card pad" style="margin-top:16px"><h2>'+esc(c.tethering)+'</h2>'+tetheredHtml+'</div>'+
-      '<div class="card pad" style="margin-top:16px"><h2>'+esc(c.wifiHardware)+'</h2>'+
-      '<div class="router-kv"><div><span class="hint">'+esc(c.staState)+'</span><b>'+esc(wifi && wifi.radioState || c.unknown)+'</b></div>'+
-      '<div><span class="hint">'+esc(c.concurrency)+'</span><b>'+esc(routerBool(d.wifiHardware && d.wifiHardware.staApConcurrencySupported,c))+'</b></div></div>'+
-      '<h3>'+esc(c.standards)+'</h3><div class="router-wifi-standard-grid">'+
-      (d.wifiHardware && d.wifiHardware.standards ? Object.entries(d.wifiHardware.standards).map(x=>'<div class="router-wifi-standard"><span>'+esc(x[0])+'</span><b>'+esc(routerBool(x[1],c))+'</b></div>').join('') : '<div class="hint">'+esc(c.notExposed)+'</div>')+
-      '</div><p class="hint">'+esc(c.apiCaveat)+'</p></div>'+
+      activeConnectionHtml +
+      routerControlAvailabilityHtml(controlAvailability,c)+
       '<h2>'+esc(c.capabilities)+'</h2>'+capabilityHtml+
       '<div class="card pad" style="margin-top:16px"><div class="job-head"><h2 class="grow">'+esc(c.warnings)+'</h2><span class="badge plain">'+(d.warnings || []).length+'</span></div>'+
       ((d.warnings || []).map(x => '<p class="hint">'+esc(x)+'</p>').join('') || '<p class="hint">'+esc(c.noWarnings)+'</p>')+
