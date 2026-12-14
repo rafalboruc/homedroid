@@ -6764,13 +6764,20 @@ function mpLookCss(r, url = id => id, fontName = id => 'mpfont-' + id) {
 const CHG = {}, INP = {};
 const moduleSearchCopy = {
   en: {label: 'Search modules', empty: 'No matching modules'},
+  pl: {label: 'Szukaj modułów', empty: 'Brak pasujących modułów'},
   'pt-BR': {label: 'Buscar módulos', empty: 'Nenhum módulo encontrado'},
   ar: {label: 'البحث في الوحدات', empty: 'لا توجد وحدات مطابقة'},
   ru: {label: 'Поиск модулей', empty: 'Подходящих модулей нет'},
 };
 const moduleSearchLocale = moduleConnectionLocale();
-const moduleSearchText = moduleSearchCopy[moduleSearchLocale];
-const directShareLabel = {en: 'Direct Share', 'pt-BR': 'Compartilhamento direto', ar: 'المشاركة المباشرة', ru: 'Прямой обмен'}[moduleSearchLocale];
+const moduleSearchText = moduleSearchCopy[moduleSearchLocale] || moduleSearchCopy.en;
+const directShareLabel = ({
+  en: 'Direct Share',
+  pl: 'Udostępnianie bezpośrednie',
+  'pt-BR': 'Compartilhamento direto',
+  ar: 'المشاركة المباشرة',
+  ru: 'Прямой обмен',
+})[moduleSearchLocale] || 'Direct Share';
 const directShareLink = $('#directShareLink');
 directShareLink.lang = moduleSearchLocale;
 directShareLink.title = directShareLabel;
