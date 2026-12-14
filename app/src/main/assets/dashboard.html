@@ -7751,7 +7751,7 @@ function routerPhysicalAdapterCard(item, d, c) {
   const ip = addresses.map(x => x.address + (x.prefixLength == null ? '' : '/' + x.prefixLength)).join(' · ') || '—';
   const type = String(item.networkTransport || item.type || '').toUpperCase();
   const title = type === 'WIFI' ? c.wifiAp : type === 'BLUETOOTH' ? c.bluetoothName : type === 'USB' ? c.usbName : item.type;
-  const state = network || (netdev && netdev.state === 'UP') ? c.activeState : c.notReported;
+  const state = c.activeState;
   return '<div class="card pad router-physical-card">' +
     '<div class="router-physical-head"><div><h3>' + esc(title) + '</h3><div class="hint">' + esc(type || c.unknown) + ' · <span class="mono">' + esc(item.interfaceName) + '</span></div></div>' +
     '<span class="badge ' + (state === c.activeState ? 'running' : 'plain') + '">' + esc(state) + '</span></div>' +
@@ -7785,11 +7785,11 @@ async function renderRouter() {
     const tethered = d.tethering ? d.tethering.interfaces : [];
     const wifiApInterfaces = tethered.filter(x => String(x.networkTransport || '').toUpperCase() === 'WIFI' || String(x.type || '').toUpperCase() === 'WIFI');
     const carrierName = cellular && cellular.operatorName || (Array.isArray(subs) && subs.length ? subs[0].carrierName : null) || '—';
-    const cellularOrdinals = new Map();
     const networkCards = (d.androidNetworks || []).map(n => {
       const transport = String((n.transports || [])[0] || '').toUpperCase();
       let label = n.interfaceName || n.networkKey;
-      if (transport === 'CELLULAR') { const ordinal = (cellularOrdinals.get(transport) || 0) + 1; cellularOrdinals.set(transport, ordinal); label = ordinal === 1 ? c.sim1 : c.cellular+' · '+ordinal; }
+      // Cellular netdev names are not reliable physical-SIM identifiers; keep rmnet0/rmnet1 explicit.
+      if (transport === 'CELLULAR') label = n.interfaceName || c.cellular;
       else if (transport === 'WIFI') label = tethered.some(x => x.interfaceName === n.interfaceName) ? c.wifiAp : c.wifiName;
       else if (transport === 'BLUETOOTH') label = c.bluetoothName;
       else if (transport === 'ETHERNET') label = c.ethernetName;
