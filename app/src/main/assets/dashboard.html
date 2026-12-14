@@ -7522,11 +7522,13 @@ function routerNetworkCard(n,d,c) {
       '<div class="router-traffic-grid">'+
       '<div class="router-traffic-side rx"><div class="router-traffic-label"><span class="router-traffic-arrow">↓</span>'+esc(c.rx)+'</div>'+
       '<b class="router-traffic-total" data-traffic-rx-total>'+esc(routerFormatBytes(netdev.rxBytes))+'</b>'+
-      '<span class="router-traffic-rate" data-traffic-rx-rate>—</span><span class="router-traffic-caption">'+esc(c.total)+' · '+esc(c.speed)+'</span>'+
+      '<span class="router-traffic-caption">'+esc(c.total)+'</span>'+
+      '<span class="router-traffic-rate" data-traffic-rx-rate>—</span><span class="router-traffic-caption">'+esc(c.speed)+'</span>'+
       '<div class="router-traffic-spark" data-traffic-rx-spark aria-hidden="true"></div></div>'+
       '<div class="router-traffic-side tx"><div class="router-traffic-label"><span class="router-traffic-arrow">↑</span>'+esc(c.tx)+'</div>'+
       '<b class="router-traffic-total" data-traffic-tx-total>'+esc(routerFormatBytes(netdev.txBytes))+'</b>'+
-      '<span class="router-traffic-rate" data-traffic-tx-rate>—</span><span class="router-traffic-caption">'+esc(c.total)+' · '+esc(c.speed)+'</span>'+
+      '<span class="router-traffic-caption">'+esc(c.total)+'</span>'+
+      '<span class="router-traffic-rate" data-traffic-tx-rate>—</span><span class="router-traffic-caption">'+esc(c.speed)+'</span>'+
       '<div class="router-traffic-spark" data-traffic-tx-spark aria-hidden="true"></div></div></div></section>' : '')+
     '<div class="hint">'+esc(c.address)+': <span class="mono">'+(addresses || []).map(x => esc(x.address)+(x.prefixLength == null ? '' : '/'+x.prefixLength)).join(' · ')+'</span></div>'+
     '<div class="hint">'+esc(c.gateway)+': <span class="mono">'+defaults.map(x => esc(x.gateway || 'on-link')+' ('+esc(x.destination)+')').join(' · ')+'</span></div>'+
