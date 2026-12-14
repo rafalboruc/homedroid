@@ -87,6 +87,7 @@ object RouterCore {
         val activeModemCount: Int? = null,
         val supportedModemCount: Int? = null,
         val activeSubscriptions: List<CellularSubscription>? = null,
+        val physicalCards: List<CellularCard>? = null,
         val observedAtEpochMs: Long,
         val component: String = "SubscriptionManager/TelephonyManager",
         val accessLevel: AccessLevel = AccessLevel.APP_API,
@@ -97,6 +98,18 @@ object RouterCore {
             require(supportedModemCount == null || supportedModemCount >= 0)
             require(observedAtEpochMs >= 0)
             require(component.isNotBlank())
+        }
+    }
+
+    /** Non-sensitive physical UICC/eUICC metadata. No card or profile identifiers are retained. */
+    data class CellularCard(
+        val physicalSlotIndex: Int?,
+        val isEuicc: Boolean,
+        val isRemovable: Boolean,
+        val supportsMultipleEnabledProfiles: Boolean?,
+    ) {
+        init {
+            require(physicalSlotIndex == null || physicalSlotIndex >= 0)
         }
     }
 
