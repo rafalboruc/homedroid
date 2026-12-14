@@ -67,9 +67,12 @@ object RouterCore {
         val dataEnabled: Boolean? = null,
         /** Coarse service registration state; no cell/location identifiers are exposed. */
         val serviceState: String? = null,
-        val voiceRegistrationState: String? = null,
-        val dataRegistrationState: String? = null,
+        val isRoaming: Boolean? = null,
+        val operatorName: String? = null,
         val emergencyOnly: Boolean? = null,
+        val dataConnectionState: String? = null,
+        val dataConnectionAllowed: Boolean? = null,
+        val dataActivity: String? = null,
         val dataNetworkType: Int? = null,
         val dataNetworkTypeName: String? = null,
     ) {
