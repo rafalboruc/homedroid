@@ -7,6 +7,7 @@ import org.json.JSONObject
 import java.net.Inet6Address
 import java.net.InetAddress
 import java.net.InetSocketAddress
+import java.net.Socket
 import java.net.SocketTimeoutException
 
 /** Authenticated, read-only HTTP projection of the shared RouterCore inventory. */
@@ -48,8 +49,8 @@ class RouterApi(context: android.content.Context) {
         .put("warnings", JSONArray(warnings))
 
     /**
-     * One-shot IPv6 TCP diagnostic bound to the Android Network owning rmnet1.
-     * This observes connectivity only; it does not change routing or network settings.
+     * Compares ordinary socket creation with a socket bound to the Android Network owning rmnet1.
+     * Only the network-bound socket performs a TCP probe. No routing or network settings are changed.
      */
     private fun ipv6Diagnostic(): Response {
         val out = JSONObject()
@@ -57,6 +58,15 @@ class RouterApi(context: android.content.Context) {
             .put("target", "2606:4700:4700::1111")
             .put("port", 443)
             .put("timeoutMs", 3000)
+
+        val defaultSocketResult = try {
+            Socket().use { }
+            "CREATED"
+        } catch (e: Exception) {
+            out.put("defaultSocketError", "${e.javaClass.simpleName}: ${e.message.orEmpty().take(180)}")
+            "ERROR"
+        }
+        out.put("defaultSocketStatus", defaultSocketResult)
 
         val connectivity = runCatching {
             appContext.getSystemService(ConnectivityManager::class.java)
