@@ -88,6 +88,57 @@ class RouterCoreTest {
         assertEquals(true, hardware.activeSubscriptions!!.single().isActiveDataSubscription)
     }
 
+    @Test fun cellularHardwareTracksIndependentDefaultDataVoiceAndSmsSelections() {
+        val hardware = RouterCore.CellularHardware(
+            activeModemCount = 2,
+            supportedModemCount = 2,
+            activeSubscriptions = listOf(
+                RouterCore.CellularSubscription(
+                    slotIndex = 0,
+                    carrierName = "Carrier A",
+                    isEmbedded = false,
+                    isOpportunistic = false,
+                    isActiveDataSubscription = true,
+                ),
+                RouterCore.CellularSubscription(
+                    slotIndex = 1,
+                    carrierName = "Carrier B",
+                    isEmbedded = false,
+                    isOpportunistic = false,
+                    isActiveDataSubscription = false,
+                ),
+            ),
+            defaultDataSelection = RouterCore.DefaultSubscriptionSelection(
+                RouterCore.SubscriptionSelectionState.SELECTED,
+                slotIndex = 0,
+                carrierName = "Carrier A",
+            ),
+            defaultVoiceSelection = RouterCore.DefaultSubscriptionSelection(
+                RouterCore.SubscriptionSelectionState.SELECTED,
+                slotIndex = 1,
+                carrierName = "Carrier B",
+            ),
+            defaultSmsSelection = RouterCore.DefaultSubscriptionSelection(
+                RouterCore.SubscriptionSelectionState.NOT_SET,
+            ),
+            observedAtEpochMs = 100,
+        )
+
+        assertEquals(0, hardware.defaultDataSelection!!.slotIndex)
+        assertEquals(1, hardware.defaultVoiceSelection!!.slotIndex)
+        assertEquals(RouterCore.SubscriptionSelectionState.NOT_SET, hardware.defaultSmsSelection!!.state)
+    }
+
+    @Test fun defaultSubscriptionSelectionCanRemainUnknownWithoutLeakingSubscriptionIds() {
+        val selection = RouterCore.DefaultSubscriptionSelection(
+            RouterCore.SubscriptionSelectionState.UNKNOWN,
+        )
+
+        assertNull(selection.slotIndex)
+        assertNull(selection.carrierName)
+        assertEquals(RouterCore.SubscriptionSelectionState.UNKNOWN, selection.state)
+    }
+
     @Test fun cellularHardwareModelsPhysicalUiccCardsWithoutPersistentIdentifiers() {
         val hardware = RouterCore.CellularHardware(
             activeModemCount = 2,
