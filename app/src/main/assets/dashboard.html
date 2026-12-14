@@ -7531,7 +7531,12 @@ const routerCopy = {
     controlAvailability:'Dostępność sterowania · tylko odczyt', controlReadOnly:'Ta ocena nie wykonuje żadnej operacji.', controlLoadFailed:'Nie udało się odczytać dostępności sterowania.', controlWifiSta:'Klient Wi-Fi', controlWifiAp:'Hotspot Wi-Fi', controlSupported:'Wykryto ścieżkę uprawnień', controlUserAction:'Wymagane ustawienia systemowe', controlPermission:'Wymagany dostęp specjalny', controlUnavailable:'Niedostępne w tej wersji Androida', controlExecution:'Ścieżka wykonania', controlPermissionName:'Dostęp', controlWriteSettings:'Zezwolenie na modyfikowanie ustawień', controlTetherPrivileged:'Uprzywilejowany dostęp do tetheringu', controlInventoryApi:'API inwentaryzacji tetheringu', controlControlApi:'API sterowania tetheringiem', controlYes:'Dostępne', controlNo:'Niedostępne', controlContext:'Uprawnienia i status aplikacji',
   },
 };
-const routerText = () => routerCopy[moduleConnectionLocale()] || routerCopy.en;
+// The Android WebView passes its resolved app locale in the page URL. Ordinary browsers use their own language.
+const routerLocale = () => {
+  const appLocale = new URLSearchParams(location.search).get('appLocale');
+  return appLocale ? (/^pl(?:-|$)/i.test(appLocale) ? 'pl' : 'en') : moduleConnectionLocale();
+};
+const routerText = () => routerCopy[routerLocale()] || routerCopy.en;
 const routerBool = (v,c) => v === true ? c.yes : v === false ? c.no : c.unknown;
 function routerSelectionHtml(x,c) {
   if (!x || x.state === 'UNKNOWN') return '<span class="badge plain">'+esc(c.selectionUnknown)+'</span>';
