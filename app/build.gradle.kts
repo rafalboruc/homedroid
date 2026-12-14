@@ -34,7 +34,7 @@ val releaseKey: Map<String, String>? = run {
 
 android {
     namespace = "dev.homedroid"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         // Hardware checks can run beside the release install without replacing its data.
