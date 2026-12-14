@@ -115,7 +115,9 @@ class RouterInterfaceManager(context: Context) {
             warnings = warnings,
             capabilities = capabilities(
                 now, cellularPermissionGranted, cellularRadioAccessSupported,
-                cellularDataFeatureSupported, cellularSubscriptionFeatureSupported
+                cellularDataFeatureSupported, cellularSubscriptionFeatureSupported,
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                    appContext.checkSelfPermission(android.Manifest.permission.READ_BASIC_PHONE_STATE) == PackageManager.PERMISSION_GRANTED
             ),
             cellularHardware = cellularHardware
         )
@@ -180,10 +182,30 @@ class RouterInterfaceManager(context: Context) {
             }.getOrNull()
         } else null
 
+        val physicalCards = if (
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            appContext.checkSelfPermission(android.Manifest.permission.READ_BASIC_PHONE_STATE) ==
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            runCatching {
+                telephony?.getUiccCardsInfo().orEmpty().map { card ->
+                    RouterCore.CellularCard(
+                        physicalSlotIndex = card.physicalSlotIndex.takeIf { it >= 0 },
+                        isEuicc = card.isEuicc,
+                        isRemovable = card.isRemovable,
+                        supportsMultipleEnabledProfiles = card.isMultipleEnabledProfilesSupported,
+                    )
+                }
+            }.onFailure {
+                warnings += "Physical UICC inventory unavailable: ${it.javaClass.simpleName}"
+            }.getOrNull()
+        } else null
+
         return RouterCore.CellularHardware(
             activeModemCount = activeModemCount,
             supportedModemCount = supportedModemCount,
             activeSubscriptions = subscriptions,
+            physicalCards = physicalCards,
             observedAtEpochMs = now,
             accessLevel = if (subscriptions != null) RouterCore.AccessLevel.USER_CONSENT
                 else RouterCore.AccessLevel.APP_API,
@@ -388,6 +410,7 @@ class RouterInterfaceManager(context: Context) {
         cellularRadioAccessSupported: Boolean,
         cellularDataFeatureSupported: Boolean,
         cellularSubscriptionFeatureSupported: Boolean,
+        cellularUiccReadAvailable: Boolean,
     ): List<RouterCore.Capability> {
         val adapter = "android-read-only"
         fun available(operation: String) = RouterCore.Capability(
@@ -419,6 +442,10 @@ class RouterInterfaceManager(context: Context) {
             if (cellularSubscriptionFeatureSupported && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R)
                 available("cellular.modem_inventory.read")
             else unavailable("cellular.modem_inventory.read", "Logical modem counts are unavailable on this Android version or device."),
+            if (cellularUiccReadAvailable) available("cellular.uicc_inventory.read") else unavailable(
+                "cellular.uicc_inventory.read",
+                "Requires Android 13+ and READ_BASIC_PHONE_STATE for non-sensitive physical UICC metadata."
+            ),
             if (cellularSubscriptionFeatureSupported && appContext.checkSelfPermission(android.Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED)
                 RouterCore.Capability(
                     id = "cellular.subscriptions.read",
