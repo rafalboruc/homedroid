@@ -3992,6 +3992,9 @@ function setupNoticeHtml(x, locale) {
 function localeCopy(catalog, locale) {
   return catalog?.[locale] || catalog?.en || null;
 }
+function localeTag(catalog, locale) {
+  return catalog?.[locale] ? locale : 'en';
+}
 function moduleConnectionLocale() {
   // Embedded WebView follows the app setting; an ordinary browser follows its own language.
   const appLocale = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('appLocale') : '';
@@ -4068,34 +4071,34 @@ const ALPINE_MIGRATION_COPY = {
 async function alpineMigrationConfirm(ids) {
   const mig = modules?.alpineMigration;
   if (!mig?.pending || !ids.some(id => (mig.apkApps || []).includes(id))) return {};
-  const locale = moduleConnectionLocale(), c = ALPINE_MIGRATION_COPY[locale] || ALPINE_MIGRATION_COPY.en;
+  const locale = moduleConnectionLocale(), copyLocale = localeTag(ALPINE_MIGRATION_COPY, locale), c = localeCopy(ALPINE_MIGRATION_COPY, locale);
   const jumps = (mig.jumps || []).filter(k => c.jump[k]);
   const html = `${jumps.length ? `<div class="hint">${esc(c.jumpsHead)}</div><ul>${jumps.map(k => `<li>${esc(c.jump[k])}</li>`).join('')}</ul>` : ''}<div>${esc(c.backup)}</div>`;
-  const r = await ask({title: c.title(mig.to), text: c.text(mig.to), html, confirm: c.confirm(mig.to), cancel: c.cancel, locale});
+  const r = await ask({title: c.title(mig.to), text: c.text(mig.to), html, confirm: c.confirm(mig.to), cancel: c.cancel, locale: copyLocale});
   return r ? {confirmAlpineMigration: true} : null;
 }
 function appLoginText() {
   const locale = moduleConnectionLocale();
-  return {locale: APP_LOGIN_COPY[locale] ? locale : 'en', copy: APP_LOGIN_COPY[locale] || APP_LOGIN_COPY.en};
+  return {locale: localeTag(APP_LOGIN_COPY, locale), copy: localeCopy(APP_LOGIN_COPY, locale)};
 }
 function localizeModuleNotice(x, locale) {
   if (!x.notice) return null;
   if (x.id === 'audiobookshelf') {
-    const loc = localizedModules.audiobookshelf[locale] || localizedModules.audiobookshelf.en;
-    const noticeLocale = localizedModules.audiobookshelf[locale] ? locale : 'en';
+    const loc = localeCopy(localizedModules.audiobookshelf, locale);
+    const noticeLocale = localeTag(localizedModules.audiobookshelf, locale);
     if (x.notice.includes('First-run setup')) return {text: loc.noticeSetup, locale: noticeLocale};
     if (x.notice.includes('Admin account created')) return {text: loc.noticeReady, locale: noticeLocale};
   }
   return {text: x.notice, locale: null};
 }
 async function showModuleConnection(id) {
-  const locale = moduleConnectionLocale(), copy = localeCopy(moduleConnectionCopy, locale), host = hostFor();
+  const locale = moduleConnectionLocale(), copy = localeCopy(moduleConnectionCopy, locale), copyLocale = localeTag(moduleConnectionCopy, locale), host = hostFor();
   let connection;
   try { connection = await api(`modules/${encodeURIComponent(id)}/connection`); }
   catch { toast(copy.failed, true); return; }
   const details = [[copy.host, host], [copy.port, connection.port], [copy.user, connection.username], [copy.password, connection.password]];
   const dialog = $('#modal'), form = $('#modalForm');
-  form.innerHTML = `<div lang="${locale}"><div class="dlg-head"><h3 id="modalTitle">${esc(copy.connection)}</h3></div>
+  form.innerHTML = `<div lang="${copyLocale}"><div class="dlg-head"><h3 id="modalTitle">${esc(copy.connection)}</h3></div>
     <div class="dlg-body"><dl>${details.map(([label, value]) => `<dt>${esc(label)}</dt><dd class="mono">${esc(value)}</dd>`).join('')}</dl></div>
     <div class="dlg-foot"><button class="btn primary" value="cancel">${esc(copy.close)}</button></div></div>`;
   dialog.onclose = () => form.replaceChildren();
@@ -4103,12 +4106,12 @@ async function showModuleConnection(id) {
 }
 // Generated logins (apps.json notice.fields) are masked in the polled module list; this fetches the real text on demand.
 async function showModuleNotice(id) {
-  const locale = moduleConnectionLocale(), copy = localeCopy(moduleConnectionCopy, locale);
+  const locale = moduleConnectionLocale(), copy = localeCopy(moduleConnectionCopy, locale), copyLocale = localeTag(moduleConnectionCopy, locale);
   let notice;
   try { notice = (await api(`modules/${encodeURIComponent(id)}/notice`)).notice; }
   catch { toast(copy.failed, true); return; }
   const dialog = $('#modal'), form = $('#modalForm');
-  form.innerHTML = `<div lang="${locale}"><div class="dlg-head"><h3 id="modalTitle">${esc(copy.connection)}</h3></div>
+  form.innerHTML = `<div lang="${copyLocale}"><div class="dlg-head"><h3 id="modalTitle">${esc(copy.connection)}</h3></div>
     <div class="dlg-body"><p class="mono" style="word-break:break-word" translate="no">${esc(notice)}</p></div>
     <div class="dlg-foot"><button class="btn primary" value="cancel">${esc(copy.close)}</button></div></div>`;
   dialog.onclose = () => form.replaceChildren();
@@ -4646,12 +4649,13 @@ function minecraftSettingsBody(server, values) {
 }
 /** Offers the restart a running server needs after a change that loads on the next start. */
 async function minecraftRestartPrompt(copy) {
-  const r = await ask({title: copy.restartTitle, text: copy.restartText, confirm: copy.restartNow, cancel: copy.cancel, locale: moduleConnectionLocale()});
+  const locale = localeTag(minecraftServerCopy, moduleConnectionLocale());
+  const r = await ask({title: copy.restartTitle, text: copy.restartText, confirm: copy.restartNow, cancel: copy.cancel, locale});
   if (r) run(api('services/minecraft/restart', {method: 'POST'}), copy.restarting);
 }
 /** Saves changed settings and prompts to restart only when a running server needs it. */
 async function minecraftSaveServer(server, values) {
-  const locale = moduleConnectionLocale(), copy = localeCopy(minecraftServerCopy, locale), body = minecraftSettingsBody(server, values);
+  const locale = localeTag(minecraftServerCopy, moduleConnectionLocale()), copy = localeCopy(minecraftServerCopy, locale), body = minecraftSettingsBody(server, values);
   if (!Object.keys(body).length) { toast(copy.unchanged); return null; }
   let saved;
   try { saved = await api('modules/minecraft/server', {method: 'POST', body}); }
@@ -4662,7 +4666,7 @@ async function minecraftSaveServer(server, values) {
 }
 /** Switches Paper releases via PaperMC Fill v3, warning first if world data already exists. */
 async function minecraftSwitchVersion(server, targetVersion) {
-  const locale = moduleConnectionLocale(), copy = localeCopy(minecraftServerCopy, locale);
+  const locale = localeTag(minecraftServerCopy, moduleConnectionLocale()), copy = localeCopy(minecraftServerCopy, locale);
   const currentMc = minecraftBaseVersion(server.version);
   if (!targetVersion || targetVersion === currentMc) { toast(copy.unchanged); return null; }
   if (server.hasWorld) {
@@ -4682,7 +4686,7 @@ async function minecraftSwitchVersion(server, targetVersion) {
 }
 /** Asks for the EULA checkbox, then lets the supervisor start the server. */
 async function minecraftEula() {
-  const locale = moduleConnectionLocale(), copy = localeCopy(minecraftServerCopy, locale);
+  const locale = localeTag(minecraftServerCopy, moduleConnectionLocale()), copy = localeCopy(minecraftServerCopy, locale);
   const r = await ask({
     title: copy.eulaTitle,
     html: `<div class="hint" lang="${locale}" dir="${locale === 'ar' ? 'rtl' : 'ltr'}">${esc(copy.eulaIntro)} <a href="${MINECRAFT_EULA_URL}" target="_blank" rel="noopener">${esc(copy.eulaLink)}</a></div>`,
@@ -4782,7 +4786,7 @@ async function minecraftClearPack(server, form, copy, repaint) {
 }
 /** Opens server settings immediately while populating Paper releases from Fill v3 asynchronously. */
 async function minecraftSettings() {
-  const locale = moduleConnectionLocale(), copy = localeCopy(minecraftServerCopy, locale), dlg = $('#modal'), form = $('#modalForm');
+  const locale = localeTag(minecraftServerCopy, moduleConnectionLocale()), copy = localeCopy(minecraftServerCopy, locale), dlg = $('#modal'), form = $('#modalForm');
   let server;
   try { server = await api('modules/minecraft/server'); }
   catch { toast(copy.failed, true); return; }
@@ -4928,9 +4932,11 @@ async function minecraftSettings() {
 
 function modCard(x) {
   const busy = modules.job.running;
-  const locale = moduleConnectionLocale(), copy = localeCopy(moduleConnectionCopy, locale), mcCopy = localeCopy(minecraftServerCopy, locale);
-  const localized = localeCopy(localizedModules[x.id], locale);
-  const loginCopy = APP_LOGIN_COPY[locale] || APP_LOGIN_COPY.en;
+  const locale = moduleConnectionLocale();
+  const connectionLocale = localeTag(moduleConnectionCopy, locale), copy = localeCopy(moduleConnectionCopy, locale);
+  const minecraftLocale = localeTag(minecraftServerCopy, locale), mcCopy = localeCopy(minecraftServerCopy, locale);
+  const localizedLocale = localeTag(localizedModules[x.id], locale), localized = localeCopy(localizedModules[x.id], locale);
+  const loginLocale = localeTag(APP_LOGIN_COPY, locale), loginCopy = localeCopy(APP_LOGIN_COPY, locale);
   const notice = localizeModuleNotice(x, locale);
   const state = !x.installed ? '<span class="badge plain">Not installed</span>' : x.state === 'stopping' ? badge(x.state, x.restarts) : !x.enabled ? '<span class="badge">off</span>' : badge(x.state, x.restarts);
   const chips = [];
@@ -4943,15 +4949,15 @@ function modCard(x) {
   return `<div class="card mod">
     <div class="mod-head">
       ${moduleAvatar(x.id)}
-      <div class="grow"><div class="title ellipsis"${localized?.name ? ` lang="${locale}"` : ''} translate="no">${esc(localized?.name || x.name)}</div>${state}</div>
+      <div class="grow"><div class="title ellipsis"${localized?.name ? ` lang="${localizedLocale}"` : ''} translate="no">${esc(localized?.name || x.name)}</div>${state}</div>
       ${x.installed ? `<button class="switch" role="switch" aria-checked="${x.enabled}" aria-label="${esc(x.name)} on" title="Turn ${x.enabled ? 'off' : 'on'}" data-act="toggleMod" data-id="${esc(x.id)}"${x.available === false ? ' disabled' : ''}></button>` : ''}
     </div>
-    <div class="desc"${(x.id === 'mosquitto' || localized) ? ` lang="${locale}"` : ''}>${esc(x.id === 'mosquitto' ? copy.mosquitto : (localized?.description || x.description))}</div>
+    <div class="desc"${(x.id === 'mosquitto' || localized) ? ` lang="${x.id === 'mosquitto' ? connectionLocale : localizedLocale}"` : ''}>${esc(x.id === 'mosquitto' ? copy.mosquitto : (localized?.description || x.description))}</div>
     ${chips.length ? `<div class="chips">${chips.join('')}</div>` : ''}
-    ${modResources(x.resources, x.id === 'mosquitto' ? {text: copy.mosquittoNote, locale} : localized ? {text: localized?.note, locale} : null)}
+    ${modResources(x.resources, x.id === 'mosquitto' ? {text: copy.mosquittoNote, locale: connectionLocale} : localized ? {text: localized?.note, locale: localizedLocale} : null)}
     ${notice ? `<div class="notice"${notice.locale ? ` lang="${notice.locale}"` : ''}>${icon('alert')}<span>${esc(notice.text)}</span></div>` : ''}
     ${setupNoticeHtml(x, locale)}
-    ${x.id === 'ir' && x.available === false ? `<div class="notice" lang="${locale}">${icon('alert')}<span>${esc(localized?.noEmitter)}</span></div>` : ''}
+    ${x.id === 'ir' && x.available === false ? `<div class="notice" lang="${localizedLocale}">${icon('alert')}<span>${esc(localized?.noEmitter)}</span></div>` : ''}
     ${x.kind === 'app' && x.installed && x.update?.status === 'error' ? `<div class="notice">${icon('alert')}<span>Couldn't check for updates: ${esc(x.update.error || 'check failed')}</span></div>` : ''}
     ${x.id === 'tailscale' && x.enabled ? tailscaleInfo(x.tailscale) : ''}
     <div class="mod-foot">
@@ -4959,15 +4965,15 @@ function modCard(x) {
       ${x.id === 'camera' && x.enabled ? `<a class="btn sm" href="#camera">${icon('camera')}Open IPCam</a>` : ''}
       ${x.id === 'ai' && x.enabled ? `<a class="btn sm" href="#ai">${icon('sparkle')}Open AI</a>` : ''}
       ${x.id === 'wol' && x.enabled ? `<a class="btn sm" href="#wol">${icon('power')}Open</a>` : ''}
-      ${x.id === 'ir' && x.enabled ? `<a class="btn sm" lang="${locale}" href="#ir">${icon('ir')}${esc(localized?.open)}</a>` : ''}
-      ${x.id === 'battery' ? `<a class="btn sm" lang="${locale}" href="#battery">${icon('battery')}${esc(x.enabled ? localized?.open : localized?.setUp)}</a>` : ''}
+      ${x.id === 'ir' && x.enabled ? `<a class="btn sm" lang="${localizedLocale}" href="#ir">${icon('ir')}${esc(localized?.open)}</a>` : ''}
+      ${x.id === 'battery' ? `<a class="btn sm" lang="${localizedLocale}" href="#battery">${icon('battery')}${esc(x.enabled ? localized?.open : localized?.setUp)}</a>` : ''}
       ${x.id === 'solver' && x.enabled ? `<button class="btn ghost sm" data-act="logs" data-svc="solver" data-name="${esc(x.name)}">${icon('logs')}Logs</button>` : ''}
-      ${needsLogin ? `<button class="btn primary sm" lang="${locale}" data-act="setupAppLogin" data-id="${esc(x.id)}" ${busy ? 'disabled' : ''}>${icon('key')}${esc(loginCopy.button)}</button>` : ''}
+      ${needsLogin ? `<button class="btn primary sm" lang="${loginLocale}" data-act="setupAppLogin" data-id="${esc(x.id)}" ${busy ? 'disabled' : ''}>${icon('key')}${esc(loginCopy.button)}</button>` : ''}
       ${openable ? `<a class="btn sm" href="${appUrl(x.port)}" target="_blank" rel="noopener">${icon('external')}Open</a>` : ''}
-      ${x.hasLoginNotice ? `<button class="btn sm" lang="${locale}" data-act="modNotice" data-id="${esc(x.id)}">${esc(copy.connection)}</button>` : ''}
-      ${x.hasConnection ? `<button class="btn sm" lang="${locale}" data-act="modConnection" data-id="${esc(x.id)}">${esc(copy.connection)}</button>` : ''}
-      ${x.id === 'minecraft' && x.installed && x.server && !x.server.eula ? `<button class="btn primary sm" lang="${locale}" data-act="mcEula">${icon('shield')}${esc(mcCopy.eula)}</button>` : ''}
-      ${x.id === 'minecraft' && x.installed ? `<button class="btn sm" lang="${locale}" data-act="mcSettings" ${busy ? 'disabled' : ''}>${icon('settings')}${esc(mcCopy.settings)}</button>` : ''}
+      ${x.hasLoginNotice ? `<button class="btn sm" lang="${connectionLocale}" data-act="modNotice" data-id="${esc(x.id)}">${esc(copy.connection)}</button>` : ''}
+      ${x.hasConnection ? `<button class="btn sm" lang="${connectionLocale}" data-act="modConnection" data-id="${esc(x.id)}">${esc(copy.connection)}</button>` : ''}
+      ${x.id === 'minecraft' && x.installed && x.server && !x.server.eula ? `<button class="btn primary sm" lang="${minecraftLocale}" data-act="mcEula">${icon('shield')}${esc(mcCopy.eula)}</button>` : ''}
+      ${x.id === 'minecraft' && x.installed ? `<button class="btn sm" lang="${minecraftLocale}" data-act="mcSettings" ${busy ? 'disabled' : ''}>${icon('settings')}${esc(mcCopy.settings)}</button>` : ''}
       ${x.id === 'tailscale' && x.enabled ? `<button class="btn sm" data-act="tsSettings">${icon('settings')}Settings</button>` : ''}
       ${x.id === 'tailscale' && x.tailscale?.status?.state === 'Running' ? `<button class="btn ghost sm" data-act="tsLogout">Log out</button>` : ''}
       ${GUIDES[x.id] ? `<button class="btn ghost sm" data-act="guide" data-id="${esc(x.id)}">${icon('book')}Setup guide</button>` : ''}
