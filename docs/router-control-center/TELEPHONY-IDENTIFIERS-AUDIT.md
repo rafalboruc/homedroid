@@ -139,3 +139,19 @@ Następnie przygotować kontrolowany test API, który raportuje wyłącznie `AVA
 3. Dla każdej właściwości oznaczyć: dostępne, puste, zablokowane, nieobsługiwane lub nieznane.
 4. Dopiero po macierzy wyników ustalić, czy i jakie dodatkowe uprawnienia/role mają sens.
 5. Oddzielnie przeprowadzić audyt zarządzania SIM/eSIM — odczyt identyfikatorów nie oznacza prawa do zmiany profilu, PIN, preferencji czy aktywacji.
+
+
+### Doprecyzowanie inspekcji reguł UICC — 14.12.2026
+
+Pełniejszy wynik filtrowania `dumpsys isub` ujawnił:
+- Aktywna karta Play (subskrypcja w fizycznym slocie 0, port 0) ma puste `nativeAccessRules` i `carrierConfigAccessRules` w raporcie.
+- Historyczny rekord T-Mobile (`simSlotIndex=-1`, `portIndex=-1`) ma puste `nativeAccessRules`, ale niepuste `carrierConfigAccessRules`. Są to zakodowane reguły/certyfikaty; nie kopiować ich treści do dokumentacji ani logów.
+- `dumpsys phone` pokazał tylko ogólny wpis `CarrierIdentifier` bez danych pozwalających przypisać przywileje do HomeDroid.
+
+Interpretacja pozostaje ograniczona: reguły T-Mobile nie potwierdzają uprawnień dla aktywnej karty Play ani dla HomeDroid. Puste pola Play w `dumpsys` nie są ostatecznym dowodem braku Carrier Privileges. Nie ustalono jeszcze wyniku `TelephonyManager.hasCarrierPrivileges()`.
+
+Następny test aplikacyjny powinien sprawdzić `hasCarrierPrivileges()`:
+- na domyślnym `TelephonyManager`;
+- na instancjach `TelephonyManager.createForSubscriptionId(subscriptionId)` dla każdej dostępnej aktywnej subskrypcji.
+
+Raportować wyłącznie `true/false` lub status błędu, bez numerów subskrypcji, ICCID, IMSI, IMEI, MSISDN ani danych reguł UICC. Test ma być read-only i nie wymaga dodawania nowych uprawnień.
