@@ -42,7 +42,8 @@ class RouterApi(context: android.content.Context) {
             interfaces.forEach { item ->
                 out.put(JSONObject()
                     .put("type", item.type)
-                    .put("interfaceName", item.interfaceName))
+                    .put("interfaceName", item.interfaceName)
+                    .put("networkTransport", item.networkTransport?.name ?: JSONObject.NULL))
             }
         })
         .put("observedAtEpochMs", observedAtEpochMs)
