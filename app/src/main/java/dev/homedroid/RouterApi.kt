@@ -34,6 +34,7 @@ class RouterApi(context: android.content.Context) {
             listOf("capabilities") -> Response.json(
                 JSONObject().put("items", interfaces.snapshot().capabilities.capabilitiesToJsonArray())
             )
+            listOf("control", "availability") -> Response.json(RouterControlCore.availability(appContext))
             listOf("diagnostics", "ipv6") -> ipv6Diagnostic()
             else -> Response.error(404, "Unknown Router API resource")
         }
