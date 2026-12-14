@@ -50,7 +50,7 @@ class SettingsActivity : MobileActivity() {
         cfg = Config(this)
         val page = design.page(SettingsActivity::class.java, getString(R.string.nav_settings))
 
-        // Language (applies to the phone app only; the web dashboard and help pages stay English)
+        // The selected app locale is also passed to the embedded dashboard; untranslated copy falls back to English.
         val language = design.group(page, getString(R.string.settings_language))
         language.item(design.listRow(Icon.Globe, getString(R.string.settings_language),
             getString(R.string.settings_language_body), value = languageName(cfg.language)) {
@@ -253,6 +253,7 @@ class SettingsActivity : MobileActivity() {
     /** A language preference as the label shown in Settings. */
     private fun languageName(pref: String): String = when (LocaleCore.normalize(pref)) {
         LocaleCore.ENGLISH -> getString(R.string.settings_language_english)
+        LocaleCore.POLISH -> getString(R.string.settings_language_polish)
         LocaleCore.PORTUGUESE_BRAZIL -> getString(R.string.settings_language_portuguese)
         LocaleCore.ARABIC -> getString(R.string.settings_language_arabic)
         LocaleCore.TRADITIONAL_CHINESE -> getString(R.string.settings_language_chinese)

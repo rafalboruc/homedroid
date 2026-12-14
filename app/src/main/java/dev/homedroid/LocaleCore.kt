@@ -13,6 +13,7 @@ import java.util.Locale
 object LocaleCore {
     const val SYSTEM = "system"
     const val ENGLISH = "en"
+    const val POLISH = "pl"
     const val PORTUGUESE_BRAZIL = "pt-BR"
     const val ARABIC = "ar"
     const val TRADITIONAL_CHINESE = "zh-TW"
@@ -27,7 +28,7 @@ object LocaleCore {
     const val DEFAULT = ENGLISH
 
     /** Values stored in [Config.language], in the order the Settings sheet shows them. */
-    val offered = listOf(SYSTEM, ENGLISH, PORTUGUESE_BRAZIL, ARABIC, TRADITIONAL_CHINESE, SPANISH, RUSSIAN)
+    val offered = listOf(SYSTEM, ENGLISH, POLISH, PORTUGUESE_BRAZIL, ARABIC, TRADITIONAL_CHINESE, SPANISH, RUSSIAN)
 
     /** Maps stored or hand-typed values to one of [offered]; anything unknown follows the phone. */
     fun normalize(pref: String?): String {
@@ -35,6 +36,8 @@ object LocaleCore {
         return when {
             value.isEmpty() || value == "system" || value == "auto" || value == "default" -> SYSTEM
             value == "en" || value.startsWith("en-") || value.startsWith("en_") -> ENGLISH
+            value == "pl" || value.startsWith("pl-") || value.startsWith("pl_") ||
+                value == "polski" -> POLISH
             value == "pt" || value.startsWith("pt-") || value.startsWith("pt_") ||
                 value == "portugues" || value == "português" -> PORTUGUESE_BRAZIL
             value == "ar" || value.startsWith("ar-") || value.startsWith("ar_") ||
@@ -55,6 +58,7 @@ object LocaleCore {
     /** The language tag to apply over the phone's own locale, or null to follow the phone. */
     fun tag(pref: String?): String? = when (normalize(pref)) {
         ENGLISH -> "en"
+        POLISH -> "pl"
         PORTUGUESE_BRAZIL -> "pt-BR"
         ARABIC -> ARABIC_TAG
         TRADITIONAL_CHINESE -> TRADITIONAL_CHINESE
@@ -69,7 +73,7 @@ object LocaleCore {
     /** Whether [tag] is a language this app ships a catalogue for. */
     fun supported(tag: String?): Boolean {
         val language = tag?.substringBefore('-')?.lowercase(Locale.ROOT) ?: return false
-        return language == "en" || language == "pt" || language == "ar" || language == "es" ||
+        return language == "en" || language == "pl" || language == "pt" || language == "ar" ||
             language == "ru" ||
             (language == "zh" && isTraditionalChinese(Locale.forLanguageTag(tag)))
     }
@@ -82,6 +86,7 @@ object LocaleCore {
         val normalized = normalize(pref)
         if (normalized != SYSTEM) return normalized
         return when (system.language.lowercase(Locale.ROOT)) {
+            "pl" -> POLISH
             "pt" -> PORTUGUESE_BRAZIL
             "ar" -> ARABIC
             "es" -> SPANISH

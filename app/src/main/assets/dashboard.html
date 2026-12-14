@@ -3986,12 +3986,24 @@ const setupNoticeCopy = {
 };
 function setupNoticeHtml(x, locale) {
   if (!x.setupNotice) return '';
-  const c = setupNoticeCopy[locale] || setupNoticeCopy.en, l = setupNoticeCopy[locale] ? locale : 'en';
+  const c = localeCopy(setupNoticeCopy, locale), l = setupNoticeCopy[locale] ? locale : 'en';
   return `<div class="notice wrap" role="status" lang="${l}"${l === 'ar' ? ' dir="rtl"' : ''}>${icon('alert')}<span>${esc(c.text.replace('%1', x.name))}</span><button class="btn sm" data-act="dismissSetupNotice" data-id="${esc(x.id)}">${esc(c.dismiss)}</button></div>`;
 }
+function localeCopy(catalog, locale) {
+  return catalog?.[locale] || catalog?.en || null;
+}
 function moduleConnectionLocale() {
-  const language = typeof navigator !== 'undefined' ? navigator.language : '';
-  return /^pl(?:-|$)/i.test(language) ? 'pl' : /^pt(?:-|$)/i.test(language) ? 'pt-BR' : /^ar(?:-|$)/i.test(language) ? 'ar' : /^ru(?:-|$)/i.test(language) ? 'ru' : 'en';
+  // Embedded WebView follows the app setting; an ordinary browser follows its own language.
+  const appLocale = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('appLocale') : '';
+  const browserLocale = typeof navigator !== 'undefined' ? navigator.language : '';
+  const language = String(appLocale || browserLocale || '').replace(/_/g, '-');
+  if (/^pl(?:-|$)/i.test(language)) return 'pl';
+  if (/^pt(?:-|$)/i.test(language)) return 'pt-BR';
+  if (/^ar(?:-|$)/i.test(language)) return 'ar';
+  if (/^ru(?:-|$)/i.test(language)) return 'ru';
+  if (/^es(?:-|$)/i.test(language)) return 'es';
+  if (/^zh(?:-|$)/i.test(language) && /(?:^|-)Hant(?:-|$)|(?:^|-)TW(?:-|$)|(?:^|-)HK(?:-|$)|(?:^|-)MO(?:-|$)/i.test(language)) return 'zh-TW';
+  return 'en';
 }
 // The first apk update on a phone still on an older Alpine release moves it to this build's
 // release and upgrades every package, so the user is asked first (the phone refuses otherwise).
@@ -4077,7 +4089,7 @@ function localizeModuleNotice(x, locale) {
   return {text: x.notice, locale: null};
 }
 async function showModuleConnection(id) {
-  const locale = moduleConnectionLocale(), copy = moduleConnectionCopy[locale], host = hostFor();
+  const locale = moduleConnectionLocale(), copy = localeCopy(moduleConnectionCopy, locale), host = hostFor();
   let connection;
   try { connection = await api(`modules/${encodeURIComponent(id)}/connection`); }
   catch { toast(copy.failed, true); return; }
@@ -4091,7 +4103,7 @@ async function showModuleConnection(id) {
 }
 // Generated logins (apps.json notice.fields) are masked in the polled module list; this fetches the real text on demand.
 async function showModuleNotice(id) {
-  const locale = moduleConnectionLocale(), copy = moduleConnectionCopy[locale];
+  const locale = moduleConnectionLocale(), copy = localeCopy(moduleConnectionCopy, locale);
   let notice;
   try { notice = (await api(`modules/${encodeURIComponent(id)}/notice`)).notice; }
   catch { toast(copy.failed, true); return; }
@@ -4639,7 +4651,7 @@ async function minecraftRestartPrompt(copy) {
 }
 /** Saves changed settings and prompts to restart only when a running server needs it. */
 async function minecraftSaveServer(server, values) {
-  const locale = moduleConnectionLocale(), copy = minecraftServerCopy[locale], body = minecraftSettingsBody(server, values);
+  const locale = moduleConnectionLocale(), copy = localeCopy(minecraftServerCopy, locale), body = minecraftSettingsBody(server, values);
   if (!Object.keys(body).length) { toast(copy.unchanged); return null; }
   let saved;
   try { saved = await api('modules/minecraft/server', {method: 'POST', body}); }
@@ -4650,7 +4662,7 @@ async function minecraftSaveServer(server, values) {
 }
 /** Switches Paper releases via PaperMC Fill v3, warning first if world data already exists. */
 async function minecraftSwitchVersion(server, targetVersion) {
-  const locale = moduleConnectionLocale(), copy = minecraftServerCopy[locale];
+  const locale = moduleConnectionLocale(), copy = localeCopy(minecraftServerCopy, locale);
   const currentMc = minecraftBaseVersion(server.version);
   if (!targetVersion || targetVersion === currentMc) { toast(copy.unchanged); return null; }
   if (server.hasWorld) {
@@ -4670,7 +4682,7 @@ async function minecraftSwitchVersion(server, targetVersion) {
 }
 /** Asks for the EULA checkbox, then lets the supervisor start the server. */
 async function minecraftEula() {
-  const locale = moduleConnectionLocale(), copy = minecraftServerCopy[locale];
+  const locale = moduleConnectionLocale(), copy = localeCopy(minecraftServerCopy, locale);
   const r = await ask({
     title: copy.eulaTitle,
     html: `<div class="hint" lang="${locale}" dir="${locale === 'ar' ? 'rtl' : 'ltr'}">${esc(copy.eulaIntro)} <a href="${MINECRAFT_EULA_URL}" target="_blank" rel="noopener">${esc(copy.eulaLink)}</a></div>`,
@@ -4770,7 +4782,7 @@ async function minecraftClearPack(server, form, copy, repaint) {
 }
 /** Opens server settings immediately while populating Paper releases from Fill v3 asynchronously. */
 async function minecraftSettings() {
-  const locale = moduleConnectionLocale(), copy = minecraftServerCopy[locale], dlg = $('#modal'), form = $('#modalForm');
+  const locale = moduleConnectionLocale(), copy = localeCopy(minecraftServerCopy, locale), dlg = $('#modal'), form = $('#modalForm');
   let server;
   try { server = await api('modules/minecraft/server'); }
   catch { toast(copy.failed, true); return; }
@@ -4916,8 +4928,8 @@ async function minecraftSettings() {
 
 function modCard(x) {
   const busy = modules.job.running;
-  const locale = moduleConnectionLocale(), copy = moduleConnectionCopy[locale], mcCopy = minecraftServerCopy[locale];
-  const localized = localizedModules[x.id]?.[locale];
+  const locale = moduleConnectionLocale(), copy = localeCopy(moduleConnectionCopy, locale), mcCopy = localeCopy(minecraftServerCopy, locale);
+  const localized = localeCopy(localizedModules[x.id], locale);
   const loginCopy = APP_LOGIN_COPY[locale] || APP_LOGIN_COPY.en;
   const notice = localizeModuleNotice(x, locale);
   const state = !x.installed ? '<span class="badge plain">Not installed</span>' : x.state === 'stopping' ? badge(x.state, x.restarts) : !x.enabled ? '<span class="badge">off</span>' : badge(x.state, x.restarts);
@@ -4936,10 +4948,10 @@ function modCard(x) {
     </div>
     <div class="desc"${(x.id === 'mosquitto' || localized) ? ` lang="${locale}"` : ''}>${esc(x.id === 'mosquitto' ? copy.mosquitto : (localized?.description || x.description))}</div>
     ${chips.length ? `<div class="chips">${chips.join('')}</div>` : ''}
-    ${modResources(x.resources, x.id === 'mosquitto' ? {text: copy.mosquittoNote, locale} : localized ? {text: localized.note, locale} : null)}
+    ${modResources(x.resources, x.id === 'mosquitto' ? {text: copy.mosquittoNote, locale} : localized ? {text: localized?.note, locale} : null)}
     ${notice ? `<div class="notice"${notice.locale ? ` lang="${notice.locale}"` : ''}>${icon('alert')}<span>${esc(notice.text)}</span></div>` : ''}
     ${setupNoticeHtml(x, locale)}
-    ${x.id === 'ir' && x.available === false ? `<div class="notice" lang="${locale}">${icon('alert')}<span>${esc(localized.noEmitter)}</span></div>` : ''}
+    ${x.id === 'ir' && x.available === false ? `<div class="notice" lang="${locale}">${icon('alert')}<span>${esc(localized?.noEmitter)}</span></div>` : ''}
     ${x.kind === 'app' && x.installed && x.update?.status === 'error' ? `<div class="notice">${icon('alert')}<span>Couldn't check for updates: ${esc(x.update.error || 'check failed')}</span></div>` : ''}
     ${x.id === 'tailscale' && x.enabled ? tailscaleInfo(x.tailscale) : ''}
     <div class="mod-foot">
@@ -4947,8 +4959,8 @@ function modCard(x) {
       ${x.id === 'camera' && x.enabled ? `<a class="btn sm" href="#camera">${icon('camera')}Open IPCam</a>` : ''}
       ${x.id === 'ai' && x.enabled ? `<a class="btn sm" href="#ai">${icon('sparkle')}Open AI</a>` : ''}
       ${x.id === 'wol' && x.enabled ? `<a class="btn sm" href="#wol">${icon('power')}Open</a>` : ''}
-      ${x.id === 'ir' && x.enabled ? `<a class="btn sm" lang="${locale}" href="#ir">${icon('ir')}${esc(localized.open)}</a>` : ''}
-      ${x.id === 'battery' ? `<a class="btn sm" lang="${locale}" href="#battery">${icon('battery')}${esc(x.enabled ? localized.open : localized.setUp)}</a>` : ''}
+      ${x.id === 'ir' && x.enabled ? `<a class="btn sm" lang="${locale}" href="#ir">${icon('ir')}${esc(localized?.open)}</a>` : ''}
+      ${x.id === 'battery' ? `<a class="btn sm" lang="${locale}" href="#battery">${icon('battery')}${esc(x.enabled ? localized?.open : localized?.setUp)}</a>` : ''}
       ${x.id === 'solver' && x.enabled ? `<button class="btn ghost sm" data-act="logs" data-svc="solver" data-name="${esc(x.name)}">${icon('logs')}Logs</button>` : ''}
       ${needsLogin ? `<button class="btn primary sm" lang="${locale}" data-act="setupAppLogin" data-id="${esc(x.id)}" ${busy ? 'disabled' : ''}>${icon('key')}${esc(loginCopy.button)}</button>` : ''}
       ${openable ? `<a class="btn sm" href="${appUrl(x.port)}" target="_blank" rel="noopener">${icon('external')}Open</a>` : ''}

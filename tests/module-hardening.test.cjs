@@ -86,7 +86,7 @@ test('Home Assistant keeps the pypi driver and the musllinux index', () => {
 test('setup notice copy: same placeholder and locales, dismiss posts to the module', () => {
   const start = script.indexOf('const setupNoticeCopy');
   const end = script.indexOf('function moduleConnectionLocale()');
-  const ctx = vm.createContext({esc: s => String(s ?? ''), icon: n => `<i-${n}/>`});
+  const ctx = vm.createContext({esc: s => String(s ?? ''), icon: n => `<i-${n}/>`, localeCopy: (catalog, locale) => catalog?.[locale] || catalog?.en || null});
   vm.runInContext(script.slice(start, end) + '\nthis.copy = setupNoticeCopy; this.html = setupNoticeHtml;', ctx);
   assert.deepEqual(Object.keys(ctx.copy).sort(), ['ar', 'en', 'pt-BR', 'ru']);
   for (const c of Object.values(ctx.copy)) { assert.match(c.text, /%1/); assert.ok(c.dismiss); }
@@ -117,4 +117,25 @@ test('THIRD_PARTY lists llama.cpp and the n8n license note', () => {
   const t = fs.readFileSync('THIRD_PARTY.md', 'utf8');
   assert.match(t, /llama\.cpp[^\n]*MIT/);
   assert.match(t, /n8n is not open source[\s\S]*Sustainable\s+Use License/);
+});
+
+test('dashboard locale follows the embedded app setting and missing module copy falls back to English', () => {
+  const start = script.indexOf('function localeCopy(catalog, locale)');
+  const end = script.indexOf('// The first apk update', start);
+  assert.ok(start >= 0 && end > start, 'shared locale resolver is present');
+  const resolve = search => {
+    const ctx = vm.createContext({URLSearchParams, location: {search}, navigator: {language: 'en-US'}});
+    vm.runInContext(script.slice(start, end) + '\nthis.locale = moduleConnectionLocale; this.copy = localeCopy;', ctx);
+    return ctx;
+  };
+  assert.equal(resolve('?appLocale=pl-PL').locale(), 'pl');
+  assert.equal(resolve('?appLocale=pt-BR').locale(), 'pt-BR');
+  assert.equal(resolve('').locale(), 'en');
+  const browser = vm.createContext({URLSearchParams, location: {search: ''}, navigator: {language: 'ru-RU'}});
+  vm.runInContext(script.slice(start, end) + '\nthis.locale = moduleConnectionLocale; this.copy = localeCopy;', browser);
+  assert.equal(browser.locale(), 'ru');
+  assert.equal(browser.copy({en: {setUp: 'Set up'}}, 'pl').setUp, 'Set up');
+  assert.equal(browser.copy({pl: {open: 'Otwórz'}, en: {open: 'Open'}}, 'pl').open, 'Otwórz');
+  assert.equal(browser.copy({en: {open: 'Open'}}, 'pl').open, 'Open');
+  assert.equal(browser.copy({}, 'pl'), null);
 });
