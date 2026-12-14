@@ -87,6 +87,7 @@ class RouterInterfaceManager(context: Context) {
             warnings += "Kernel interface inventory incomplete: ${it.javaClass.simpleName}"
         }.getOrDefault(emptyList())
 
+        val cellularPermissionGranted = hasCellularServicePermissions()
         val sources = listOfNotNull(readCellularSource(now, warnings)) + readWifiSource(now, warnings)
         val bindings = buildInterfaceBindings(networks, interfaces)
 
@@ -104,7 +105,7 @@ class RouterInterfaceManager(context: Context) {
             bindings = bindings,
             meta = meta,
             warnings = warnings,
-            capabilities = capabilities(now)
+            capabilities = capabilities(now, cellularPermissionGranted)
         )
     }
 
@@ -112,6 +113,10 @@ class RouterInterfaceManager(context: Context) {
      * Reports Android's declared telephony feature, not a verified modem count or radio state.
      * SIM identifiers, subscription details and cellular control are intentionally out of scope.
      */
+    private fun hasCellularServicePermissions(): Boolean =
+        appContext.checkSelfPermission(android.Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED &&
+            appContext.checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+
     private fun readCellularSource(
         now: Long,
         warnings: MutableList<String>,
@@ -122,17 +127,58 @@ class RouterInterfaceManager(context: Context) {
             warnings += "Cellular telephony feature status unavailable: ${it.javaClass.simpleName}"
         }.getOrNull()
 
-        val dataEnabled = if (supported == true) {
+        if (supported == false) return null
+
+        val telephony = runCatching {
+            appContext.getSystemService(TelephonyManager::class.java)
+        }.onFailure {
+            warnings += "TelephonyManager unavailable: ${it.javaClass.simpleName}"
+        }.getOrNull()
+
+        val dataEnabled = runCatching { telephony?.isDataEnabled }
+            .onFailure { warnings += "Cellular data setting unavailable: ${it.javaClass.simpleName}" }
+            .getOrNull()
+
+        var serviceState: String? = null
+        var voiceRegistrationState: String? = null
+        var dataRegistrationState: String? = null
+        var emergencyOnly: Boolean? = null
+        var dataNetworkType: Int? = null
+        var dataNetworkTypeName: String? = null
+
+        if (telephony != null && hasCellularServicePermissions() &&
+            appContext.packageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS)
+        ) {
             runCatching {
-                appContext.getSystemService(TelephonyManager::class.java)?.isDataEnabled
+                val state = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    telephony.getServiceState(TelephonyManager.INCLUDE_LOCATION_DATA_NONE)
+                } else {
+                    telephony.serviceState
+                }
+                if (state != null) {
+                    serviceState = cellularServiceStateName(state.state)
+                    voiceRegistrationState = cellularRegistrationStateName(state.voiceRegState)
+                    dataRegistrationState = cellularRegistrationStateName(state.dataRegState)
+                    emergencyOnly = state.isEmergencyOnly
+                }
+                dataNetworkType = telephony.dataNetworkType
+                dataNetworkTypeName = dataNetworkType?.let(TelephonyManager::getNetworkTypeName)
             }.onFailure {
-                warnings += "Cellular data setting unavailable: ${it.javaClass.simpleName}"
-            }.getOrNull()
-        } else {
-            null
+                warnings += "Cellular service state unavailable: ${it.javaClass.simpleName}"
+            }
         }
 
-        return cellularSourceFromFeature(supported, dataEnabled, now)
+        return cellularSourceFromFeature(
+            supported = supported,
+            dataEnabled = dataEnabled,
+            now = now,
+            serviceState = serviceState,
+            voiceRegistrationState = voiceRegistrationState,
+            dataRegistrationState = dataRegistrationState,
+            emergencyOnly = emergencyOnly,
+            dataNetworkType = dataNetworkType,
+            dataNetworkTypeName = dataNetworkTypeName,
+        )
     }
 
     private fun readWifiSource(
@@ -233,7 +279,7 @@ class RouterInterfaceManager(context: Context) {
         )
     }
 
-    private fun capabilities(now: Long): List<RouterCore.Capability> {
+    private fun capabilities(now: Long, cellularServicePermissionsGranted: Boolean): List<RouterCore.Capability> {
         val adapter = "android-read-only"
         fun available(operation: String) = RouterCore.Capability(
             id = operation,
@@ -261,6 +307,22 @@ class RouterInterfaceManager(context: Context) {
             available("wifi.radio.read"),
             available("cellular.source.read"),
             available("cellular.data_setting.read"),
+            if (cellularServicePermissionsGranted) RouterCore.Capability(
+                id = "cellular.service_state.read",
+                operation = "cellular.service_state.read",
+                accessLevel = RouterCore.AccessLevel.USER_CONSENT,
+                available = true,
+                adapterId = adapter,
+                verifiedAtEpochMs = now
+            ) else RouterCore.Capability(
+                id = "cellular.service_state.read",
+                operation = "cellular.service_state.read",
+                accessLevel = RouterCore.AccessLevel.UNAVAILABLE,
+                available = false,
+                reason = "Grant READ_PHONE_STATE and approximate location permission to read cellular service state.",
+                adapterId = adapter,
+                verifiedAtEpochMs = now
+            ),
             unavailable("routes.apply", "The current adapter is read-only."),
             unavailable("firewall.rules.apply", "System packet filtering is not implemented."),
             unavailable("nat.configure", "NAT configuration is not implemented."),
@@ -280,6 +342,12 @@ internal fun cellularSourceFromFeature(
     supported: Boolean?,
     dataEnabled: Boolean?,
     now: Long,
+    serviceState: String? = null,
+    voiceRegistrationState: String? = null,
+    dataRegistrationState: String? = null,
+    emergencyOnly: Boolean? = null,
+    dataNetworkType: Int? = null,
+    dataNetworkTypeName: String? = null,
 ): RouterCore.PhysicalSource? {
     if (supported == false) return null
 
@@ -297,7 +365,30 @@ internal fun cellularSourceFromFeature(
         isSupported = supported,
         radioState = RouterCore.RadioState.UNKNOWN,
         dataEnabled = dataEnabled,
+        serviceState = serviceState,
+        voiceRegistrationState = voiceRegistrationState,
+        dataRegistrationState = dataRegistrationState,
+        emergencyOnly = emergencyOnly,
+        dataNetworkType = dataNetworkType,
+        dataNetworkTypeName = dataNetworkTypeName,
     )
+}
+
+
+internal fun cellularServiceStateName(state: Int): String = when (state) {
+    android.telephony.ServiceState.STATE_IN_SERVICE -> "IN_SERVICE"
+    android.telephony.ServiceState.STATE_OUT_OF_SERVICE -> "OUT_OF_SERVICE"
+    android.telephony.ServiceState.STATE_EMERGENCY_ONLY -> "EMERGENCY_ONLY"
+    android.telephony.ServiceState.STATE_POWER_OFF -> "POWER_OFF"
+    else -> "UNKNOWN"
+}
+
+internal fun cellularRegistrationStateName(state: Int): String = when (state) {
+    android.telephony.ServiceState.STATE_IN_SERVICE -> "IN_SERVICE"
+    android.telephony.ServiceState.STATE_OUT_OF_SERVICE -> "OUT_OF_SERVICE"
+    android.telephony.ServiceState.STATE_EMERGENCY_ONLY -> "EMERGENCY_ONLY"
+    android.telephony.ServiceState.STATE_POWER_OFF -> "POWER_OFF"
+    else -> "UNKNOWN"
 }
 
 
