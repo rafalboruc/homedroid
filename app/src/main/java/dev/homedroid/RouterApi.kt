@@ -33,7 +33,28 @@ class RouterApi(context: android.content.Context) {
         .put("kernelInterfaces", kernelInterfaces.interfacesToJsonArray())
         .put("bindings", bindings.bindingsToJsonArray())
         .put("capabilities", capabilities.capabilitiesToJsonArray())
+        .put("cellularHardware", cellularHardware?.toJson() ?: JSONObject.NULL)
         .put("warnings", JSONArray(warnings))
+
+    private fun RouterCore.CellularHardware.toJson() = JSONObject()
+        .put("activeModemCount", activeModemCount.jsonValue())
+        .put("supportedModemCount", supportedModemCount.jsonValue())
+        .put("activeSubscriptions", activeSubscriptions?.let { subscriptions ->
+            JSONArray().also { out ->
+                subscriptions.forEach { item ->
+                    out.put(JSONObject()
+                        .put("slotIndex", item.slotIndex.jsonValue())
+                        .put("carrierName", item.carrierName.jsonValue())
+                        .put("isEmbedded", item.isEmbedded.jsonValue())
+                        .put("isOpportunistic", item.isOpportunistic.jsonValue())
+                        .put("isActiveDataSubscription", item.isActiveDataSubscription.jsonValue()))
+                }
+            }
+        } ?: JSONObject.NULL)
+        .put("observedAtEpochMs", observedAtEpochMs)
+        .put("source", component)
+        .put("accessLevel", accessLevel.name)
+        .put("confidence", confidence.name)
 
     private fun List<RouterCore.PhysicalSource>.sourcesToJsonArray() = JSONArray().also { out ->
         forEach { item ->
