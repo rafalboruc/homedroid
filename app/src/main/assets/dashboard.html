@@ -7539,7 +7539,7 @@ function routerCapabilityLabel(value,c) {
     NOT_METERED:c.capNotMetered, TRUSTED:c.capTrusted, NOT_CONGESTED:c.capNotCongested,
     NOT_SUSPENDED:c.capNotSuspended
   };
-  return labels[value] || String(value || '').replace(/_/g,' ').toLowerCase().replace(/\\b\\w/g, x => x.toUpperCase());
+  return labels[value] || String(value || '').replace(/_/g,' ').toLowerCase().replace(/\b\w/g, x => x.toUpperCase());
 }
 function routerNetworkCard(n,d,c) {
   const netdev=d.kernelInterfaces.find(x=>x.name===n.interfaceName);
@@ -7719,7 +7719,7 @@ async function renderRouter() {
       '<div><span class="hint">'+esc(c.messagesSupported)+'</span><b>'+esc(routerBool(ch.telephonyMessagingSupported,c))+'</b></div>'+
       '<div><span class="hint">'+esc(c.smsManager)+'</span>'+routerSelectionHtml(ch.smsManagerDefaultSelection,c)+'</div>'+
       '<div><span class="hint">'+esc(c.mmsConfig)+'</span><b>'+esc(c.mmsNotRead)+'</b></div></div><p class="hint">'+esc(c.mmsInternal)+'</p></div>'+
-      '<h2>'+esc(c.interfaces)+'</h2><div class="grid">'+(networkCards || '<div class="card pad hint">'+esc(c.noNetworks)+'</div>')+'</div>'+
+      
       '<div class="card pad" style="margin-top:16px"><h2>'+esc(c.tethering)+'</h2>'+tetheredHtml+'</div>'+
       '<div class="card pad" style="margin-top:16px"><h2>'+esc(c.wifiHardware)+'</h2><h3>'+esc(c.bands)+'</h3><div class="router-wifi-facts">'+
       (d.wifiHardware ? [['2.4 GHz',d.wifiHardware.band24GhzSupported],['5 GHz',d.wifiHardware.band5GhzSupported],['6 GHz',d.wifiHardware.band6GhzSupported],['60 GHz',d.wifiHardware.band60GhzSupported]].map(x=>'<div class="router-wifi-fact"><b>'+esc(x[0])+'</b><span>'+esc(routerBool(x[1],c))+'</span></div>').join('') : '<div class="hint">'+esc(c.notExposed)+'</div>')+'</div>'+
