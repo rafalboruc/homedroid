@@ -65,6 +65,13 @@ object RouterCore {
         val radioState: RadioState? = null,
         /** User's mobile-data setting for the default data subscription; not link availability. */
         val dataEnabled: Boolean? = null,
+        /** Coarse service registration state; no cell/location identifiers are exposed. */
+        val serviceState: String? = null,
+        val voiceRegistrationState: String? = null,
+        val dataRegistrationState: String? = null,
+        val emergencyOnly: Boolean? = null,
+        val dataNetworkType: Int? = null,
+        val dataNetworkTypeName: String? = null,
     ) {
         init {
             require(id.isNotBlank())
