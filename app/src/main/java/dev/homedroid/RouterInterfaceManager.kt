@@ -8,6 +8,7 @@ import android.net.TetheringInterface
 import android.net.wifi.WifiManager
 import android.telephony.TelephonyManager
 import android.telephony.SubscriptionManager
+import android.telephony.SmsManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.os.Build
@@ -283,6 +284,11 @@ class RouterInterfaceManager(context: Context) {
         val defaultSmsSelection = defaultSelection("SMS") {
             SubscriptionManager.getDefaultSmsSubscriptionId()
         }
+        val telephonyMessagingSupported = appContext.packageManager
+            .hasSystemFeature(PackageManager.FEATURE_TELEPHONY_MESSAGING)
+        val smsManagerDefaultSelection = if (telephonyMessagingSupported) {
+            defaultSelection("SMS_MANAGER") { SmsManager.getDefaultSmsSubscriptionId() }
+        } else null
 
         val physicalCards = if (
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
@@ -311,6 +317,8 @@ class RouterInterfaceManager(context: Context) {
             defaultDataSelection = defaultDataSelection,
             defaultVoiceSelection = defaultVoiceSelection,
             defaultSmsSelection = defaultSmsSelection,
+            telephonyMessagingSupported = telephonyMessagingSupported,
+            smsManagerDefaultSelection = smsManagerDefaultSelection,
             observedAtEpochMs = now,
             accessLevel = if (subscriptions != null) RouterCore.AccessLevel.USER_CONSENT
                 else RouterCore.AccessLevel.APP_API,
@@ -732,6 +740,9 @@ class RouterInterfaceManager(context: Context) {
                 adapterId = adapter,
                 verifiedAtEpochMs = now
             ),
+            if (appContext.packageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_MESSAGING))
+                available("cellular.messaging.read")
+            else unavailable("cellular.messaging.read", "This device does not expose Android telephony messaging."),
             if (cellularSubscriptionFeatureSupported && appContext.checkSelfPermission(android.Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED)
                 RouterCore.Capability(
                     id = "cellular.subscriptions.read",
