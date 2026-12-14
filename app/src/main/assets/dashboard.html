@@ -7493,7 +7493,7 @@ async function patchRouterContent(target, html) {
   }
   while (target.children.length > nextChildren.length) target.lastElementChild.remove();
 }
-function renderRouter() {
+async function renderRouter() {
   const target = node, c = routerText();
   $('#routerTitle').textContent = c.title; $('#routerSubtitle').textContent = c.subtitle;
   const routerContent = $('#routerContent');
