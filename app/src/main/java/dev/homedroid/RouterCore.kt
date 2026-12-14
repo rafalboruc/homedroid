@@ -115,6 +115,10 @@ object RouterCore {
         val staConcurrencyForMultiInternetSupported: Boolean?,
         val dualBandSimultaneousSupported: Boolean?,
         val multiInternetMode: String?,
+        /** IEEE 802.11 generations reported by WifiManager; missing keys are not inferred. */
+        val standards: Map<String, Boolean>? = null,
+        /** Channels currently usable per Android regulatory and radio-concurrency policy. */
+        val channels: List<WifiChannel>? = null,
         val observedAtEpochMs: Long,
         val component: String = "WifiManager",
         val accessLevel: AccessLevel = AccessLevel.APP_API,
@@ -124,6 +128,22 @@ object RouterCore {
             require(observedAtEpochMs >= 0)
             require(component.isNotBlank())
             require(multiInternetMode == null || multiInternetMode in setOf("DISABLED", "DBS_AP", "MULTI_AP", "UNKNOWN"))
+        }
+    }
+
+    /** A channel exposed by WifiManager for a specific band and operational mode. */
+    data class WifiChannel(
+        val band: String,
+        val mode: String,
+        val frequencyMhz: Int,
+        /** Raw WifiAvailableChannel channel-width enum value, retained without reinterpretation. */
+        val channelWidthCode: Int,
+    ) {
+        init {
+            require(band in setOf("2.4GHz", "5GHz", "6GHz", "60GHz"))
+            require(mode in setOf("STA", "SAP"))
+            require(frequencyMhz > 0)
+            require(channelWidthCode >= 0)
         }
     }
 
