@@ -164,7 +164,9 @@ class DashboardActivity : MobileActivity() {
                             if (!isFinishing && !isDestroyed) {
                                 message.visibility = View.GONE; retry.visibility = View.GONE; web.visibility = View.VISIBLE
                                 val page = intent.getStringExtra("page").takeIf { it in pages } ?: "overview"
-                                web.loadUrl("$base/#$page")
+                                // Pass the resolved app locale only to the embedded dashboard; browser tabs keep their own locale.
+                                val appLocale = resources.configuration.locales[0].toLanguageTag()
+                                web.loadUrl("$base/?appLocale=${Uri.encode(appLocale)}#$page")
                             }
                         }
                     }
