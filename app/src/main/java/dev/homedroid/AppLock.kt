@@ -93,10 +93,10 @@ object AppLock {
         // Android 9 has BiometricPrompt but no BiometricManager; ask the fingerprint service instead.
         if (Build.VERSION.SDK_INT < 29) return try {
             @Suppress("DEPRECATION")
-            ctx.getSystemService(android.hardware.fingerprint.FingerprintManager::class.java)
+            (ctx.getSystemService(Context.FINGERPRINT_SERVICE) as? android.hardware.fingerprint.FingerprintManager)
                 ?.let { it.isHardwareDetected && it.hasEnrolledFingerprints() } == true
         } catch (_: Exception) { false }
-        val m = ctx.getSystemService(BiometricManager::class.java) ?: return false
+        val m = ctx.getSystemService(Context.BIOMETRIC_SERVICE) as? BiometricManager ?: return false
         return if (Build.VERSION.SDK_INT >= 30) m.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK) == BiometricManager.BIOMETRIC_SUCCESS
         else @Suppress("DEPRECATION") (m.canAuthenticate() == BiometricManager.BIOMETRIC_SUCCESS)
     }
