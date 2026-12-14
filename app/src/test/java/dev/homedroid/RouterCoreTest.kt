@@ -64,6 +64,22 @@ class RouterCoreTest {
         assertEquals(RouterCore.Confidence.PROBABLE, inventory.bindings.single().confidence)
     }
 
+    @Test fun cellularFeatureDoesNotPretendToKnowModemRadioState() {
+        val source = cellularSourceFromFeature(true, 100)
+
+        assertNotNull(source)
+        assertEquals("cellular-telephony", source!!.id)
+        assertEquals(RouterCore.SourceKind.CELLULAR, source.kind)
+        assertEquals(true, source.isSupported)
+        assertEquals(RouterCore.RadioState.UNKNOWN, source.radioState)
+        assertEquals(RouterCore.Confidence.CONFIRMED, source.meta.confidence)
+        assertNull(cellularSourceFromFeature(false, 100))
+        assertEquals(
+            RouterCore.Confidence.UNKNOWN,
+            cellularSourceFromFeature(null, 100)!!.meta.confidence,
+        )
+    }
+
     @Test fun wifiRadioStateMapsAndroidPlatformStates() {
         assertEquals(
             RouterCore.RadioState.ENABLED,
