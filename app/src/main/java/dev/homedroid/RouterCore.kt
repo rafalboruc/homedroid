@@ -112,6 +112,10 @@ object RouterCore {
         val defaultDataSelection: DefaultSubscriptionSelection? = null,
         val defaultVoiceSelection: DefaultSubscriptionSelection? = null,
         val defaultSmsSelection: DefaultSubscriptionSelection? = null,
+        /** Whether Android exposes the telephony messaging feature on this device. */
+        val telephonyMessagingSupported: Boolean? = null,
+        /** SmsManager's resolved default; can differ from SubscriptionManager when only one SIM is active. */
+        val smsManagerDefaultSelection: DefaultSubscriptionSelection? = null,
         val observedAtEpochMs: Long,
         val component: String = "SubscriptionManager/TelephonyManager",
         val accessLevel: AccessLevel = AccessLevel.APP_API,
