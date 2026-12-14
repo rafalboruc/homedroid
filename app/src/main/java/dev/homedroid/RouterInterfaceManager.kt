@@ -139,7 +139,7 @@ class RouterInterfaceManager(context: Context) {
             .onFailure { warnings += "Cellular data setting unavailable: ${it.javaClass.simpleName}" }
             .getOrNull()
 
-        var serviceState: String? = null
+        var voiceServiceState: String? = null
         var isRoaming: Boolean? = null
         var operatorName: String? = null
         var emergencyOnly: Boolean? = null
@@ -156,13 +156,13 @@ class RouterInterfaceManager(context: Context) {
                 val state = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     telephony.getServiceState(TelephonyManager.INCLUDE_LOCATION_DATA_NONE)
                 } else {
-                    telephony.serviceState
+                    telephony.voiceServiceState
                 }
                 if (state != null) {
-                    serviceState = cellularServiceStateName(state.state)
+                    voiceServiceState = cellularServiceStateName(state.state)
                     isRoaming = state.roaming
                     operatorName = state.operatorAlphaLong?.takeIf { it.isNotBlank() }
-                    emergencyOnly = serviceState == "EMERGENCY_ONLY"
+                    emergencyOnly = voiceServiceState == "EMERGENCY_ONLY"
                 }
                 dataNetworkType = telephony.dataNetworkType
                 dataNetworkTypeName = dataNetworkType?.let { TelephonyManager.getNetworkTypeName(it) }
@@ -187,7 +187,7 @@ class RouterInterfaceManager(context: Context) {
             supported = supported,
             dataEnabled = dataEnabled,
             now = now,
-            serviceState = serviceState,
+            voiceServiceState = voiceServiceState,
             isRoaming = isRoaming,
             operatorName = operatorName,
             emergencyOnly = emergencyOnly,
@@ -360,7 +360,7 @@ internal fun cellularSourceFromFeature(
     supported: Boolean?,
     dataEnabled: Boolean?,
     now: Long,
-    serviceState: String? = null,
+    voiceServiceState: String? = null,
     isRoaming: Boolean? = null,
     operatorName: String? = null,
     emergencyOnly: Boolean? = null,
@@ -384,9 +384,9 @@ internal fun cellularSourceFromFeature(
                 RouterCore.Confidence.CONFIRMED else RouterCore.Confidence.UNKNOWN,
         ),
         isSupported = supported,
-        radioState = if (serviceState == "POWER_OFF") RouterCore.RadioState.DISABLED else RouterCore.RadioState.UNKNOWN,
+        radioState = if (voiceServiceState == "POWER_OFF") RouterCore.RadioState.DISABLED else RouterCore.RadioState.UNKNOWN,
         dataEnabled = dataEnabled,
-        serviceState = serviceState,
+        voiceServiceState = voiceServiceState,
         isRoaming = isRoaming,
         operatorName = operatorName,
         emergencyOnly = emergencyOnly,
