@@ -130,6 +130,14 @@ Panel WWW jest interfejsem administracyjnym do bramy, więc nie może być wysta
 
 Otwórz `index.html` obok tego pliku. Zawiera wyłącznie przykładowe dane i lokalne przełączanie zakładek; nie zmienia ustawień Androida ani reguł sieciowych.
 
+## USB, urządzenia zewnętrzne i usługi plikowe
+
+Zakres Routera obejmuje również **USB & Device Management** oraz **Storage & File Services**: wykrywanie urządzeń USB, pendrive'ów i dysków, rozpoznawanie trybu host/peripheral, inwentaryzację woluminów, integrację z istniejącym File Managerem i usługami transferu, a docelowo także telefon jako NAS oraz hub przesyłania plików do klientów sieciowych.
+
+Nie budujemy drugiego File Managera ani kolejnego serwera plików. Router ma integrować istniejące elementy HomeDroid (Storage, FileBrowser, SSH/SFTP, FileX/WebDAV, Direct Share, Cluster i moduły NAS), pokazywać ich stan i możliwości oraz orkiestrację udostępniać przez wspólny silnik. Tryby MTP/PTP, USB Mass Storage i USB networking są odrębnymi scenariuszami; nie zakładamy, że każdy telefon/NAS je obsługuje.
+
+Szczegółowy zakres, model danych, ograniczenia Androida, bezpieczeństwo i kolejność audytu opisuje [USB-DEVICE-STORAGE-FILE-SERVICES.md](USB-DEVICE-STORAGE-FILE-SERVICES.md). Najpierw read-only audit, potem capability matrix i testy na fizycznych urządzeniach — bez atrap kontrolek i bez operacji na nośnikach bez jawnej zgody.
+
 ## Android 17 / API 37
 
 Audyt wpływu Android 17 na dostęp do LAN, mDNS/SSDP, Wi-Fi i tethering znajduje się w `ANDROID-17-API37-AUDIT.md`. Dokument rozdziela obecny tryb `targetSdk=36` od migracji do `targetSdk=37`.
