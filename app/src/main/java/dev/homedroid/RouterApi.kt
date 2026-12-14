@@ -232,6 +232,8 @@ class RouterApi(context: android.content.Context) {
         .put("defaultDataSelection", defaultDataSelection?.toJson() ?: JSONObject.NULL)
         .put("defaultVoiceSelection", defaultVoiceSelection?.toJson() ?: JSONObject.NULL)
         .put("defaultSmsSelection", defaultSmsSelection?.toJson() ?: JSONObject.NULL)
+        .put("telephonyMessagingSupported", telephonyMessagingSupported.jsonValue())
+        .put("smsManagerDefaultSelection", smsManagerDefaultSelection?.toJson() ?: JSONObject.NULL)
         .put("observedAtEpochMs", observedAtEpochMs)
         .put("source", component)
         .put("accessLevel", accessLevel.name)
