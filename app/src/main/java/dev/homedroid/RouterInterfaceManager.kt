@@ -101,7 +101,7 @@ class RouterInterfaceManager(context: Context) {
         val cellularSubscriptionFeatureSupported = appContext.packageManager
             .hasSystemFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION)
         val cellularHardware = readCellularHardware(now, warnings, cellularSubscriptionFeatureSupported)
-        val tethering = readTetheringInventory(now, warnings)
+        val tethering = readTetheringInventory(now, warnings, networks)
         val sources = listOfNotNull(readCellularSource(now, warnings)) + readWifiSource(now, warnings)
         val bindings = buildInterfaceBindings(networks, interfaces)
 
@@ -137,6 +137,7 @@ class RouterInterfaceManager(context: Context) {
     private fun readTetheringInventory(
         now: Long,
         warnings: MutableList<String>,
+        networks: List<RouterCore.AndroidNetwork>,
     ): RouterCore.TetheringInventory? {
         if (Build.VERSION.SDK_INT < 36) return null
 
@@ -151,9 +152,14 @@ class RouterInterfaceManager(context: Context) {
         val callback = object : TetheringManager.TetheringEventCallback {
             override fun onTetheredInterfacesChanged(interfaces: MutableSet<TetheringInterface>) {
                 result.set(interfaces.map { item ->
+                    val interfaceName = item.getInterface()
+                    val matchingNetwork = networks.singleOrNull { it.interfaceName == interfaceName }
+                    val transport = matchingNetwork?.transports
+                        ?.singleOrNull { it != RouterCore.Transport.UNKNOWN }
                     RouterCore.TetheredInterface(
                         type = if (item.type == TetheringManager.TETHERING_WIFI) "WIFI" else "UNKNOWN",
-                        interfaceName = item.getInterface(),
+                        interfaceName = interfaceName,
+                        networkTransport = transport,
                     )
                 })
                 received.countDown()
