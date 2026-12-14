@@ -34,7 +34,21 @@ class RouterApi(context: android.content.Context) {
         .put("bindings", bindings.bindingsToJsonArray())
         .put("capabilities", capabilities.capabilitiesToJsonArray())
         .put("cellularHardware", cellularHardware?.toJson() ?: JSONObject.NULL)
+        .put("tethering", tethering?.toJson() ?: JSONObject.NULL)
         .put("warnings", JSONArray(warnings))
+
+    private fun RouterCore.TetheringInventory.toJson() = JSONObject()
+        .put("interfaces", JSONArray().also { out ->
+            interfaces.forEach { item ->
+                out.put(JSONObject()
+                    .put("type", item.type)
+                    .put("interfaceName", item.interfaceName))
+            }
+        })
+        .put("observedAtEpochMs", observedAtEpochMs)
+        .put("source", component)
+        .put("accessLevel", accessLevel.name)
+        .put("confidence", confidence.name)
 
     private fun RouterCore.CellularHardware.toJson() = JSONObject()
         .put("activeModemCount", activeModemCount.jsonValue())
