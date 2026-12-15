@@ -74,7 +74,7 @@ object LocaleCore {
     fun supported(tag: String?): Boolean {
         val language = tag?.substringBefore('-')?.lowercase(Locale.ROOT) ?: return false
         return language == "en" || language == "pl" || language == "pt" || language == "ar" ||
-            language == "ru" ||
+            language == "es" || language == "ru" ||
             (language == "zh" && isTraditionalChinese(Locale.forLanguageTag(tag)))
     }
 
