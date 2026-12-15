@@ -4,6 +4,7 @@ import android.app.ActivityManager
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.security.MessageDigest
@@ -399,6 +400,14 @@ class Dashboard(private val ctx: Context) {
             .put("storageFreeMb", d.storageFreeMb)
             .put("storageTotalMb", d.storageTotalMb)
             .put("ips", jsonArray(d.ips))
+            .put("ipInterfaces", JSONArray().apply {
+                d.ipInterfaces.forEach { link ->
+                    put(JSONObject()
+                        .put("address", link.address)
+                        .put("interfaceName", link.interfaceName)
+                        .put("transport", link.transport))
+                }
+            })
             .put("uptime", d.uptimeS)
             .put("running", ServerService.running)
             .put("version", ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName)
