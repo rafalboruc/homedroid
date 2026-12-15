@@ -7267,8 +7267,13 @@ function paintVitals(el, d) {
 function paintReach(el, d) {
   const s = d.status, ts = d.modules.core.find(x => x.id === 'tailscale')?.tailscale?.status;
   const tsAddrs = ts?.state === 'Running' ? [ts.dnsName?.split('.')[0], ...(ts.ips || []).filter(ip => !ip.includes(':'))].filter(Boolean) : [];
+  const interfaces = new Map((s.ipInterfaces || []).map(link => [link.address, link]));
   setHTML($('#ovReach', el), s.ips.length || tsAddrs.length
-    ? s.ips.map(ip => `<span class="mono">${esc(ip.includes(':') ? `[${ip}]` : ip)}</span>`).join('')
+    ? s.ips.map(ip => {
+        const link = interfaces.get(ip), label = [link?.transport, link?.interfaceName].filter(Boolean).join(' · ');
+        return `<span class="mono" title="${esc(label || 'Interface not identified')}">${esc(ip.includes(':') ? `[${ip}]` : ip)}</span>`
+          + (label ? `<span class="hint">${esc(label)}</span>` : '');
+      }).join('')
       + tsAddrs.map(a => `<span class="mono" title="Tailscale">${esc(a)}</span>`).join('')
       + `<span class="hint" style="margin-left:4px">Dashboard on port 8800, SSH and SFTP on ${sshPort()}${tsAddrs.length ? ' · Tailscale names work from your tailnet' : ''}</span>`
     : '<span class="muted">No network connection</span>');
