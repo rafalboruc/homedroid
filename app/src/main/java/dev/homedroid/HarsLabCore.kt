@@ -46,7 +46,10 @@ object HarsLabCore {
 
     private val NODE_READINGS = setOf(
         "status", "can_rx", "can_last_counter", "can_last_seen", "can_age_seconds",
-        "wifi_status", "wifi_rx", "wifi_bytes", "wifi_source_ip", "wifi_last_seen", "wifi_age_seconds"
+        "wifi_status", "wifi_rx", "wifi_tx", "wifi_bytes", "wifi_tx_bytes", "wifi_source_ip", "wifi_last_seen", "wifi_age_seconds",
+        "can_status", "can_rx_frames", "can_tx_frames", "protocol_last_type", "protocol_message_id",
+        "tof_initialized", "tof_measurement_valid", "tof_distance_mm", "tof_sample_count",
+        "tof_error_count", "tof_timeout_count", "tof_last_sample_age_ms"
     )
 
     private fun isNode(node: String) = node in setOf("SORTOWNIK", "ZASYP")
