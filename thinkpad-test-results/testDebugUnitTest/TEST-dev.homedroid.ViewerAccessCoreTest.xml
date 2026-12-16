@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="dev.homedroid.ViewerAccessCoreTest" tests="14" skipped="0" failures="0" errors="0" timestamp="2026-12-16T00:43:48.835Z" hostname="hars-thinkpad" time="1.694">
+  <properties/>
+  <testcase name="viewerPasswordFollowsTheSameRulesAsAdminAndMustDiffer" classname="dev.homedroid.ViewerAccessCoreTest" time="0.003"/>
+  <testcase name="modulesLoseGeneratedLoginsAndTailscaleSecrets" classname="dev.homedroid.ViewerAccessCoreTest" time="0.001"/>
+  <testcase name="getsThatStartWorkAreDenied" classname="dev.homedroid.ViewerAccessCoreTest" time="0.001"/>
+  <testcase name="everyOtherMethodIsDenied" classname="dev.homedroid.ViewerAccessCoreTest" time="0.001"/>
+  <testcase name="passwordIsHashedSaltedAndVerified" classname="dev.homedroid.ViewerAccessCoreTest" time="1.132"/>
+  <testcase name="secretLookingKeysAreDroppedEverywhereAsLastResort" classname="dev.homedroid.ViewerAccessCoreTest" time="0.0"/>
+  <testcase name="deploysAndSettingsAreRedacted" classname="dev.homedroid.ViewerAccessCoreTest" time="0.001"/>
+  <testcase name="malformedHashesMatchNothing" classname="dev.homedroid.ViewerAccessCoreTest" time="0.001"/>
+  <testcase name="readOnlyGetsAreAllowed" classname="dev.homedroid.ViewerAccessCoreTest" time="0.0"/>
+  <testcase name="adminPasswordCannotEqualViewerPassword" classname="dev.homedroid.ViewerAccessCoreTest" time="0.549"/>
+  <testcase name="overviewIsRedactedInEverySection" classname="dev.homedroid.ViewerAccessCoreTest" time="0.001"/>
+  <testcase name="stateChangingAndPrivateEndpointsAreDenied" classname="dev.homedroid.ViewerAccessCoreTest" time="0.002"/>
+  <testcase name="nonJsonAnswersAreRefused" classname="dev.homedroid.ViewerAccessCoreTest" time="0.0"/>
+  <testcase name="lookalikePathsAreDenied" classname="dev.homedroid.ViewerAccessCoreTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="dev.homedroid.MailCoreTest" tests="18" skipped="0" failures="0" errors="0" timestamp="2026-12-16T00:43:44.757Z" hostname="hars-thinkpad" time="0.057">
+  <properties/>
+  <testcase name="dkimKeysAreReadFromStalwartsZoneFile" classname="dev.homedroid.MailCoreTest" time="0.005"/>
+  <testcase name="aMaskedRelayPasswordKeepsTheOldOne" classname="dev.homedroid.MailCoreTest" time="0.002"/>
+  <testcase name="dnsNamesAndAddresses" classname="dev.homedroid.MailCoreTest" time="0.001"/>
+  <testcase name="spfFollowsTheModeAndAddress" classname="dev.homedroid.MailCoreTest" time="0.005"/>
+  <testcase name="dnsRecordsHandleDdnsNamesAndMissingKeys" classname="dev.homedroid.MailCoreTest" time="0.007"/>
+  <testcase name="certificatesMustLookLikePem" classname="dev.homedroid.MailCoreTest" time="0.003"/>
+  <testcase name="dmarcCarriesThePolicyAndReportAddress" classname="dev.homedroid.MailCoreTest" time="0.004"/>
+  <testcase name="bootstrapSkipsAcmeAndKeepsMemoryLow" classname="dev.homedroid.MailCoreTest" time="0.001"/>
+  <testcase name="planUsesOneRsaDkimKeyThatDoesNotRotate" classname="dev.homedroid.MailCoreTest" time="0.003"/>
+  <testcase name="planMovesEveryListenerAndTheRulesOffPort25" classname="dev.homedroid.MailCoreTest" time="0.004"/>
+  <testcase name="relayModeAddsARouteAndSendsEverythingThroughIt" classname="dev.homedroid.MailCoreTest" time="0.004"/>
+  <testcase name="setupAnswersAreValidatedAndNormalized" classname="dev.homedroid.MailCoreTest" time="0.001"/>
+  <testcase name="dnsRecordsCoverWhatReceivingNeeds" classname="dev.homedroid.MailCoreTest" time="0.003"/>
+  <testcase name="dnsAnswersAreComparedLeniently" classname="dev.homedroid.MailCoreTest" time="0.007"/>
+  <testcase name="longDkimKeysSplitIntoStringsOf255" classname="dev.homedroid.MailCoreTest" time="0.001"/>
+  <testcase name="accountNamesPasswordsAndShellQuoting" classname="dev.homedroid.MailCoreTest" time="0.002"/>
+  <testcase name="clientSettingsListLanAndPublicPorts" classname="dev.homedroid.MailCoreTest" time="0.002"/>
+  <testcase name="spfIncludesAreCleanedAndLimited" classname="dev.homedroid.MailCoreTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

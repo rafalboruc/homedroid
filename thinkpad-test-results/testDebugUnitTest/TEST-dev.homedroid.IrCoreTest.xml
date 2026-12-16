@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="dev.homedroid.IrCoreTest" tests="23" skipped="0" failures="0" errors="0" timestamp="2026-12-16T00:43:44.353Z" hostname="hars-thinkpad" time="0.021">
+  <properties/>
+  <testcase name="requestRejectsBothOrNeither" classname="dev.homedroid.IrCoreTest" time="0.002"/>
+  <testcase name="checkPatternLength" classname="dev.homedroid.IrCoreTest" time="0.0"/>
+  <testcase name="checkFrequencyBounds" classname="dev.homedroid.IrCoreTest" time="0.002"/>
+  <testcase name="checkTotalDuration" classname="dev.homedroid.IrCoreTest" time="0.0"/>
+  <testcase name="checkAcceptsSignalsInsideTheLimits" classname="dev.homedroid.IrCoreTest" time="0.001"/>
+  <testcase name="prontoTinyDurationsClampToOneMicrosecond" classname="dev.homedroid.IrCoreTest" time="0.001"/>
+  <testcase name="requestProntoOutsideEmitterRangeIsRejected" classname="dev.homedroid.IrCoreTest" time="0.001"/>
+  <testcase name="requestRejectsWrongTypes" classname="dev.homedroid.IrCoreTest" time="0.001"/>
+  <testcase name="prontoAcceptsLowercaseAndExtraWhitespace" classname="dev.homedroid.IrCoreTest" time="0.001"/>
+  <testcase name="requestWithPronto" classname="dev.homedroid.IrCoreTest" time="0.001"/>
+  <testcase name="prontoUsesOnceSequenceWhenBothExist" classname="dev.homedroid.IrCoreTest" time="0.0"/>
+  <testcase name="prontoRejectsMalformed" classname="dev.homedroid.IrCoreTest" time="0.002"/>
+  <testcase name="prontoRepeatOnlyCodeSendsRepeatOnce" classname="dev.homedroid.IrCoreTest" time="0.0"/>
+  <testcase name="prontoFrequencyAndPattern" classname="dev.homedroid.IrCoreTest" time="0.0"/>
+  <testcase name="checkFrequencyAgainstSeveralRanges" classname="dev.homedroid.IrCoreTest" time="0.001"/>
+  <testcase name="requestRejectsTooLongPatternBeforeConvertingIt" classname="dev.homedroid.IrCoreTest" time="0.002"/>
+  <testcase name="requestWithRawPattern" classname="dev.homedroid.IrCoreTest" time="0.0"/>
+  <testcase name="prontoRejectsHugeInput" classname="dev.homedroid.IrCoreTest" time="0.002"/>
+  <testcase name="oddLengthPatternIsAllowed" classname="dev.homedroid.IrCoreTest" time="0.0"/>
+  <testcase name="checkValueBounds" classname="dev.homedroid.IrCoreTest" time="0.0"/>
+  <testcase name="rangesFallBackToDefault" classname="dev.homedroid.IrCoreTest" time="0.0"/>
+  <testcase name="statusDescribesTheEmitter" classname="dev.homedroid.IrCoreTest" time="0.0"/>
+  <testcase name="requestAcceptsWholeNumberDoubles" classname="dev.homedroid.IrCoreTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

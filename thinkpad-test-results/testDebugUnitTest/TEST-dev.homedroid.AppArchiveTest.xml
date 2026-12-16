@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="dev.homedroid.AppArchiveTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-16T00:43:19.494Z" hostname="hars-thinkpad" time="0.108">
+  <properties/>
+  <testcase name="libraryIsItsOwnPart" classname="dev.homedroid.AppArchiveTest" time="0.038"/>
+  <testcase name="roundTripKeepsFilesFoldersAndSkipsTheLibraryUnlessAsked" classname="dev.homedroid.AppArchiveTest" time="0.044"/>
+  <testcase name="refusesPathsOutsideTheirRoot" classname="dev.homedroid.AppArchiveTest" time="0.01"/>
+  <testcase name="aSingleFileCanBeARoot" classname="dev.homedroid.AppArchiveTest" time="0.006"/>
+  <testcase name="refusesToWriteThroughALinkItCreated" classname="dev.homedroid.AppArchiveTest" time="0.007"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

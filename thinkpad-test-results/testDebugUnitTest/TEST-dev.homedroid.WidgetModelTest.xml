@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="dev.homedroid.WidgetModelTest" tests="10" skipped="0" failures="0" errors="0" timestamp="2026-12-16T00:43:50.555Z" hostname="hars-thinkpad" time="0.015">
+  <properties/>
+  <testcase name="processNamesBecomeModuleNames" classname="dev.homedroid.WidgetModelTest" time="0.006"/>
+  <testcase name="noRoomMeansNoServiceRowsRatherThanAWrongCount" classname="dev.homedroid.WidgetModelTest" time="0.001"/>
+  <testcase name="summaryLine" classname="dev.homedroid.WidgetModelTest" time="0.002"/>
+  <testcase name="clockLine" classname="dev.homedroid.WidgetModelTest" time="0.0"/>
+  <testcase name="layoutForSize" classname="dev.homedroid.WidgetModelTest" time="0.001"/>
+  <testcase name="statusPill" classname="dev.homedroid.WidgetModelTest" time="0.0"/>
+  <testcase name="crashingServicesComeFirst" classname="dev.homedroid.WidgetModelTest" time="0.001"/>
+  <testcase name="rowsFitTheWidgetWithAMoreLine" classname="dev.homedroid.WidgetModelTest" time="0.001"/>
+  <testcase name="metricFormatting" classname="dev.homedroid.WidgetModelTest" time="0.001"/>
+  <testcase name="phonesShowBatteryAndTemperatureOrOffline" classname="dev.homedroid.WidgetModelTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

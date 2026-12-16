@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="dev.homedroid.DesktopCoreTest" tests="11" skipped="0" failures="0" errors="0" timestamp="2026-12-16T00:43:23.246Z" hostname="hars-thinkpad" time="0.066">
+  <properties/>
+  <testcase name="ndjsonEscapesNewlinesAndPreservesUnicode" classname="dev.homedroid.DesktopCoreTest" time="0.002"/>
+  <testcase name="expiredQueuedActionsCannotBeDispatchedAndCapacityIsBounded" classname="dev.homedroid.DesktopCoreTest" time="0.01"/>
+  <testcase name="addressBucketsAreBoundedAndExpire" classname="dev.homedroid.DesktopCoreTest" time="0.006"/>
+  <testcase name="acknowledgementsRequireRecipientAndExpireAtTenSeconds" classname="dev.homedroid.DesktopCoreTest" time="0.002"/>
+  <testcase name="failuresAndDisconnectsCompleteOnlyAffectedActions" classname="dev.homedroid.DesktopCoreTest" time="0.002"/>
+  <testcase name="newCodeReplacesOldAndWrongCodesAreRateLimitedPerAddress" classname="dev.homedroid.DesktopCoreTest" time="0.006"/>
+  <testcase name="multipartHasExactCrLfHeadersAndBinaryPayload" classname="dev.homedroid.DesktopCoreTest" time="0.01"/>
+  <testcase name="tokensAreRandomAndOnlyMatchingHashesAuthenticate" classname="dev.homedroid.DesktopCoreTest" time="0.008"/>
+  <testcase name="pairingExpiresAtFiveMinutesAndIsSingleUse" classname="dev.homedroid.DesktopCoreTest" time="0.002"/>
+  <testcase name="ipv6ClientsShareTheirSlash64AndMappedV4IsV4" classname="dev.homedroid.DesktopCoreTest" time="0.01"/>
+  <testcase name="codeDiesAfterTenWrongGuessesFromAnyone" classname="dev.homedroid.DesktopCoreTest" time="0.004"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

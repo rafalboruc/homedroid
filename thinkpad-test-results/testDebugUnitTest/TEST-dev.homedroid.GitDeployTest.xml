@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="dev.homedroid.GitDeployTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-16T00:43:32.951Z" hostname="hars-thinkpad" time="0.308">
+  <properties/>
+  <testcase name="legacyInTreeCheckoutIsMigratedAndScrubbed" classname="dev.homedroid.GitDeployTest" time="0.149"/>
+  <testcase name="cloneKeepsTheRepositoryOutsideTheServedTree" classname="dev.homedroid.GitDeployTest" time="0.12"/>
+  <testcase name="credentialsAreNeverStoredInTheRemoteUrl" classname="dev.homedroid.GitDeployTest" time="0.039"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

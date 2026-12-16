@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="dev.homedroid.JobProgressCoreTest" tests="14" skipped="0" failures="0" errors="0" timestamp="2026-12-16T00:43:44.379Z" hostname="hars-thinkpad" time="0.042">
+  <properties/>
+  <testcase name="parsesWgetShimBytesLinesWithUnknownTotal" classname="dev.homedroid.JobProgressCoreTest" time="0.003"/>
+  <testcase name="ordinaryLogLinesAreNotProgress" classname="dev.homedroid.JobProgressCoreTest" time="0.001"/>
+  <testcase name="anApkStageWeDoNotKnowIsStillProgressNeverALogLine" classname="dev.homedroid.JobProgressCoreTest" time="0.001"/>
+  <testcase name="percentIsFlooredClampedAndNullWithoutTotal" classname="dev.homedroid.JobProgressCoreTest" time="0.001"/>
+  <testcase name="fractionIsNullWhenIndeterminateAndClampedOtherwise" classname="dev.homedroid.JobProgressCoreTest" time="0.001"/>
+  <testcase name="shimEnvironmentConstantsAreStable" classname="dev.homedroid.JobProgressCoreTest" time="0.001"/>
+  <testcase name="trackerClampsAndNeverMovesBackwardsWithinAStream" classname="dev.homedroid.JobProgressCoreTest" time="0.003"/>
+  <testcase name="formatBytesUsesOneUnitForAPairAndTheLocaleDecimalSeparator" classname="dev.homedroid.JobProgressCoreTest" time="0.025"/>
+  <testcase name="parsesApk3StageLinesAsRatios" classname="dev.homedroid.JobProgressCoreTest" time="0.0"/>
+  <testcase name="parsesApk2LinesWithoutAStageAsInstall" classname="dev.homedroid.JobProgressCoreTest" time="0.0"/>
+  <testcase name="trackerPublishesFirstReadingThenThrottles" classname="dev.homedroid.JobProgressCoreTest" time="0.001"/>
+  <testcase name="trackerAlwaysPublishesPhaseChangeAndCompletion" classname="dev.homedroid.JobProgressCoreTest" time="0.0"/>
+  <testcase name="progressJsonCarriesNullsForUnknownTotalAndSubject" classname="dev.homedroid.JobProgressCoreTest" time="0.0"/>
+  <testcase name="countingStreamReportsRunningTotalAcrossReadSkipAndSingleByte" classname="dev.homedroid.JobProgressCoreTest" time="0.002"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

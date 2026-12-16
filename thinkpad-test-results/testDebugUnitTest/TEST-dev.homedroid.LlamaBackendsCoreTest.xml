@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="dev.homedroid.LlamaBackendsCoreTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-16T00:43:44.445Z" hostname="hars-thinkpad" time="0.01">
+  <properties/>
+  <testcase name="syncReplacesStaleCopiesAndWrongLinks" classname="dev.homedroid.LlamaBackendsCoreTest" time="0.004"/>
+  <testcase name="syncLinksOnlyCpuBackendsAndDropsStaleEntries" classname="dev.homedroid.LlamaBackendsCoreTest" time="0.004"/>
+  <testcase name="oldVulkanDriversAreRecognised" classname="dev.homedroid.LlamaBackendsCoreTest" time="0.001"/>
+  <testcase name="cpuModeExposesOnlyCpuBackends" classname="dev.homedroid.LlamaBackendsCoreTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
