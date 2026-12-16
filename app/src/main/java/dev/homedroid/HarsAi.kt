@@ -324,14 +324,31 @@ class HarsAi(private val ctx: Context, private val ai: Ai) {
             }
         }
         messages.put(JSONObject().put("role", "user").put("content", message))
+        val requiredNodes = setOf("SORTOWNIK", "ZASYP").filter { node ->
+            Regex("\\b$node\\b", RegexOption.IGNORE_CASE).containsMatchIn(message)
+        }.toSet()
+        val diagnosticRequested = Regex("\\b(test|testuj|diagnostyka|diagnostyczny|sprawdź|sprawdz|uruchom test)\\b",
+            RegexOption.IGNORE_CASE).containsMatchIn(message)
         val out = try {
             McpCore.agent(
                 messages, tools,
                 complete = { msgs ->
+                    val hasToolResult = (0 until msgs.length()).any { msgs.optJSONObject(it)?.optString("role") == "tool" }
+                    val choice = if (diagnosticRequested && !hasToolResult) "required" else "auto"
                     ai.complete(target, JSONObject().put("messages", msgs).put("tools", McpCore.openAiTools(tools))
-                        .put("tool_choice", "auto").put("stream", false).put("max_tokens", 1000).put("temperature", 0.2))
+                        .put("tool_choice", choice).put("stream", false).put("max_tokens", 1000).put("temperature", 0.2))
                 },
-                execute = { tool, args -> executeReadTool(host, port, remote, tool, args) },
+                execute = { tool, args ->
+                    if (tool.name == "hars_run_diagnostic" && requiredNodes.isNotEmpty()) {
+                        val requested = args.optString("participant").uppercase()
+                        val allowed = if (requested == "ALL") requiredNodes.size > 1
+                            else requested in requiredNodes
+                        if (!allowed) throw McpCore.ToolError(
+                            "User explicitly requested " + requiredNodes.joinToString() +
+                                "; diagnostic target " + requested + " is not allowed")
+                    }
+                    executeReadTool(host, port, remote, tool, args)
+                },
                 queue = { _, _ -> throw McpCore.ToolError("HARS AI does not queue physical actions; run only named diagnostics through Fedora's constrained test engine") },
             )
         } catch (e: Exception) {
