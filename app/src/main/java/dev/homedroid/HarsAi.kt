@@ -31,6 +31,16 @@ class HarsAi(private val ctx: Context, private val ai: Ai) {
             "Read recent events from the configured HARS-LAB monitor. Observed events are not proof that a test or physical NODE action was executed.",
             emptySchema(),
         ),
+        McpCore.Tool(
+            "hars_protocol_status", "HARS LINK protocol status",
+            "Read the Fedora HARS LINK protocol testbench status, peer leases, pending responses and measured frame counters. Read-only; does not send frames.",
+            emptySchema(),
+        ),
+        McpCore.Tool(
+            "hars_protocol_events", "HARS LINK protocol events",
+            "Read recent observed HARS LINK protocol events. TX/RX entries are host observations, not proof of physical actuation. Read-only.",
+            emptySchema(),
+        ),
     )
 
     fun handle(r: Request, seg: List<String>): Response {
@@ -40,6 +50,8 @@ class HarsAi(private val ctx: Context, private val ai: Ai) {
             r.method == "POST" && seg == listOf("settings") -> saveSettings(body)
             r.method == "GET" && seg == listOf("status") -> observe(HarsLabCore.STATUS_PATH)
             r.method == "GET" && seg == listOf("events") -> observe(HarsLabCore.EVENTS_PATH)
+            r.method == "GET" && seg == listOf("protocol", "status") -> observe(HarsLabCore.PROTOCOL_STATUS_PATH)
+            r.method == "GET" && seg == listOf("protocol", "events") -> observe(HarsLabCore.PROTOCOL_EVENTS_PATH)
             r.method == "GET" && seg == listOf("audit") ->
                 Response.json(JSONObject().put("entries", auditTail((r.query["limit"]?.toIntOrNull() ?: 60).coerceIn(1, 500))))
             r.method == "POST" && seg == listOf("agent") -> agent(body, r.client)
@@ -108,6 +120,8 @@ class HarsAi(private val ctx: Context, private val ai: Ai) {
                     val path = when (tool.name) {
                         "hars_lab_status" -> HarsLabCore.STATUS_PATH
                         "hars_lab_events" -> HarsLabCore.EVENTS_PATH
+                        "hars_protocol_status" -> HarsLabCore.PROTOCOL_STATUS_PATH
+                        "hars_protocol_events" -> HarsLabCore.PROTOCOL_EVENTS_PATH
                         else -> throw McpCore.ToolError("Unknown HARS AI tool")
                     }
                     try {
@@ -196,7 +210,8 @@ class HarsAi(private val ctx: Context, private val ai: Ai) {
         private const val AGENT_PROMPT =
             "You are HARS AI, an observer and engineering assistant for the HARS system. " +
             "Use the configured HARS-LAB tools to inspect live status and recent events rather than guessing. " +
-            "The tools are strictly read-only GET observers. Never claim to start tests, send packets, issue NODE commands, " +
+            "The tools are strictly read-only GET observers, including HARS LINK protocol status and event history. " +
+            "Never claim to start tests, send packets, issue NODE commands, " +
             "or verify physical actions. Distinguish MOCK simulated data from LIVE host-observed traffic; inspect source_mode/source " +
             "before describing observations. Distinguish packet sent, received, decoded, authorized, executed and physically verified."
     }
