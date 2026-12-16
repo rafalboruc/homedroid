@@ -882,6 +882,46 @@ test('stopping module state renders warning badge styling and hides Open and Set
     assert.doesNotMatch(card, /data-act="setupAppLogin"/);
   }
 });
+test('HARS AI renders a dedicated read-only page and calls only its scoped APIs', async () => {
+  const start = script.indexOf('// ---- HARS AI ---------------------------------------------------------------------------');
+  const end = script.indexOf('// ---- End HARS AI -----------------------------------------------------------------------', start);
+  assert.ok(start >= 0 && end > start);
+  const elements = new Map(), calls = [];
+  const settings = {elements: {enabled: {checked: true}, mode: {value: 'read_only'}, host: {value: '192.168.1.20'}, port: {value: 8080}}};
+  const chat = {elements: {message: {value: 'What is happening with ZASYP?'}}};
+  const element = selector => {
+    if (!elements.has(selector)) elements.set(selector, {innerHTML: '', textContent: '', value: '', disabled: false, scrollTop: 0, scrollHeight: 10,
+      elements: {}, querySelectorAll: () => [], setAttribute() {}});
+    return elements.get(selector);
+  };
+  elements.set('#harsAiSettings', settings); elements.set('#harsAiForm', chat);
+  const context = vm.createContext({
+    moduleConnectionLocale: () => 'en', $: element, esc: s => String(s ?? ''),
+    stored: () => null, store() {}, toast() {}, ACT: {}, registerPage(id, fn) { context.render = fn; },
+    setHTML(el, markup) { el.innerHTML = markup; return true; },
+    api: async (path, options) => {
+      calls.push({path, options});
+      if (path === 'hars-ai') return {enabled: true, mode: 'read_only', host: '192.168.1.20', port: 8080, configured: true,
+        tools: [{name: 'hars_lab_status', title: 'HARS-LAB status'}]};
+      if (path === 'ai') return {models: [{id: 'local/demo', local: true, name: 'Demo'}]};
+      if (path === 'hars-ai/check') return {ok: true, checkedAt: 1, health: {protocol_test_enabled: false, actuation_enabled: false},
+        status: {source_mode: 'MOCK', nodes: [{id: 'ZASYP'}]}};
+      if (path === 'hars-ai/chat') return {reply: 'ZASYP is present in the mock snapshot.', toolCalls: [{name: 'hars_lab_status', result: '{"nodes":[{"id":"ZASYP"}]}'}]};
+      if (path === 'hars-ai/settings') return {enabled: true, mode: 'read_only', host: '192.168.1.20', port: 8080, configured: true, tools: []};
+      throw new Error('Unexpected API ' + path);
+    },
+  });
+  vm.runInContext(script.slice(start, end), context);
+  await context.render();
+  assert.match(element('#harsAiStatus').innerHTML, /192\.168\.1\.20:8080/);
+  assert.match(element('#harsAiTools').innerHTML, /hars_lab_status/);
+  await context.ACT.harsAiCheck();
+  assert.ok(calls.some(c => c.path === 'hars-ai/check' && c.options.method === 'POST'));
+  await chat.onsubmit({preventDefault() {}, target: chat});
+  assert.ok(calls.some(c => c.path === 'hars-ai/chat' && c.options.method === 'POST'));
+  assert.match(element('#harsAiLog').innerHTML, /ZASYP is present/);
+});
+
 test('the AI page says why models cannot run on this phone', async () => {
   const start = script.indexOf('async function renderAi()');
   const fn = script.slice(start, script.indexOf('function renderAiCloud(s)', start));

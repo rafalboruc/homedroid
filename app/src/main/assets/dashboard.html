@@ -1692,38 +1692,40 @@ html[data-skin^="el-capitane"] * { scrollbar-width: thin; scrollbar-color: color
     </section>
 
     <section data-view="hars-ai" class="hidden">
-      <div class="page-head"><div class="grow"><h1>HARS AI</h1><div class="sub">A dedicated HARS observer and diagnostic assistant for Fedora HARS-LAB and its observed NODE traffic.</div></div>
-        <button class="btn sm" data-act="harsAiCheck"><svg class="i"><use href="#i-sync"/></svg>Check connection</button></div>
+      <div class="page-head"><div class="grow"><h1>HARS AI</h1><div class="sub" data-hars-copy="sub"></div></div>
+        <button class="btn sm" data-act="harsAiCheck"><svg class="i"><use href="#i-sync"/></svg><span data-hars-copy="check"></span></button></div>
       <div class="grid2" id="harsAiStatus"><div class="card pad"><div class="skeleton" style="height:18px;width:50%"></div></div><div class="card pad"><div class="skeleton" style="height:18px;width:50%"></div></div></div>
-      <h2>HARS AI policy and connection</h2>
+      <h2 data-hars-copy="policy"></h2>
       <form id="harsAiSettings" class="card pad ipcam-stack">
-        <label class="check"><input type="checkbox" name="enabled"><span><b>Enable HARS AI</b><br><span class="hint">Allows the dedicated HARS AI chat to query the configured read-only Fedora observer.</span></span></label>
+        <label class="check"><input type="checkbox" name="enabled"><span><b data-hars-copy="enable"></b><br><span class="hint" data-hars-copy="enableHint"></span></span></label>
         <div class="ai-row">
-          <label class="field">Operating mode<select name="mode">
-            <option value="read_only">READ ONLY — status and recent events</option>
-            <option value="safe">SAFE MODE — health and status only</option>
-            <option value="diagnostics">DIAGNOSTICS — protocol and transport observations</option>
+          <label class="field"><span data-hars-copy="mode"></span><select name="mode">
+            <option value="read_only" data-hars-copy="modeRead"></option>
+            <option value="safe" data-hars-copy="modeSafe"></option>
+            <option value="diagnostics" data-hars-copy="modeDiagnostics"></option>
+            <option value="controlled" disabled data-hars-copy="modeControlled"></option>
+            <option value="autonomous" disabled data-hars-copy="modeAutonomous"></option>
           </select></label>
-          <label class="field">Fedora HARS-LAB IPv4<input name="host" maxlength="15" placeholder="192.168.1.20" spellcheck="false" autocomplete="off"></label>
-          <label class="field">Monitor port<input name="port" type="number" min="1" max="65535" step="1" value="8080"></label>
+          <label class="field"><span data-hars-copy="host"></span><input name="host" maxlength="15" placeholder="192.168.1.20" spellcheck="false" autocomplete="off" dir="ltr"></label>
+          <label class="field"><span data-hars-copy="port"></span><input name="port" type="number" min="1" max="65535" step="1" value="8080" dir="ltr"></label>
         </div>
-        <div class="row" style="flex-wrap:wrap"><button class="btn primary" type="submit">Save HARS AI settings</button><span class="hint" id="harsAiSaveMsg" role="status"></span></div>
+        <div class="row" style="flex-wrap:wrap"><button class="btn primary" type="submit" data-hars-copy="save"></button><span class="hint" id="harsAiSaveMsg" role="status"></span></div>
       </form>
       <div id="harsAiCheckResult"></div>
-      <h2>HARS MCP tools</h2>
-      <p class="hint">HARS AI reuses HomeDroid's existing MCP tool registry and audit log. It does not create a second MCP server. Only the read-only HARS observer tools are offered in this tab.</p>
+      <h2 data-hars-copy="toolsTitle"></h2>
+      <p class="hint" data-hars-copy="toolsIntro"></p>
       <div class="grid2" id="harsAiTools"></div>
-      <h2>Ask HARS AI</h2>
+      <h2 data-hars-copy="chatTitle"></h2>
       <div class="card ai-chat">
-        <div class="job-head" style="flex-wrap:wrap"><select id="harsAiModel" aria-label="Model" style="width:auto;max-width:100%"></select>
-          <span class="hint grow">Read-only observer · no NODE commands</span><button class="btn ghost sm" data-act="harsAiNew">New chat</button></div>
+        <div class="job-head" style="flex-wrap:wrap"><select id="harsAiModel" aria-label="Model" style="width:auto;max-width:100%" data-hars-aria="model" dir="ltr"></select>
+          <span class="hint grow" data-hars-copy="observer"></span><button class="btn ghost sm" data-act="harsAiNew" data-hars-copy="newChat"></button></div>
         <div class="ai-log" id="harsAiLog" aria-live="polite"></div>
         <form class="ai-input" id="harsAiForm">
-          <textarea name="message" rows="2" placeholder="Ask about HARS-LAB, SORTOWNIK, ZASYP or observed protocol traffic…" aria-label="Message"></textarea>
-          <button class="btn primary" id="harsAiSend" type="submit">Send</button>
+          <textarea name="message" rows="2" data-hars-placeholder="messagePlaceholder" data-hars-aria="message"></textarea>
+          <button class="btn primary" id="harsAiSend" type="submit" data-hars-copy="send"></button>
         </form>
       </div>
-      <div class="notice info" style="margin-top:16px"><svg class="i"><use href="#i-info"/></svg><span><b>Network safety:</b> the current Fedora monitor has no authentication and binds to loopback by default. To reach it from the phone, bind it only to a trusted LAN interface and firewall it. HomeDroid accepts private IPv4 targets only. This integration is passive and does not transmit HARS packets or control NODE outputs.</span></div>
+      <div class="notice info" style="margin-top:16px"><svg class="i"><use href="#i-info"/></svg><span data-hars-copy="safety"></span></div>
     </section>
 
     <section data-view="mcp" class="hidden">
@@ -7439,14 +7441,111 @@ Object.assign(ACT, {
 });
 registerPage('mcp', renderMcp, 0);
 // ---- HARS AI ---------------------------------------------------------------------------
+const HARS_AI_COPY = {
+  en: {
+    sub: 'A dedicated HARS observer and diagnostic assistant for Fedora HARS-LAB and its observed NODE traffic.',
+    check: 'Check connection', policy: 'HARS AI policy and connection', enable: 'Enable HARS AI',
+    enableHint: 'Allows the dedicated HARS AI chat to query the configured read-only Fedora observer.',
+    mode: 'Operating mode', modeRead: 'READ ONLY — status and recent events', modeSafe: 'SAFE MODE — health and status only',
+    modeDiagnostics: 'DIAGNOSTICS — protocol and transport observations',
+    modeControlled: 'CONTROLLED — locked until approval and audit are implemented',
+    modeAutonomous: 'AUTONOMOUS — locked until bounded safety controls are implemented',
+    host: 'Fedora HARS-LAB IPv4', port: 'Monitor port', save: 'Save HARS AI settings',
+    toolsTitle: 'HARS MCP tools',
+    toolsIntro: "HARS AI reuses HomeDroid's existing MCP tool registry and audit log. It does not create a second MCP server. Only read-only HARS observer tools are offered in this tab.",
+    chatTitle: 'Ask HARS AI', model: 'Model', observer: 'Read-only observer · no NODE commands',
+    newChat: 'New chat', message: 'Message', messagePlaceholder: 'Ask about HARS-LAB, SORTOWNIK, ZASYP or observed protocol traffic…', send: 'Send',
+    safety: 'Network safety: the current Fedora monitor has no authentication and binds to loopback by default. To reach it from the phone, bind it only to a trusted LAN interface and firewall it. HomeDroid accepts private IPv4 targets only. This integration is passive and does not transmit HARS packets or control NODE outputs.',
+    notConfigured: 'Not configured', configured: 'Configured', connected: 'Connected', noHost: 'No host configured',
+    configure: 'Configure a private IPv4 address, then check the monitor.', notChecked: 'Not checked',
+    lastCheck: 'Last check: {time}', observedSource: 'Observed source',
+    sourceHint: 'MOCK, LIVE or LIVE_UNAVAILABLE is reported by Fedora; HomeDroid does not infer it.',
+    nodeRecords: '{count} NODE records in the monitor snapshot', noNodeList: 'Health and status endpoints responded; no NODE list was returned.',
+    protocolTest: 'Protocol test', actuation: 'Actuation', enabledState: 'enabled', disabledState: 'disabled',
+    noTools: 'No HARS tools are available for this profile.', askPrompt: 'Ask a question about the current HARS-LAB observer data. HARS AI will use only the tools enabled by the selected profile.',
+    you: 'You', observedCalls: 'Observed MCP calls ({count})', failed: 'failed', read: 'read',
+    saving: 'Saving…', saved: 'Saved', saveFailed: 'Could not save HARS AI settings', checkSuccess: 'HARS-LAB observer checked',
+    checkFailed: 'HARS-LAB check failed', chatError: 'HARS AI error', noModel: 'No model configured — set one up in AI first',
+    localModel: 'On this phone', toolHealth: 'HARS-LAB health', toolStatus: 'HARS-LAB status',
+    toolEvents: 'HARS-LAB recent events', toolProtocolStatus: 'HARS protocol status',
+    toolProtocolEvents: 'HARS protocol events', toolTransport: 'HARS transport comparison'
+  },
+  'pt-BR': {
+    sub: 'Assistente dedicado para observar e diagnosticar o HARS-LAB no Fedora e o tráfego observado dos NODEs.',
+    check: 'Verificar conexão', policy: 'Política e conexão do HARS AI', enable: 'Ativar HARS AI',
+    enableHint: 'Permite que o chat HARS AI consulte o observador somente leitura configurado no Fedora.',
+    mode: 'Modo de operação', modeRead: 'READ ONLY — estado e eventos recentes', modeSafe: 'SAFE MODE — somente saúde e estado',
+    modeDiagnostics: 'DIAGNÓSTICO — observações de protocolo e transporte',
+    modeControlled: 'CONTROLADO — bloqueado até a implementação de aprovação e auditoria',
+    modeAutonomous: 'AUTÔNOMO — bloqueado até a implementação de limites de segurança',
+    host: 'IPv4 do HARS-LAB no Fedora', port: 'Porta do monitor', save: 'Salvar configurações do HARS AI',
+    toolsTitle: 'Ferramentas MCP do HARS',
+    toolsIntro: 'O HARS AI reutiliza o registro de ferramentas MCP e o log de auditoria existentes do HomeDroid. Não cria um segundo servidor MCP. Esta aba oferece somente ferramentas de observação HARS sem escrita.',
+    chatTitle: 'Pergunte ao HARS AI', model: 'Modelo', observer: 'Observador somente leitura · sem comandos para NODE',
+    newChat: 'Nova conversa', message: 'Mensagem', messagePlaceholder: 'Pergunte sobre HARS-LAB, SORTOWNIK, ZASYP ou o tráfego de protocolo observado…', send: 'Enviar',
+    safety: 'Segurança de rede: o monitor atual do Fedora não tem autenticação e, por padrão, escuta apenas no loopback. Para acessá-lo pelo telefone, vincule-o somente a uma interface LAN confiável e use o firewall. O HomeDroid aceita apenas destinos IPv4 privados. Esta integração é passiva: não transmite pacotes HARS nem controla saídas dos NODEs.',
+    notConfigured: 'Não configurado', configured: 'Configurado', connected: 'Conectado', noHost: 'Nenhum host configurado',
+    configure: 'Configure um endereço IPv4 privado e verifique o monitor.', notChecked: 'Não verificado',
+    lastCheck: 'Última verificação: {time}', observedSource: 'Origem observada',
+    sourceHint: 'O Fedora informa MOCK, LIVE ou LIVE_UNAVAILABLE; o HomeDroid não deduz esse estado.',
+    nodeRecords: '{count} registros de NODE no estado do monitor', noNodeList: 'As rotas de saúde e estado responderam, mas não retornaram uma lista de NODEs.',
+    protocolTest: 'Teste de protocolo', actuation: 'Atuação', enabledState: 'ativado', disabledState: 'desativado',
+    noTools: 'Nenhuma ferramenta HARS está disponível neste perfil.', askPrompt: 'Faça uma pergunta sobre os dados atuais do observador HARS-LAB. O HARS AI usará somente as ferramentas permitidas pelo perfil.',
+    you: 'Você', observedCalls: 'Chamadas MCP observadas ({count})', failed: 'falhou', read: 'leitura',
+    saving: 'Salvando…', saved: 'Salvo', saveFailed: 'Não foi possível salvar as configurações do HARS AI', checkSuccess: 'Observador HARS-LAB verificado',
+    checkFailed: 'Falha ao verificar o HARS-LAB', chatError: 'Erro do HARS AI', noModel: 'Nenhum modelo configurado — configure um primeiro em AI',
+    localModel: 'Neste telefone', toolHealth: 'Saúde do HARS-LAB', toolStatus: 'Estado do HARS-LAB',
+    toolEvents: 'Eventos recentes do HARS-LAB', toolProtocolStatus: 'Estado do protocolo HARS',
+    toolProtocolEvents: 'Eventos do protocolo HARS', toolTransport: 'Comparação de transportes HARS'
+  },
+  ar: {
+    sub: 'مساعد مخصص لمراقبة HARS-LAB على Fedora وتشخيصه ومتابعة حركة NODE المرصودة.',
+    check: 'فحص الاتصال', policy: 'سياسة HARS AI والاتصال', enable: 'تفعيل HARS AI',
+    enableHint: 'يسمح لمحادثة HARS AI بالاستعلام عن مراقب Fedora للقراءة فقط.',
+    mode: 'وضع التشغيل', modeRead: 'READ ONLY — الحالة والأحداث الأخيرة', modeSafe: 'SAFE MODE — الصحة والحالة فقط',
+    modeDiagnostics: 'DIAGNOSTICS — مراقبة البروتوكول والنقل',
+    modeControlled: 'CONTROLLED — مقفل حتى تنفيذ الموافقة والتدقيق',
+    modeAutonomous: 'AUTONOMOUS — مقفل حتى تنفيذ حدود السلامة',
+    host: 'عنوان IPv4 لخادم HARS-LAB على Fedora', port: 'منفذ المراقب', save: 'حفظ إعدادات HARS AI',
+    toolsTitle: 'أدوات HARS MCP',
+    toolsIntro: 'يعيد HARS AI استخدام سجل أدوات MCP وسجل التدقيق الحاليين في HomeDroid. لا ينشئ خادم MCP ثانياً. تعرض هذه الصفحة أدوات مراقبة HARS للقراءة فقط.',
+    chatTitle: 'اسأل HARS AI', model: 'النموذج', observer: 'مراقبة للقراءة فقط · بلا أوامر NODE',
+    newChat: 'محادثة جديدة', message: 'الرسالة', messagePlaceholder: 'اسأل عن HARS-LAB أو SORTOWNIK أو ZASYP أو حركة البروتوكول المرصودة…', send: 'إرسال',
+    safety: 'أمان الشبكة: لا يتطلب مراقب Fedora الحالي مصادقة ويستمع افتراضياً على loopback فقط. للوصول إليه من الهاتف، اربطه بواجهة LAN موثوقة فقط واستخدم جدار الحماية. يقبل HomeDroid عناوين IPv4 الخاصة فقط. هذا التكامل للمراقبة ولا يرسل حزم HARS أو يتحكم بمخارج NODE.',
+    notConfigured: 'غير مُعد', configured: 'تم الإعداد', connected: 'متصل', noHost: 'لم يتم إعداد مضيف',
+    configure: 'أدخل عنوان IPv4 خاصاً ثم افحص المراقب.', notChecked: 'لم يتم الفحص',
+    lastCheck: 'آخر فحص: {time}', observedSource: 'المصدر المرصود',
+    sourceHint: 'يحدد Fedora الحالات MOCK أو LIVE أو LIVE_UNAVAILABLE؛ لا يستنتج HomeDroid الحالة.',
+    nodeRecords: '{count} سجلات NODE في لقطة المراقب', noNodeList: 'استجابت نقاط الصحة والحالة، لكنها لم تُرجع قائمة NODE.',
+    protocolTest: 'اختبار البروتوكول', actuation: 'التشغيل', enabledState: 'مفعّل', disabledState: 'معطّل',
+    noTools: 'لا توجد أدوات HARS متاحة لهذا الوضع.', askPrompt: 'اسأل عن بيانات مراقب HARS-LAB الحالية. سيستخدم HARS AI الأدوات المسموح بها في الوضع المحدد فقط.',
+    you: 'أنت', observedCalls: 'استدعاءات MCP المرصودة ({count})', failed: 'فشل', read: 'قراءة',
+    saving: 'جارٍ الحفظ…', saved: 'تم الحفظ', saveFailed: 'تعذر حفظ إعدادات HARS AI', checkSuccess: 'تم فحص مراقب HARS-LAB',
+    checkFailed: 'فشل فحص HARS-LAB', chatError: 'خطأ HARS AI', noModel: 'لم يتم إعداد نموذج — أعد إعداده أولاً في AI',
+    localModel: 'على هذا الهاتف', toolHealth: 'سلامة HARS-LAB', toolStatus: 'حالة HARS-LAB',
+    toolEvents: 'أحداث HARS-LAB الأخيرة', toolProtocolStatus: 'حالة بروتوكول HARS',
+    toolProtocolEvents: 'أحداث بروتوكول HARS', toolTransport: 'مقارنة وسائل نقل HARS'
+  }
+};
+const harsAiLocale = moduleConnectionLocale();
+const harsAiText = (key, vars = {}) => String((HARS_AI_COPY[harsAiLocale] || HARS_AI_COPY.en)[key] ?? HARS_AI_COPY.en[key] ?? key)
+  .replace(/\{(\w+)\}/g, (_, name) => String(vars[name] ?? ''));
+function applyHarsAiCopy() {
+  const view = $('[data-view="hars-ai"]');
+  view.lang = harsAiLocale; view.dir = harsAiLocale === 'ar' ? 'rtl' : 'ltr';
+  view.querySelectorAll('[data-hars-copy]').forEach(el => { el.textContent = harsAiText(el.dataset.harsCopy); });
+  view.querySelectorAll('[data-hars-placeholder]').forEach(el => { el.placeholder = harsAiText(el.dataset.harsPlaceholder); });
+  view.querySelectorAll('[data-hars-aria]').forEach(el => { el.setAttribute('aria-label', harsAiText(el.dataset.harsAria)); });
+}
 const harsAiPage = {s: null, models: [], model: stored('harsAiModel') || '', messages: [], check: null, busy: false};
 async function renderHarsAi() {
   const [s, ai] = await Promise.all([api('hars-ai'), api('ai')]);
   harsAiPage.s = s; harsAiPage.models = ai.models || [];
+  applyHarsAiCopy();
   const f = $('#harsAiSettings').elements;
   f.enabled.checked = !!s.enabled; f.mode.value = s.mode; f.host.value = s.host || ''; f.port.value = s.port || 8080;
-  const options = harsAiPage.models.map(m => `<option value="${esc(m.id)}">${esc(m.local ? 'On this phone' : m.label)} · ${esc(m.name)}</option>`).join('')
-    || '<option value="">No model configured — set one up in AI first</option>';
+  const options = harsAiPage.models.map(m => `<option value="${esc(m.id)}">${esc(m.local ? harsAiText('localModel') : m.label)} · ${esc(m.name)}</option>`).join('')
+    || `<option value="">${esc(harsAiText('noModel'))}</option>`;
   if (setHTML($('#harsAiModel'), options)) {
     const wanted = stored('harsAiModel');
     $('#harsAiModel').value = harsAiPage.models.some(m => m.id === wanted) ? wanted : harsAiPage.models[0]?.id || '';
@@ -7456,26 +7555,29 @@ async function renderHarsAi() {
 }
 function drawHarsAiStatus() {
   const s = harsAiPage.s || {}, c = harsAiPage.check;
-  const source = c?.status?.source_mode || c?.status?.source || 'Not checked';
-  const nodes = c?.status?.nodes;
+  const source = c?.status?.source_mode || c?.status?.source || harsAiText('notChecked');
+  const nodes = Array.isArray(c?.status?.nodes) ? c.status.nodes : null;
+  const state = !s.configured ? harsAiText('notConfigured') : c?.ok ? harsAiText('connected') : harsAiText('configured');
   setHTML($('#harsAiStatus'), `
-    <div class="card pad stack"><div class="row"><b class="grow">Fedora HARS-LAB</b><span class="badge ${s.configured ? 'starting' : ''}">${s.configured ? (c?.ok ? 'Connected' : 'Configured') : 'Not configured'}</span></div>
-      <div class="mono">${s.host ? esc(s.host) + ':' + esc(s.port) : 'No host configured'}</div>
-      <div class="hint">${c?.ok ? 'Last check: ' + new Date(c.checkedAt).toLocaleString() : 'Configure a private IPv4 address, then check the monitor.'}</div></div>
-    <div class="card pad stack"><div class="row"><b class="grow">Observed source</b><span class="badge plain">${esc(source)}</span></div>
-      <div class="hint">${c?.ok ? (nodes ? nodes.length + ' NODE records in the monitor snapshot' : 'Health and status endpoints responded; no NODE list was returned.') : 'MOCK, LIVE or LIVE_UNAVAILABLE is reported by Fedora; HomeDroid does not infer it.'}</div>
-      ${c?.ok ? `<div class="chips"><span class="chip">Protocol test: ${c.health.protocol_test_enabled ? 'enabled' : 'disabled'}</span><span class="chip">Actuation: ${c.health.actuation_enabled ? 'enabled' : 'disabled'}</span></div>` : ''}</div>`);
+    <div class="card pad stack"><div class="row"><b class="grow">Fedora HARS-LAB</b><span class="badge ${s.configured ? 'starting' : ''}">${esc(state)}</span></div>
+      <div class="mono">${s.host ? esc(s.host) + ':' + esc(s.port) : esc(harsAiText('noHost'))}</div>
+      <div class="hint">${c?.ok ? esc(harsAiText('lastCheck', {time: new Date(c.checkedAt).toLocaleString(harsAiLocale)})) : esc(harsAiText('configure'))}</div></div>
+    <div class="card pad stack"><div class="row"><b class="grow">${esc(harsAiText('observedSource'))}</b><span class="badge plain">${esc(source)}</span></div>
+      <div class="hint">${c?.ok ? esc(nodes ? harsAiText('nodeRecords', {count: nodes.length}) : harsAiText('noNodeList')) : esc(harsAiText('sourceHint'))}</div>
+      ${c?.ok ? `<div class="chips"><span class="chip">${esc(harsAiText('protocolTest'))}: ${c.health.protocol_test_enabled ? esc(harsAiText('enabledState')) : esc(harsAiText('disabledState'))}</span><span class="chip">${esc(harsAiText('actuation'))}: ${c.health.actuation_enabled ? esc(harsAiText('enabledState')) : esc(harsAiText('disabledState'))}</span></div>` : ''}</div>`);
 }
 function drawHarsAiTools() {
   const tools = harsAiPage.s?.tools || [];
-  setHTML($('#harsAiTools'), tools.map(t => `<div class="card pad"><div class="row"><b class="grow">${esc(t.title)}</b><span class="badge plain">READ ONLY</span></div><div class="hint mono">${esc(t.name)}</div><div class="hint">${esc(t.description)}</div></div>`).join('')
-    || '<div class="card pad hint">No HARS tools are available for this profile.</div>');
+  const labels = {hars_lab_health: 'toolHealth', hars_lab_status: 'toolStatus', hars_lab_events: 'toolEvents',
+    hars_lab_protocol_status: 'toolProtocolStatus', hars_lab_protocol_events: 'toolProtocolEvents', hars_lab_transport_comparison: 'toolTransport'};
+  setHTML($('#harsAiTools'), tools.map(t => `<div class="card pad"><div class="row"><b class="grow">${esc(harsAiText(labels[t.name] || 'toolsTitle'))}</b><span class="badge plain">${esc('READ ONLY')}</span></div><div class="hint mono">${esc(t.name)}</div></div>`).join('')
+    || `<div class="card pad hint">${esc(harsAiText('noTools'))}</div>`);
 }
 function drawHarsAiChat() {
   const log = $('#harsAiLog');
-  setHTML(log, harsAiPage.messages.map(m => `<div class="chat-message"><b>${m.role === 'user' ? 'You' : 'HARS AI'}</b><pre style="white-space:pre-wrap;margin:6px 0 0">${esc(m.content)}</pre>
-    ${m.toolCalls?.length ? `<details style="margin-top:8px"><summary>Observed MCP calls (${m.toolCalls.length})</summary>${m.toolCalls.map(t => `<div class="hint" style="margin-top:6px"><b>${esc(t.name)}</b> · ${t.error ? 'failed' : 'read'}<pre style="white-space:pre-wrap">${esc(t.error || t.result || '')}</pre></div>`).join('')}</details>` : ''}</div>`).join('')
-    || '<div class="hint">Ask a question about the current HARS-LAB observer data. HARS AI will use only the tools enabled by the selected profile.</div>');
+  setHTML(log, harsAiPage.messages.map(m => `<div class="chat-message"><b>${m.role === 'user' ? esc(harsAiText('you')) : 'HARS AI'}</b><pre style="white-space:pre-wrap;margin:6px 0 0">${esc(m.content)}</pre>
+    ${m.toolCalls?.length ? `<details style="margin-top:8px"><summary>${esc(harsAiText('observedCalls', {count: m.toolCalls.length}))}</summary>${m.toolCalls.map(t => `<div class="hint" style="margin-top:6px"><b>${esc(t.name)}</b> · ${esc(t.error ? harsAiText('failed') : harsAiText('read'))}<pre style="white-space:pre-wrap">${esc(t.error || t.result || '')}</pre></div>`).join('')}</details>` : ''}</div>`).join('')
+    || `<div class="hint">${esc(harsAiText('askPrompt'))}</div>`);
   log.scrollTop = log.scrollHeight;
   $('#harsAiSend').disabled = harsAiPage.busy || !harsAiPage.s?.enabled || !harsAiPage.s?.configured || !harsAiPage.models.length;
 }
@@ -7483,11 +7585,11 @@ registerPage('hars-ai', renderHarsAi, 0);
 $('#harsAiSettings').onsubmit = async e => {
   e.preventDefault();
   const f = e.target.elements, b = e.submitter;
-  b.disabled = true; $('#harsAiSaveMsg').textContent = 'Saving…';
+  b.disabled = true; $('#harsAiSaveMsg').textContent = harsAiText('saving');
   try {
     await api('hars-ai/settings', {method: 'POST', body: {enabled: f.enabled.checked, mode: f.mode.value, host: f.host.value.trim(), port: Number(f.port.value)}});
-    harsAiPage.check = null; $('#harsAiSaveMsg').textContent = 'Saved'; await renderHarsAi();
-  } catch (err) { $('#harsAiSaveMsg').textContent = err.message; }
+    harsAiPage.check = null; $('#harsAiSaveMsg').textContent = harsAiText('saved'); await renderHarsAi();
+  } catch (err) { $('#harsAiSaveMsg').textContent = harsAiText('saveFailed') + ': ' + err.message; }
   finally { b.disabled = false; }
 };
 $('#harsAiForm').onsubmit = async e => {
@@ -7500,17 +7602,18 @@ $('#harsAiForm').onsubmit = async e => {
   try {
     const out = await api('hars-ai/chat', {method: 'POST', body: {message, model: harsAiPage.model, history}});
     harsAiPage.messages.push({role: 'assistant', content: out.reply || '', toolCalls: out.toolCalls || []});
-  } catch (err) { harsAiPage.messages.push({role: 'assistant', content: 'HARS AI error: ' + (err.message || 'Request failed')}); }
+  } catch (err) { harsAiPage.messages.push({role: 'assistant', content: harsAiText('chatError') + ': ' + (err.message || 'Request failed')}); }
   finally { harsAiPage.busy = false; drawHarsAiChat(); }
 };
 $('#harsAiModel').onchange = e => { harsAiPage.model = e.target.value; store('harsAiModel', e.target.value); };
 Object.assign(ACT, {
   async harsAiCheck() {
-    try { harsAiPage.check = await api('hars-ai/check', {method: 'POST'}); drawHarsAiStatus(); toast('HARS-LAB observer checked'); }
-    catch (e) { harsAiPage.check = null; drawHarsAiStatus(); toast(e.message, true); }
+    try { harsAiPage.check = await api('hars-ai/check', {method: 'POST'}); drawHarsAiStatus(); toast(harsAiText('checkSuccess')); }
+    catch (e) { harsAiPage.check = null; drawHarsAiStatus(); toast(harsAiText('checkFailed') + ': ' + e.message, true); }
   },
   harsAiNew() { harsAiPage.messages = []; drawHarsAiChat(); },
 });
+// ---- End HARS AI -----------------------------------------------------------------------
 // ---- End HARS AI -----------------------------------------------------------------------
 
 // ---- End MCP ---------------------------------------------------------------------------
