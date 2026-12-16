@@ -191,7 +191,7 @@ class HarsAi(private val ctx: Context, private val ai: Ai) {
                     if (tool.name in setOf("hars_get_node_status", "hars_get_node_reading", "hars_run_diagnostic")) successfulNodeReads.add(requested)
                     result
                 },
-                queue = { _, _ -> throw McpCore.ToolError("HARS AI exposes read-only tools only") },
+                queue = { _, _ -> throw McpCore.ToolError("HARS AI does not queue physical actions; run only named diagnostics through Fedora's constrained test engine") },
             ).optString("reply").take(8000)
             if (requiredNodes.isNotEmpty() && !successfulNodeReads.containsAll(requiredNodes)) {
                 status = "ERROR"
