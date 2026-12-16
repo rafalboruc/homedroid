@@ -14,9 +14,10 @@ import java.util.UUID
  * HARS-only assistant surface. It deliberately owns its endpoint configuration, audit trail and
  * tool catalogue; only the model/agent loop is shared with the existing HomeDroid MCP.
  *
- * The observer reads fixed HARS-LAB monitor paths with GET. A separate signed heartbeat and a
- * bounded text-task worker use dedicated POST endpoints; task inference is local-only and exposes
- * no MCP tools, HARS LINK commands, CAN/Wi-Fi transmission or actuator control.
+ * Observation tools read fixed HARS-LAB paths with GET. A single constrained diagnostic MCP
+ * tool may POST a named test request to Fedora's diagnostic engine; Android never constructs raw
+ * HARS LINK frames or directly transmits CAN/Wi-Fi. Fedora enforces the test policy and currently
+ * exposes no physical actuator control. Heartbeat and text-task endpoints remain separate.
  */
 class HarsAi(private val ctx: Context, private val ai: Ai) {
     private val prefs = ctx.getSharedPreferences("hars_ai", Context.MODE_PRIVATE)
@@ -169,7 +170,7 @@ class HarsAi(private val ctx: Context, private val ai: Ai) {
             val successfulNodeReads = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
             val messages = JSONArray()
                 .put(JSONObject().put("role", "system").put("content", AGENT_PROMPT +
-                    " You are answering a queued diagnostic task. Fetch only the individual NODE observations needed for this task using the read-only tools. " +
+                    " You are answering a queued diagnostic task. Fetch only the individual NODE observations needed for this task using the narrow HARS tools. " +
                     "When the task names SORTOWNIK or ZASYP, use that exact NODE name; never substitute another NODE. " +
                     "If the task asks about FEDORA, do not present a NODE as FEDORA."))
                 .put(JSONObject().put("role", "user").put("content", prompt))
