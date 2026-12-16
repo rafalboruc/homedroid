@@ -267,7 +267,7 @@ class HarsAi(private val ctx: Context, private val ai: Ai) {
                 try {
                     val events = JSONObject(readHarsLab(host, port, HarsLabCore.EVENTS_PATH)).optJSONArray("events") ?: JSONArray()
                     snapshot.put("recent_events", JSONArray().apply {
-                        for (i in 0 until minOf(events.length(), 8)) put(events.optJSONObject(i) ?: continue)
+                        for (i in 0 until minOf(events.length(), 8)) events.optJSONObject(i)?.let { put(it) }
                     })
                     record(remote, "hars_lab_events", true, null)
                 } catch (e: Exception) {
@@ -277,7 +277,7 @@ class HarsAi(private val ctx: Context, private val ai: Ai) {
                 try {
                     val events = JSONObject(readHarsLab(host, port, HarsLabCore.PROTOCOL_EVENTS_PATH)).optJSONArray("events") ?: JSONArray()
                     snapshot.put("recent_protocol_events", JSONArray().apply {
-                        for (i in 0 until minOf(events.length(), 8)) put(events.optJSONObject(i) ?: continue)
+                        for (i in 0 until minOf(events.length(), 8)) events.optJSONObject(i)?.let { put(it) }
                     })
                     record(remote, "hars_protocol_events", true, null)
                 } catch (e: Exception) {
