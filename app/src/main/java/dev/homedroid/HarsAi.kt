@@ -288,18 +288,23 @@ class HarsAi(private val ctx: Context, private val ai: Ai) {
 
         val messages = JSONArray().put(JSONObject().put("role", "system").put("content", AGENT_PROMPT))
         body.optJSONArray("history")?.let { history ->
-            for (i in maxOf(0, history.length() - 20) until history.length()) {
+            // The local phone model has a much smaller context budget than cloud models.
+            // Keep only a few short turns so the live HARS snapshot and current question fit too.
+            val historyTurns = if (target.local) 4 else 20
+            val historyChars = if (target.local) 1000 else 4000
+            for (i in maxOf(0, history.length() - historyTurns) until history.length()) {
                 val item = history.optJSONObject(i) ?: continue
                 val role = item.optString("role")
                 val content = item.opt("content") as? String ?: continue
-                if (role in setOf("user", "assistant")) messages.put(JSONObject().put("role", role).put("content", content.take(4000)))
+                if (role in setOf("user", "assistant")) messages.put(JSONObject().put("role", role).put("content", content.take(historyChars)))
             }
         }
         // Place fresh facts after prior chat history so stale assistant replies cannot
         // override the current HARS monitor snapshot.
         val wantsEvents = listOf("event", "zdarzen", "zdarzeń", "wydarzen", "wydarzeń", "log", "ostatn")
             .any { it in message.lowercase() }
-        messages.put(JSONObject().put("role", "system").put("content", liveSnapshot(host, port, remote, wantsEvents)))
+        val snapshotLimit = if (target.local) (ai.cfg.contextSize * 2).coerceIn(4000, 12000) else 12000
+        messages.put(JSONObject().put("role", "system").put("content", liveSnapshot(host, port, remote, wantsEvents, snapshotLimit)))
         messages.put(JSONObject().put("role", "user").put("content", message))
         val out = try {
             if (target.local) {
@@ -352,7 +357,7 @@ class HarsAi(private val ctx: Context, private val ai: Ai) {
      * Fetches a compact live snapshot before generation. This bypasses function-calling
      * dependence for small on-device models, while keeping every network operation GET-only.
      */
-    private fun liveSnapshot(host: String, port: Int, remote: String, includeEvents: Boolean): String {
+    private fun liveSnapshot(host: String, port: Int, remote: String, includeEvents: Boolean, maxChars: Int = 12000): String {
         val snapshot = JSONObject().put("kind", "LIVE HARS-LAB observer snapshot")
             .put("captured_at_epoch_ms", System.currentTimeMillis())
         try {
@@ -417,7 +422,7 @@ class HarsAi(private val ctx: Context, private val ai: Ai) {
             "If recent_events or recent_protocol_events are present, summarize those observations when relevant. " +
             "Do not claim you cannot inspect nodes: these are current monitor observations. " +
             "Do not invent missing fields. Distinguish MOCK from LIVE and observed telemetry from physical actuation. " +
-            "JSON: " + snapshot.toString().take(12000)
+            "JSON: " + snapshot.toString().take(maxChars.coerceIn(1000, 12000))
     }
 
     private fun readHarsLab(host: String, port: Int, path: String): String {
