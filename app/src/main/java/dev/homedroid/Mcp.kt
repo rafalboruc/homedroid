@@ -221,8 +221,6 @@ class Mcp(
         "read_text_file" -> readText(a.getString("root"), a.getString("path"), a.optInt("maxBytes", 65536))
         "wake_on_lan" -> wake(a.getString("device"))
         "network_info" -> networkInfo().toString()
-        "hars_lab_status" -> readHarsLab(a.getString("host"), a.optInt("port", HarsLabCore.DEFAULT_PORT), HarsLabCore.STATUS_PATH)
-        "hars_lab_events" -> readHarsLab(a.getString("host"), a.optInt("port", HarsLabCore.DEFAULT_PORT), HarsLabCore.EVENTS_PATH)
         else -> throw McpCore.ToolError("Unknown tool ${tool.name}")
     }
 
@@ -233,46 +231,6 @@ class Mcp(
         val text = res.stream?.let { s -> ByteArrayOutputStream().also(s).toString("UTF-8") } ?: String(res.body, Charsets.UTF_8)
         if (res.status >= 400) throw McpCore.ToolError(try { JSONObject(text).optString("error") } catch (_: Exception) { "" }.ifEmpty { "Failed (HTTP ${res.status})" })
         return text
-    }
-
-    /** Fetches only the two documented, read-only HARS-LAB monitor endpoints. */
-    private fun readHarsLab(host: String, port: Int, path: String): String {
-        val target = try { HarsLabCore.endpoint(host, port, path) }
-        catch (e: IllegalArgumentException) { throw McpCore.ToolError(e.message ?: "Invalid HARS-LAB address") }
-        val connection = try { URL(target).openConnection() as HttpURLConnection }
-        catch (e: Exception) { throw McpCore.ToolError("HARS-LAB address could not be opened: ${e.message}") }
-        try {
-            connection.requestMethod = "GET"
-            connection.connectTimeout = 2500
-            connection.readTimeout = 3500
-            connection.instanceFollowRedirects = false
-            connection.setRequestProperty("Accept", "application/json")
-            val status = connection.responseCode
-            if (status != HttpURLConnection.HTTP_OK)
-                throw McpCore.ToolError("HARS-LAB returned HTTP $status")
-            if (connection.contentLength > HarsLabCore.MAX_RESPONSE_BYTES)
-                throw McpCore.ToolError("HARS-LAB response is too large")
-            val output = ByteArrayOutputStream()
-            connection.inputStream.use { input ->
-                val buffer = ByteArray(4096)
-                while (true) {
-                    val count = input.read(buffer)
-                    if (count < 0) break
-                    if (output.size() + count > HarsLabCore.MAX_RESPONSE_BYTES)
-                        throw McpCore.ToolError("HARS-LAB response is too large")
-                    output.write(buffer, 0, count)
-                }
-            }
-            val json = try { JSONObject(output.toByteArray().toString(Charsets.UTF_8)) }
-                catch (_: Exception) { throw McpCore.ToolError("HARS-LAB returned invalid JSON") }
-            return json.toString()
-        } catch (e: McpCore.ToolError) {
-            throw e
-        } catch (e: Exception) {
-            throw McpCore.ToolError("HARS-LAB request failed: ${e.message ?: e.javaClass.simpleName}")
-        } finally {
-            connection.disconnect()
-        }
     }
 
     /** The start of a text file, with the file browser's rules for what is inside a location. */
@@ -406,9 +364,6 @@ class Mcp(
         private const val AUDIT_BYTES = 512 * 1024L
         private const val AGENT_PROMPT = "You are the assistant of Homedroid, a home server running on an Android phone. " +
             "Use the tools to look things up instead of guessing, and keep answers short. Tools that change something " +
-            "(restarts, redeploys, wake on LAN) only run after the user approves them in the dashboard: say what you queued. " +
-            "HARS-LAB tools are read-only observers: they read the existing Fedora monitor and never start tests or send NODE commands. " +
-            "Always inspect source_mode/source before describing data: MOCK is simulated; LIVE is host-observed traffic. " +
-            "Never claim a Test ZASYP run started or completed from status/events alone."
+            "(restarts, redeploys, wake on LAN) only run after the user approves them in the dashboard: say what you queued."
     }
 }
