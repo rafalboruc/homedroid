@@ -46,7 +46,7 @@ class HarsAi(private val ctx: Context, private val ai: Ai) {
         ),
         McpCore.Tool(
             "hars_run_diagnostic", "Run one HARS diagnostic test",
-            "Run one real diagnostic through Fedora's HARS-LAB test engine. Use for requests such as SORTOWNIK test ACK, SORTOWNIK test STATUS, ZASYP test HALL, ZASYP test krańcówki or ZASYP test siłownika. Exact participant: SORTOWNIK, ZASYP or FEDORA. Tests: STATUS, TELEMETRY, EVENT, ACK, PING, PONG, TOF, HALL, KRAŃCÓWKA, SIŁOWNIK, CAN, WIFI. Transport: CAN, WIFI or BOTH. Fedora enforces the safety policy and returns PASS, FAIL, TIMEOUT or BLOCKED. Never claim a test passed unless the returned status is PASS. Physical actuation is currently disabled.",
+            "Run one real diagnostic through Fedora's HARS-LAB test engine. Use for requests such as SORTOWNIK test ACK, SORTOWNIK test STATUS, ZASYP test HALL, ZASYP test krańcówki or ZASYP test siłownika. Exact participant: SORTOWNIK, ZASYP, FEDORA or ALL (both NODEs plus Fedora host status). Tests: STATUS, TELEMETRY, EVENT, ACK, PING, PONG, TOF, HALL, KRAŃCÓWKA, SIŁOWNIK, CAN, WIFI. Transport: CAN, WIFI or BOTH. Fedora enforces the safety policy and returns PASS, FAIL, TIMEOUT or BLOCKED. Never claim a test passed unless the returned status is PASS. Physical actuation is currently disabled.",
             diagnosticSchema(),
         ),
     )
@@ -184,11 +184,15 @@ class HarsAi(private val ctx: Context, private val ai: Ai) {
                 },
                 execute = { tool, args ->
                     val requested = args.optString("node").ifBlank { args.optString("participant") }.uppercase()
-                    if (requiredNodes.isNotEmpty() && tool.name != "hars_list_nodes" && requested !in requiredNodes) {
+                    if (requiredNodes.isNotEmpty() && tool.name != "hars_list_nodes" &&
+                        requested != "ALL" && requested !in requiredNodes) {
                         throw McpCore.ToolError("Task names ${requiredNodes.joinToString()} but requested NODE was $requested")
                     }
                     val result = executeReadTool(host, prefs.getInt("port", HarsLabCore.DEFAULT_PORT), "ANDROID_AI_TASK", tool, args)
-                    if (tool.name in setOf("hars_get_node_status", "hars_get_node_reading", "hars_run_diagnostic")) successfulNodeReads.add(requested)
+                    if (tool.name in setOf("hars_get_node_status", "hars_get_node_reading")) successfulNodeReads.add(requested)
+                    if (tool.name == "hars_run_diagnostic") {
+                        if (requested == "ALL") successfulNodeReads.addAll(requiredNodes) else successfulNodeReads.add(requested)
+                    }
                     result
                 },
                 queue = { _, _ -> throw McpCore.ToolError("HARS AI does not queue physical actions; run only named diagnostics through Fedora's constrained test engine") },
@@ -382,8 +386,8 @@ class HarsAi(private val ctx: Context, private val ai: Ai) {
         val participant = args.optString("participant").uppercase()
         val test = args.optString("test").uppercase()
         val transport = args.optString("transport", "BOTH").uppercase()
-        if (participant !in setOf("SORTOWNIK", "ZASYP", "FEDORA")) {
-            throw McpCore.ToolError("Choose SORTOWNIK, ZASYP or FEDORA")
+        if (participant !in setOf("SORTOWNIK", "ZASYP", "FEDORA", "ALL")) {
+            throw McpCore.ToolError("Choose SORTOWNIK, ZASYP, FEDORA or ALL")
         }
         if (transport !in setOf("CAN", "WIFI", "BOTH")) {
             throw McpCore.ToolError("Choose CAN, WIFI or BOTH transport")
@@ -527,7 +531,7 @@ class HarsAi(private val ctx: Context, private val ai: Ai) {
     private fun diagnosticSchema() = JSONObject().put("type", "object")
         .put("properties", JSONObject()
             .put("participant", JSONObject().put("type", "string")
-                .put("enum", JSONArray().put("SORTOWNIK").put("ZASYP").put("FEDORA"))
+                .put("enum", JSONArray().put("SORTOWNIK").put("ZASYP").put("FEDORA").put("ALL"))
                 .put("description", "Exact participant to test"))
             .put("test", JSONObject().put("type", "string").put("enum", JSONArray().apply {
                 listOf("STATUS", "TELEMETRY", "EVENT", "ACK", "PING", "PONG", "TOF", "HALL", "KRAŃCÓWKA", "SIŁOWNIK", "CAN", "WIFI")
@@ -549,7 +553,7 @@ class HarsAi(private val ctx: Context, private val ai: Ai) {
             "First identify the NODE, then request its status or exactly one individual reading; make additional calls only when necessary. " +
             "Do not invent values and state clearly when a requested sensor value is not exposed by the monitor. " +
             "Read tools fetch current data on demand using GET. The hars_run_diagnostic tool sends only a constrained test request to Fedora; Fedora owns test execution and safety policy. " +
-            "When the user asks to test or diagnose a NODE, call hars_run_diagnostic with the exact participant and requested test. Do not claim completion without its returned result. " +
+            "When the user asks to test or diagnose a NODE, call hars_run_diagnostic with the exact participant and requested test; use participant ALL when asked to test all participants. Do not claim completion without its returned result. " +
             "Relay PASS, FAIL, TIMEOUT or BLOCKED honestly. HALL, limit-switch and actuator tests may be unavailable; never claim physical movement or sensor verification unless the returned result proves it. " +
             "Never construct raw CAN/Wi-Fi frames or send HARS LINK commands directly from Android. " +
             "Distinguish MOCK simulated data from LIVE host-observed traffic and distinguish observed packets from physical actuation."
