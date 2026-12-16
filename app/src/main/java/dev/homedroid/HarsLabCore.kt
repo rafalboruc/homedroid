@@ -36,4 +36,30 @@ object HarsLabCore {
             (a == 192 && b == 168) ||
             (a == 100 && b in 64..127)
     }
+
+    /**
+     * Validates the monitor response shape as well as its transport status. This keeps a
+     * reachable but unrelated HTTP service from being presented to HARS AI as live telemetry.
+     */
+    fun parseResponse(path: String, statusCode: Int, bytes: ByteArray): JSONObject {
+        require(path == STATUS_PATH || path == EVENTS_PATH) { "Unsupported HARS-LAB endpoint" }
+        if (statusCode != 200) throw IllegalStateException("HARS-LAB returned HTTP $statusCode")
+        if (bytes.size > MAX_RESPONSE_BYTES) throw IllegalStateException("HARS-LAB response is too large")
+        val json = try {
+            JSONObject(bytes.toString(Charsets.UTF_8))
+        } catch (_: Exception) {
+            throw IllegalArgumentException("HARS-LAB returned invalid JSON")
+        }
+        when (path) {
+            STATUS_PATH -> {
+                if (!json.optBoolean("ok") || json.optString("source").isBlank() || json.optJSONArray("nodes") == null) {
+                    throw IllegalArgumentException("HARS-LAB status response has an unexpected format")
+                }
+            }
+            EVENTS_PATH -> if (json.optJSONArray("events") == null) {
+                throw IllegalArgumentException("HARS-LAB events response has an unexpected format")
+            }
+        }
+        return json
+    }
 }
