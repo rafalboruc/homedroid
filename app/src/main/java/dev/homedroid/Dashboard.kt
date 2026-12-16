@@ -239,7 +239,7 @@ class Dashboard(private val ctx: Context) {
             seg.firstOrNull() == "mail" -> mail.handle(r, seg.drop(1))
             seg.firstOrNull() == "repeater" -> repeater.handle(r, seg.drop(1))
             seg.firstOrNull() == "mcp" -> mcp.api(r, seg.drop(1), peer != null)
-            seg.firstOrNull() == "hars-ai" -> harsAi.handle(r, seg.drop(1))
+            seg.firstOrNull() == "hars-ai" -> harsAi.handle(r, seg.drop(1), fromPeer = peer != null)
             seg.firstOrNull() == "network" -> network.handle(r, seg.drop(1))
             seg.firstOrNull() == "router" -> router.handle(r, seg.drop(1))
             seg.firstOrNull() == "ddns" -> ddns.handle(r, seg.drop(1))
