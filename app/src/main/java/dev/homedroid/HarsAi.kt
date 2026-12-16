@@ -327,7 +327,7 @@ class HarsAi(private val ctx: Context, private val ai: Ai) {
         val requiredNodes = setOf("SORTOWNIK", "ZASYP").filter { node ->
             Regex("\\b$node\\b", RegexOption.IGNORE_CASE).containsMatchIn(message)
         }.toSet()
-        val diagnosticRequested = Regex("\\b(test|testuj|diagnostyka|diagnostyczny|sprawdź|sprawdz|uruchom test)\\b",
+        val diagnosticRequested = Regex("(test|przetest|diagnostyk|sprawdź|sprawdz|uruchom)",
             RegexOption.IGNORE_CASE).containsMatchIn(message)
         val out = try {
             McpCore.agent(
