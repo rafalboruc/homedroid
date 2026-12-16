@@ -69,8 +69,10 @@ jobs:
       # The NDK is needed for native binaries. The llama runtime is NOT rebuilt in PR APK jobs:
       # the APK must keep the hash of the runtime published in its matching GitHub release.
       # Release builds compile the runtime and APK together and upload both in release.yml.
-      - name: Install NDK for native binaries
+      - name: Install NDK and native build tools
         run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$NDK_VERSION" > /dev/null
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
