@@ -162,11 +162,16 @@ class HarsAi(private val ctx: Context, private val ai: Ai) {
         var status = "DONE"
         var answer = ""
         try {
+            val wantsEvents = listOf("event", "zdarzen", "zdarzeń", "wydarzen", "wydarzeń", "log", "ostatn")
+                .any { it in prompt.lowercase() }
+            val liveContext = liveSnapshot(host, prefs.getInt("port", HarsLabCore.DEFAULT_PORT),
+                "ANDROID_AI_TASK", wantsEvents)
             val messages = JSONArray()
                 .put(JSONObject().put("role", "system").put("content",
-                    "You are HARS AI running locally on the Android gateway. Answer the diagnostic text task using only supplied text. " +
-                    "You cannot access sensors, send network commands, invoke MCP tools, transmit CAN/Wi-Fi packets, or control NODE actuators. " +
+                    "You are HARS AI running locally on the Android gateway. Answer the diagnostic text task using the current HARS-LAB observations supplied below. " +
+                    "You cannot access sensors directly, send network commands, invoke MCP tools, transmit CAN/Wi-Fi packets, or control NODE actuators. " +
                     "Never claim that a physical action was performed. State uncertainty clearly. Answer in Polish when the task is Polish."))
+                .put(JSONObject().put("role", "system").put("content", liveContext))
                 .put(JSONObject().put("role", "user").put("content", prompt))
             answer = AiCore.content(ai.complete(target, JSONObject().put("messages", messages)
                 .put("stream", false).put("max_tokens", 700).put("temperature", 0.2))).take(8000)
