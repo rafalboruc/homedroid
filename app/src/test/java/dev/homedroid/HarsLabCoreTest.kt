@@ -90,6 +90,27 @@ class HarsLabCoreTest {
         ) }.exceptionOrNull() is IllegalArgumentException)
     }
 
+
+    @Test fun signsAuthenticatedTaskRequestsAndRestrictsTaskEndpoints() {
+        val token = "0123456789abcdef0123456789abcdef"
+        val claim = HarsLabCore.androidAiTaskSignature(token, "TASK_CLAIM", 1797440000L,
+            "homedroid-a16-001", "0123456789abcdef")
+        assertEquals(64, claim.length)
+        val result = HarsLabCore.androidAiTaskSignature(token, "TASK_RESULT", 1797440000L,
+            "homedroid-a16-001", "fedcba9876543210", "123e4567-e89b-12d3-a456-426614174000",
+            "DONE", "ZASYP OK")
+        assertEquals(64, result.length)
+        assertNotEquals(claim, result)
+        assertEquals("http://10.149.172.73:8080/api/android-ai/tasks/claim",
+            HarsLabCore.taskEndpoint("10.149.172.73", 8080, HarsLabCore.ANDROID_AI_TASK_CLAIM_PATH))
+        assertEquals("http://10.149.172.73:8080/api/android-ai/tasks/result",
+            HarsLabCore.taskEndpoint("10.149.172.73", 8080, HarsLabCore.ANDROID_AI_TASK_RESULT_PATH))
+        assertTrue(runCatching { HarsLabCore.taskEndpoint("10.149.172.73", 8080, "/api/protocol/send") }
+            .exceptionOrNull() is IllegalArgumentException)
+        assertTrue(runCatching { HarsLabCore.androidAiTaskSignature(token, "TASK_CLAIM", 1L,
+            "homedroid-a16-001", "short") }.exceptionOrNull() is IllegalArgumentException)
+    }
+
     @Test fun endpointAllowsOnlyReadOnlyMonitorPaths() {
         assertEquals("http://192.168.4.2:8080/api/status",
             HarsLabCore.endpoint("192.168.4.2", 8080, HarsLabCore.STATUS_PATH))

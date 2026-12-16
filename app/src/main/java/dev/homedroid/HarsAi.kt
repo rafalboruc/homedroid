@@ -23,6 +23,7 @@ class HarsAi(private val ctx: Context, private val ai: Ai) {
     private val auditFile = File(Paths(ctx).logs, "hars-ai-audit.jsonl")
     private val memoryAudit = LogRing(500)
     @Volatile private var heartbeatThread: Thread? = null
+    @Volatile private var taskThread: Thread? = null
     @Volatile private var lastHeartbeatLogAt = 0L
 
     private val tools = listOf(
@@ -49,26 +50,46 @@ class HarsAi(private val ctx: Context, private val ai: Ai) {
     )
 
     @Synchronized fun start() {
-        if (heartbeatThread?.isAlive == true) return
-        heartbeatThread = Thread({
-            while (!Thread.currentThread().isInterrupted) {
-                try { sendAndroidHeartbeatIfConfigured() }
-                catch (e: Exception) {
-                    val now = System.currentTimeMillis()
-                    if (now - lastHeartbeatLogAt >= 60_000L) {
-                        lastHeartbeatLogAt = now
-                        Jobs.line("HARS Android heartbeat: ${e.message ?: e.javaClass.simpleName}")
+        if (heartbeatThread?.isAlive != true) {
+            heartbeatThread = Thread({
+                while (!Thread.currentThread().isInterrupted) {
+                    try { sendAndroidHeartbeatIfConfigured() }
+                    catch (e: Exception) {
+                        val now = System.currentTimeMillis()
+                        if (now - lastHeartbeatLogAt >= 60_000L) {
+                            lastHeartbeatLogAt = now
+                            Jobs.line("HARS Android heartbeat: ${e.message ?: e.javaClass.simpleName}")
+                        }
                     }
+                    try { Thread.sleep(HarsLabCore.ANDROID_AI_HEARTBEAT_INTERVAL_MS) }
+                    catch (_: InterruptedException) { Thread.currentThread().interrupt() }
                 }
-                try { Thread.sleep(HarsLabCore.ANDROID_AI_HEARTBEAT_INTERVAL_MS) }
-                catch (_: InterruptedException) { Thread.currentThread().interrupt() }
-            }
-        }, "hars-android-heartbeat").apply { isDaemon = true; start() }
+            }, "hars-android-heartbeat").apply { isDaemon = true; start() }
+        }
+        if (taskThread?.isAlive != true) {
+            taskThread = Thread({
+                var lastErrorLogAt = 0L
+                while (!Thread.currentThread().isInterrupted) {
+                    try { pollAndroidAiTask() }
+                    catch (e: Exception) {
+                        val now = System.currentTimeMillis()
+                        if (now - lastErrorLogAt >= 60_000L) {
+                            lastErrorLogAt = now
+                            Jobs.line("HARS Android task worker: ${e.message ?: e.javaClass.simpleName}")
+                        }
+                    }
+                    try { Thread.sleep(2500L) }
+                    catch (_: InterruptedException) { Thread.currentThread().interrupt() }
+                }
+            }, "hars-android-ai-tasks").apply { isDaemon = true; start() }
+        }
     }
 
     @Synchronized fun stop() {
         heartbeatThread?.interrupt()
         heartbeatThread = null
+        taskThread?.interrupt()
+        taskThread = null
     }
 
     private fun sendAndroidHeartbeatIfConfigured() {
@@ -105,6 +126,90 @@ class HarsAi(private val ctx: Context, private val ai: Ai) {
             connection.outputStream.use { it.write(payload) }
             val status = connection.responseCode
             if (status !in 200..299) throw IOException("MONITOR heartbeat HTTP $status")
+        } finally { connection.disconnect() }
+    }
+
+
+    /**
+     * Claims one text-only MONITOR task and answers with the already-running local model.
+     * This intentionally never falls back to a cloud provider and never exposes NODE/MCP tools.
+     */
+    private fun pollAndroidAiTask() {
+        val host = prefs.getString("host", "").orEmpty()
+        val token = secrets.get("android_ai_token").orEmpty()
+        if (host.isBlank() || token.isBlank()) return
+        val (_, aiState) = ai.harsHeartbeatSnapshot()
+        if (aiState != "READY") return
+        val models = ai.models()
+        val localModel = (0 until models.length()).mapNotNull { models.optJSONObject(it) }
+            .firstOrNull { it.optString("id").startsWith("local/") }?.optString("id").orEmpty()
+        if (localModel.isBlank()) return
+        val target = try { ai.target(localModel) } catch (_: Exception) { return }
+        if (!target.local) return
+
+        val deviceId = prefs.getString("android_ai_device_id", null) ?: return
+        val timestamp = System.currentTimeMillis() / 1000L
+        val nonce = UUID.randomUUID().toString().replace("-", "")
+        val signature = HarsLabCore.androidAiTaskSignature(token, "TASK_CLAIM", timestamp, deviceId, nonce)
+        val claim = postTaskJson(host, HarsLabCore.ANDROID_AI_TASK_CLAIM_PATH,
+            JSONObject().put("timestamp", timestamp).put("device_id", deviceId)
+                .put("nonce", nonce).put("signature", signature))
+        val task = claim.optJSONObject("task") ?: return
+        val taskId = task.optString("task_id")
+        val prompt = task.optString("prompt")
+        if (taskId.isBlank() || prompt.isBlank() || prompt.length > 4000) return
+
+        var status = "DONE"
+        var answer = ""
+        try {
+            val messages = JSONArray()
+                .put(JSONObject().put("role", "system").put("content",
+                    "You are HARS AI running locally on the Android gateway. Answer the diagnostic text task using only supplied text. " +
+                    "You cannot access sensors, send network commands, invoke MCP tools, transmit CAN/Wi-Fi packets, or control NODE actuators. " +
+                    "Never claim that a physical action was performed. State uncertainty clearly. Answer in Polish when the task is Polish."))
+                .put(JSONObject().put("role", "user").put("content", prompt))
+            answer = AiCore.content(ai.complete(target, JSONObject().put("messages", messages)
+                .put("stream", false).put("max_tokens", 700).put("temperature", 0.2))).take(8000)
+            if (answer.isBlank()) {
+                status = "ERROR"
+                answer = "Local model returned an empty answer."
+            }
+        } catch (e: Exception) {
+            status = "ERROR"
+            answer = (e.message ?: e.javaClass.simpleName).take(500)
+        }
+        val resultTimestamp = System.currentTimeMillis() / 1000L
+        val resultNonce = UUID.randomUUID().toString().replace("-", "")
+        val resultSignature = HarsLabCore.androidAiTaskSignature(token, "TASK_RESULT", resultTimestamp,
+            deviceId, resultNonce, taskId, status, answer)
+        postTaskJson(host, HarsLabCore.ANDROID_AI_TASK_RESULT_PATH,
+            JSONObject().put("timestamp", resultTimestamp).put("device_id", deviceId)
+                .put("nonce", resultNonce).put("task_id", taskId).put("status", status)
+                .put("response", answer).put("signature", resultSignature))
+        record("HARS-LAB", "android_ai_task_$status", status == "DONE", if (status == "ERROR") answer else null)
+    }
+
+    private fun postTaskJson(host: String, path: String, body: JSONObject): JSONObject {
+        val endpoint = HarsLabCore.taskEndpoint(host, prefs.getInt("port", HarsLabCore.DEFAULT_PORT), path)
+        val bytes = body.toString().toByteArray(Charsets.UTF_8)
+        val connection = (URL(endpoint).openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            connectTimeout = 2500
+            readTimeout = 3500
+            instanceFollowRedirects = false
+            doOutput = true
+            setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            setRequestProperty("Accept", "application/json")
+            setFixedLengthStreamingMode(bytes.size)
+        }
+        try {
+            connection.outputStream.use { it.write(bytes) }
+            val status = connection.responseCode
+            val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+            val response = stream?.use { it.readBytes() } ?: ByteArray(0)
+            if (response.size > 16 * 1024) throw IOException("HARS-LAB task response is too large")
+            if (status !in 200..299) throw IOException("MONITOR task API HTTP $status")
+            return JSONObject(response.toString(Charsets.UTF_8))
         } finally { connection.disconnect() }
     }
 

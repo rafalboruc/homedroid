@@ -19,6 +19,8 @@ object HarsLabCore {
     const val PROTOCOL_STATUS_PATH = "/api/protocol/status"
     const val PROTOCOL_EVENTS_PATH = "/api/protocol/events"
     const val ANDROID_AI_HEARTBEAT_PATH = "/api/android-ai/heartbeat"
+    const val ANDROID_AI_TASK_CLAIM_PATH = "/api/android-ai/tasks/claim"
+    const val ANDROID_AI_TASK_RESULT_PATH = "/api/android-ai/tasks/result"
     const val ANDROID_AI_HEARTBEAT_INTERVAL_MS = 5_000L
 
     fun endpoint(host: String, port: Int, path: String): String {
@@ -35,6 +37,33 @@ object HarsLabCore {
         require(isPrivateIpv4(host)) { "Use a private IPv4 address for the HARS-LAB host" }
         require(port in 1..65535) { "HARS-LAB port must be between 1 and 65535" }
         return "http://$host:$port$ANDROID_AI_HEARTBEAT_PATH"
+    }
+
+
+    fun taskEndpoint(host: String, port: Int, path: String): String {
+        require(isPrivateIpv4(host)) { "Use a private IPv4 address for the HARS-LAB host" }
+        require(port in 1..65535) { "HARS-LAB port must be between 1 and 65535" }
+        require(path in setOf(ANDROID_AI_TASK_CLAIM_PATH, ANDROID_AI_TASK_RESULT_PATH)) {
+            "Unsupported HARS-LAB Android AI task endpoint"
+        }
+        return "http://$host:$port$path"
+    }
+
+    /** Must match HARS-LAB's action-specific task HMAC canonical fields. */
+    fun androidAiTaskSignature(token: String, action: String, timestamp: Long, deviceId: String,
+        nonce: String, taskId: String = "", status: String = "", response: String = ""): String {
+        require(token.length in 32..256) { "HARS-LAB token must contain 32–256 characters" }
+        require(action in setOf("TASK_CLAIM", "TASK_RESULT")) { "Unsupported HARS AI task action" }
+        require(deviceId.matches(Regex("[A-Za-z0-9._:-]{8,80}"))) { "Invalid Android AI device ID" }
+        require(nonce.matches(Regex("[A-Za-z0-9._:-]{16,80}"))) { "Invalid Android AI task nonce" }
+        require(response.length <= 8000) { "HARS AI task response is too long" }
+        val responseHash = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(response.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
+        val canonical = listOf(action, timestamp.toString(), deviceId, nonce, taskId, status, responseHash)
+            .joinToString("\n")
+        val mac = Mac.getInstance("HmacSHA256")
+        mac.init(SecretKeySpec(token.toByteArray(Charsets.UTF_8), "HmacSHA256"))
+        return mac.doFinal(canonical.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
     }
 
     /** Must match HARS-LAB's canonical UTF-8 fields: timestamp, id, model, state, app version. */
