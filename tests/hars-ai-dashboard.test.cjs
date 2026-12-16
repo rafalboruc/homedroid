@@ -25,7 +25,7 @@ test('HARS AI has its own visible dashboard tab and page', () => {
 
 test('HARS AI owns its config, audit and read-only tool catalogue but shares the AI agent loop', () => {
   assert.match(ai, /getSharedPreferences\("hars_ai"/);
-  assert.match(ai, /hars-ai-audit\\.jsonl/);
+  assert.ok(ai.includes("hars-ai-audit.jsonl"));
   assert.match(ai, /McpCore\.agent\(/);
   assert.match(ai, /McpCore\.openAiTools\(tools\)/);
   assert.match(ai, /HARS AI currently exposes read-only tools only/);
