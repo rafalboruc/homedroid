@@ -42,6 +42,7 @@ class Dashboard(private val ctx: Context) {
     private val routines = Routines(ctx, ai)
     private val databases = Databases(paths, files, apps, deploys, alpine)
     private val mcp = Mcp(ctx, cfg, files, ai) { route(it) }
+    private val harsAi = HarsAi(ctx, ai)
     private val firewall: Firewall = Firewall(ctx) { domains.apply() }
     private val domains: Domains = Domains(ctx, paths, deploys, apps) { firewall.rules }
     private val ddns = Ddns(ctx)
@@ -238,6 +239,7 @@ class Dashboard(private val ctx: Context) {
             seg.firstOrNull() == "mail" -> mail.handle(r, seg.drop(1))
             seg.firstOrNull() == "repeater" -> repeater.handle(r, seg.drop(1))
             seg.firstOrNull() == "mcp" -> mcp.api(r, seg.drop(1), peer != null)
+            seg.firstOrNull() == "hars-ai" -> harsAi.handle(r, seg.drop(1))
             seg.firstOrNull() == "network" -> network.handle(r, seg.drop(1))
             seg.firstOrNull() == "router" -> router.handle(r, seg.drop(1))
             seg.firstOrNull() == "ddns" -> ddns.handle(r, seg.drop(1))
