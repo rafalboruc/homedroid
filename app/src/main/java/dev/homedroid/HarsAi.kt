@@ -101,6 +101,9 @@ class HarsAi(private val ctx: Context, private val ai: Ai) {
         catch (e: IllegalStateException) { return Response.error(503, e.message ?: "The model isn't available") }
 
         val messages = JSONArray().put(JSONObject().put("role", "system").put("content", AGENT_PROMPT))
+        // Small local models often ignore OpenAI tool calls. Preload live HARS data so
+        // answering node questions does not depend on the model choosing a function.
+        messages.put(JSONObject().put("role", "system").put("content", liveSnapshot(host, port, remote)))
         body.optJSONArray("history")?.let { history ->
             for (i in maxOf(0, history.length() - 20) until history.length()) {
                 val item = history.optJSONObject(i) ?: continue
@@ -138,6 +141,52 @@ class HarsAi(private val ctx: Context, private val ai: Ai) {
             return Response.error(502, e.message ?: "The model failed")
         }
         return Response.json(out.put("model", target.id).put("where", if (target.local) "local" else "cloud"))
+    }
+
+    /**
+     * Fetches a compact live snapshot before generation. This bypasses function-calling
+     * dependence for small on-device models, while keeping every network operation GET-only.
+     */
+    private fun liveSnapshot(host: String, port: Int, remote: String): String {
+        val snapshot = JSONObject().put("kind", "LIVE HARS-LAB observer snapshot")
+            .put("captured_at_epoch_ms", System.currentTimeMillis())
+        try {
+            val status = JSONObject(readHarsLab(host, port, HarsLabCore.STATUS_PATH))
+            record(remote, "hars_lab_status", true, null)
+            snapshot.put("source", status.optString("source"))
+                .put("source_mode", status.optString("source_mode"))
+                .put("interface", status.optString("interface"))
+                .put("host", status.optJSONObject("host") ?: JSONObject.NULL)
+                .put("can", status.optJSONObject("can") ?: JSONObject.NULL)
+                .put("wifi", status.optJSONObject("wifi") ?: JSONObject.NULL)
+                .put("transport_comparison", status.optJSONObject("transport_comparison") ?: JSONObject.NULL)
+            val nodes = JSONArray()
+            status.optJSONArray("nodes")?.let { source ->
+                for (i in 0 until source.length()) {
+                    val node = source.optJSONObject(i) ?: continue
+                    nodes.put(JSONObject(node.toString().take(1800)))
+                }
+            }
+            snapshot.put("nodes", nodes)
+        } catch (e: Exception) {
+            record(remote, "hars_lab_status", false, e.message)
+            snapshot.put("live_status_error", e.message ?: "HARS-LAB status unavailable")
+        }
+        try {
+            val protocol = JSONObject(readHarsLab(host, port, HarsLabCore.PROTOCOL_STATUS_PATH))
+            record(remote, "hars_protocol_status", true, null)
+            val protocolStatus = protocol.optJSONObject("status")
+            snapshot.put("hars_link", JSONObject()
+                .put("enabled", protocol.optBoolean("enabled"))
+                .put("status", protocolStatus?.toString()?.take(1800)?.let { JSONObject(it) } ?: JSONObject.NULL))
+        } catch (e: Exception) {
+            record(remote, "hars_protocol_status", false, e.message)
+            snapshot.put("hars_link_error", e.message ?: "HARS LINK status unavailable")
+        }
+        return "CURRENT HARS-LAB DATA fetched live for this message. Use these facts directly. " +
+            "Do not claim you cannot inspect nodes: the nodes array contains current monitor observations. " +
+            "Do not invent missing fields. This is host-observed telemetry, not cryptographic identity proof " +
+            "or confirmation of physical actuation. JSON: " + snapshot.toString().take(6500)
     }
 
     private fun readHarsLab(host: String, port: Int, path: String): String {
@@ -210,8 +259,9 @@ class HarsAi(private val ctx: Context, private val ai: Ai) {
     companion object {
         private const val AGENT_PROMPT =
             "You are HARS AI, an observer and engineering assistant for the HARS system. " +
-            "Use the configured HARS-LAB tools to inspect live status and recent events rather than guessing. " +
-            "The tools are strictly read-only GET observers, including HARS LINK protocol status and event history. " +
+            "Use the live HARS-LAB snapshot supplied in the system context to answer questions about the host and individual nodes. " +
+            "The snapshot is fetched directly by the app before each answer; do not wait for a tool call to use it. " +
+            "Additional tools are read-only GET observers for status and event history. " +
             "Never claim to start tests, send packets, issue NODE commands, " +
             "or verify physical actions. Distinguish MOCK simulated data from LIVE host-observed traffic; inspect source_mode/source " +
             "before describing observations. Distinguish packet sent, received, decoded, authorized, executed and physically verified."
