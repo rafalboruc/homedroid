@@ -6,7 +6,7 @@ import org.json.JSONObject
  * Address and endpoint policy for the HARS-LAB observer.
  *
  * The monitor is currently an unauthenticated, read-only HTTP service. Restrict
- * this client to explicitly supplied private IPv4 addresses and the two fixed
+ * this client to explicitly supplied private IPv4 addresses and the fixed allowlisted
  * GET endpoints; do not turn an AI tool argument into a general URL fetcher.
  */
 object HarsLabCore {
@@ -48,7 +48,7 @@ object HarsLabCore {
      * reachable but unrelated HTTP service from being presented to HARS AI as live telemetry.
      */
     fun parseResponse(path: String, statusCode: Int, bytes: ByteArray): JSONObject {
-        require(path == STATUS_PATH || path == EVENTS_PATH) { "Unsupported HARS-LAB endpoint" }
+        require(isReadOnlyPath(path)) { "Unsupported HARS-LAB endpoint" }
         if (statusCode != 200) throw IllegalStateException("HARS-LAB returned HTTP $statusCode")
         if (bytes.size > MAX_RESPONSE_BYTES) throw IllegalStateException("HARS-LAB response is too large")
         val json = try {
