@@ -77,14 +77,24 @@ object McpCore {
         Tool("wake_on_lan", "Wake on LAN", "Wakes a saved Wake on LAN device by its name or id.", schema(
             "device" to string("Device name or id, as saved in Wake on LAN", maxLength = 64), required = listOf("device")), write = true),
         Tool("network_info", "Network info", "The phone's network interfaces and addresses, and how the dashboard is reachable (Tailscale, Cloudflare Tunnel).", schema()),
-        Tool("hars_lab_status", "HARS-LAB status", "Reads the current read-only HARS-LAB monitor status from a Fedora host. This observes existing data only; it does not start a test, send HARS packets or control a NODE.", schema(
+        Tool("hars_lab_health", "HARS-LAB health", "Reads monitor health and declared read-only / protocol-test / actuation capabilities. Never sends packets or controls a NODE.", schema(
             "host" to string("Private IPv4 address of the Fedora HARS-LAB host", "^(?:[0-9]{1,3}\\.){3}[0-9]{1,3}$", 15),
-            "port" to integer("HARS-LAB web monitor port", 1, 65535, 8080),
-            required = listOf("host"))),
-        Tool("hars_lab_events", "HARS-LAB recent events", "Reads the recent event log from the read-only HARS-LAB monitor. Events are observed monitor facts, not proof that an AI test was started. This tool never sends packets or controls a NODE.", schema(
+            "port" to integer("HARS-LAB web monitor port", 1, 65535, 8080), required = listOf("host"))),
+        Tool("hars_lab_status", "HARS-LAB status", "Reads monitor status, including observed NODE and transport state. Does not start tests, send packets or control a NODE.", schema(
             "host" to string("Private IPv4 address of the Fedora HARS-LAB host", "^(?:[0-9]{1,3}\\.){3}[0-9]{1,3}$", 15),
-            "port" to integer("HARS-LAB web monitor port", 1, 65535, 8080),
-            required = listOf("host"))),
+            "port" to integer("HARS-LAB web monitor port", 1, 65535, 8080), required = listOf("host"))),
+        Tool("hars_lab_events", "HARS-LAB recent events", "Reads recent monitor events. Events are observed facts, not proof that an AI test was started.", schema(
+            "host" to string("Private IPv4 address of the Fedora HARS-LAB host", "^(?:[0-9]{1,3}\\.){3}[0-9]{1,3}$", 15),
+            "port" to integer("HARS-LAB web monitor port", 1, 65535, 8080), required = listOf("host"))),
+        Tool("hars_lab_protocol_status", "HARS protocol status", "Reads the optional Fedora HARS protocol engine status. Read-only; it does not start a run or transmit a frame.", schema(
+            "host" to string("Private IPv4 address of the Fedora HARS-LAB host", "^(?:[0-9]{1,3}\\.){3}[0-9]{1,3}$", 15),
+            "port" to integer("HARS-LAB web monitor port", 1, 65535, 8080), required = listOf("host"))),
+        Tool("hars_lab_protocol_events", "HARS protocol events", "Reads protocol observer events. These are observed events, not a command interface.", schema(
+            "host" to string("Private IPv4 address of the Fedora HARS-LAB host", "^(?:[0-9]{1,3}\\.){3}[0-9]{1,3}$", 15),
+            "port" to integer("HARS-LAB web monitor port", 1, 65535, 8080), required = listOf("host"))),
+        Tool("hars_lab_transport_comparison", "HARS transport comparison", "Reads CAN/Wi-Fi transport comparison counters and state. Read-only.", schema(
+            "host" to string("Private IPv4 address of the Fedora HARS-LAB host", "^(?:[0-9]{1,3}\\.){3}[0-9]{1,3}$", 15),
+            "port" to integer("HARS-LAB web monitor port", 1, 65535, 8080), required = listOf("host"))),
     )
 
     /** Tools a client may see and call. */

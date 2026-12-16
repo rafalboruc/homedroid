@@ -10,7 +10,7 @@ class DirectLinksCoreTest {
     private val navTabs = setOf(
         "overview", "modules", "deploys", "mail", "files", "databases", "documents", "network",
         "wol", "domains", "request-logs", "ddns", "firewall", "repeater", "camera", "cameras",
-        "cluster", "desktop", "battery", "ai", "ssh", "settings",
+        "cluster", "desktop", "battery", "ai", "hars-ai", "ssh", "settings",
     )
 
     @Test fun everyDashboardMenuHasAPath() {
@@ -26,6 +26,7 @@ class DirectLinksCoreTest {
     @Test fun pathsMapBackToTheirMenu() {
         for (tab in navTabs) assertEquals(tab, DirectLinksCore.tabForPath("/$tab"))
         assertEquals("ai", DirectLinksCore.tabForPath("/ai"))
+        assertEquals("hars-ai", DirectLinksCore.tabForPath("/hars-ai"))
         assertEquals("files", DirectLinksCore.tabForPath("/files"))
         assertEquals("request-logs", DirectLinksCore.tabForPath("/request-logs"))
         assertEquals("overview", DirectLinksCore.tabForPath("/overview"))

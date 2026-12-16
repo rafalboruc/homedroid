@@ -217,8 +217,12 @@ class Mcp(
         "read_text_file" -> readText(a.getString("root"), a.getString("path"), a.optInt("maxBytes", 65536))
         "wake_on_lan" -> wake(a.getString("device"))
         "network_info" -> networkInfo().toString()
+        "hars_lab_health" -> readHarsLab(a.getString("host"), a.optInt("port", HarsLabCore.DEFAULT_PORT), HarsLabCore.HEALTH_PATH)
         "hars_lab_status" -> readHarsLab(a.getString("host"), a.optInt("port", HarsLabCore.DEFAULT_PORT), HarsLabCore.STATUS_PATH)
         "hars_lab_events" -> readHarsLab(a.getString("host"), a.optInt("port", HarsLabCore.DEFAULT_PORT), HarsLabCore.EVENTS_PATH)
+        "hars_lab_protocol_status" -> readHarsLab(a.getString("host"), a.optInt("port", HarsLabCore.DEFAULT_PORT), HarsLabCore.PROTOCOL_STATUS_PATH)
+        "hars_lab_protocol_events" -> readHarsLab(a.getString("host"), a.optInt("port", HarsLabCore.DEFAULT_PORT), HarsLabCore.PROTOCOL_EVENTS_PATH)
+        "hars_lab_transport_comparison" -> readHarsLab(a.getString("host"), a.optInt("port", HarsLabCore.DEFAULT_PORT), HarsLabCore.TRANSPORT_COMPARISON_PATH)
         else -> throw McpCore.ToolError("Unknown tool ${tool.name}")
     }
 
@@ -232,7 +236,7 @@ class Mcp(
     }
 
 
-    /** Fetches only the two documented, read-only HARS-LAB monitor endpoints. */
+    /** Fetches only the fixed, documented, read-only HARS-LAB monitor GET endpoints. */
     private fun readHarsLab(host: String, port: Int, path: String): String {
         val target = try { HarsLabCore.endpoint(host, port, path) }
         catch (e: IllegalArgumentException) { throw McpCore.ToolError(e.message ?: "Invalid HARS-LAB address") }
@@ -374,6 +378,48 @@ class Mcp(
         }
         return Response.json(out.put("model", target.id).put("where", if (target.local) "local" else "cloud")
             .put("pending", JSONArray().apply { pendingList().forEach { put(it.json()) } }))
+    }
+
+    /** HARS AI agent reuses HomeDroid inference, MCP schemas and audit, with only read-only HARS tools. */
+    fun harsAgent(body: JSONObject, remote: String, host: String, port: Int, mode: String): Response {
+        val message = body.optString("message").trim()
+        if (message.isEmpty() || message.length > 8000) return Response.error(400, "Write a message (up to 8000 characters)")
+        if (!HarsAiCore.validMode(mode)) return Response.error(400, "Unsupported HARS AI mode")
+        try { HarsLabCore.endpoint(host, port, HarsLabCore.HEALTH_PATH) }
+        catch (e: IllegalArgumentException) { return Response.error(400, e.message ?: "Invalid HARS-LAB target") }
+        val models = ai.models()
+        val model = body.optString("model").ifEmpty { if (models.length() > 0) models.getJSONObject(0).getString("id") else "" }
+        if (model.isEmpty()) return Response.error(409, "Set up a model in AI first: one on this phone or a cloud service")
+        val target = try { ai.target(model) } catch (e: IllegalArgumentException) {
+            return Response.error(404, e.message ?: "Unknown model")
+        } catch (e: IllegalStateException) { return Response.error(503, e.message ?: "The model isn't available") }
+        val names = HarsAiCore.toolsForMode(mode).toSet()
+        val noArgs = JSONObject().put("type", "object").put("properties", JSONObject()).put("required", JSONArray()).put("additionalProperties", false)
+        val tools = McpCore.TOOLS.filter { it.name in names }.map {
+            McpCore.Tool(it.name, it.title, it.description + " Uses the configured Fedora host; takes no arguments.", noArgs)
+        }
+        val prompt = "You are HARS AI inside HomeDroid. Observe HARS-LAB at $host:$port using only the supplied read-only tools. " +
+            "Never start tests, transmit packets, control NODEs or invent observations. Distinguish MOCK, LIVE and LIVE_UNAVAILABLE using source_mode/source. " +
+            "Include updated_at or event timestamps when present. Do not infer NODE reachability from host counters alone. " +
+            "Never claim a test started or completed unless the monitor contains a correlated run record. Profile: $mode."
+        val messages = JSONArray().put(JSONObject().put("role", "system").put("content", prompt))
+        body.optJSONArray("history")?.let { h ->
+            for (i in maxOf(0, h.length() - 20) until h.length()) {
+                val item = h.optJSONObject(i) ?: continue
+                val role = item.optString("role")
+                val content = item.opt("content") as? String ?: continue
+                if (role in setOf("user", "assistant")) messages.put(JSONObject().put("role", role).put("content", content.take(4000)))
+            }
+        }
+        messages.put(JSONObject().put("role", "user").put("content", message))
+        val out = try {
+            McpCore.agent(messages, tools,
+                complete = { msgs -> ai.complete(target, JSONObject().put("messages", msgs).put("tools", McpCore.openAiTools(tools))
+                    .put("tool_choice", "auto").put("stream", false).put("max_tokens", 900).put("temperature", 0.2)) },
+                execute = { tool, _ -> runTool(tool, JSONObject().put("host", host).put("port", port), remote, "hars-ai") },
+                queue = { _, _ -> throw McpCore.ToolError("HARS AI is read-only; no write tools are available") })
+        } catch (e: Exception) { return Response.error(502, e.message ?: "The HARS AI model failed") }
+        return Response.json(out.put("model", target.id).put("where", if (target.local) "local" else "cloud").put("mode", mode))
     }
 
     private fun addPending(tool: McpCore.Tool, args: JSONObject): String = synchronized(pending) {

@@ -4,8 +4,17 @@
 
 The HomeDroid MCP/AI agent exposes two read-only tools:
 
+- `hars_lab_health(host, port=8080)` — GET `/api/health`;
 - `hars_lab_status(host, port=8080)` — GET `/api/status`;
-- `hars_lab_events(host, port=8080)` — GET `/api/events`.
+- `hars_lab_events(host, port=8080)` — GET `/api/events`;
+- `hars_lab_protocol_status(host, port=8080)` — GET `/api/protocol/status`;
+- `hars_lab_protocol_events(host, port=8080)` — GET `/api/protocol/events`;
+- `hars_lab_transport_comparison(host, port=8080)` — GET `/api/transport-comparison`.
+
+The dedicated HARS AI dashboard page configures the Fedora private IPv4 target and chooses a
+read-only profile. Its internal agent reuses the existing HomeDroid AI model selection, MCP
+tool registry and MCP audit log; it does not create another MCP server. The configured host and
+port are injected by HomeDroid, not chosen by the model.
 
 The host must be an explicitly supplied private IPv4 address (RFC1918 or Tailscale CGNAT range). The client accepts only the two fixed paths, does not follow redirects, uses short timeouts, and caps response size. Calls pass through the existing MCP audit path. No new dependency or Android permission is required.
 

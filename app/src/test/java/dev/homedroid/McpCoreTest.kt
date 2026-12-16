@@ -102,6 +102,19 @@ class McpCoreTest {
         assertNotNull(McpCore.validate(status.schema, JSONObject().put("host", "192.168.4.2").put("extra", true)))
     }
 
+    @Test fun allHarsObserverToolsAreReadOnlyAndUseOnlyFixedMonitorPaths() {
+        val names = listOf(
+            "hars_lab_health", "hars_lab_status", "hars_lab_events",
+            "hars_lab_protocol_status", "hars_lab_protocol_events", "hars_lab_transport_comparison"
+        )
+        for (name in names) {
+            val tool = McpCore.TOOLS.first { it.name == name }
+            assertFalse("$name must remain read-only", tool.write)
+            assertNull(McpCore.validate(tool.schema, JSONObject().put("host", "192.168.4.2")))
+            assertNotNull(McpCore.validate(tool.schema, JSONObject().put("host", "8.8.8.8")))
+        }
+    }
+
     @Test fun tokensCompareExactly() {
         val t = McpCore.newToken()
         assertTrue(Regex("hdm_[0-9a-f]{64}").matches(t))

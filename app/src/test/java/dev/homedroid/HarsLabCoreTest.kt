@@ -23,8 +23,15 @@ class HarsLabCoreTest {
             HarsLabCore.endpoint("192.168.4.2", 8080, HarsLabCore.STATUS_PATH))
         assertEquals("http://100.100.10.2:8081/api/events",
             HarsLabCore.endpoint("100.100.10.2", 8081, HarsLabCore.EVENTS_PATH))
+        assertEquals("http://192.168.4.2:8080/api/health",
+            HarsLabCore.endpoint("192.168.4.2", 8080, HarsLabCore.HEALTH_PATH))
+        assertEquals("http://192.168.4.2:8080/api/protocol/events",
+            HarsLabCore.endpoint("192.168.4.2", 8080, HarsLabCore.PROTOCOL_EVENTS_PATH))
+        assertEquals("http://192.168.4.2:8080/api/transport-comparison",
+            HarsLabCore.endpoint("192.168.4.2", 8080, HarsLabCore.TRANSPORT_COMPARISON_PATH))
         assertTrue(runCatching { HarsLabCore.endpoint("8.8.8.8", 8080, HarsLabCore.STATUS_PATH) }.exceptionOrNull() is IllegalArgumentException)
         assertTrue(runCatching { HarsLabCore.endpoint("192.168.1.2", 0, HarsLabCore.STATUS_PATH) }.exceptionOrNull() is IllegalArgumentException)
         assertTrue(runCatching { HarsLabCore.endpoint("192.168.1.2", 8080, "/api/anything") }.exceptionOrNull() is IllegalArgumentException)
+        assertTrue(runCatching { HarsLabCore.endpoint("192.168.1.2", 8080, "/api/protocol/send") }.exceptionOrNull() is IllegalArgumentException)
     }
 }

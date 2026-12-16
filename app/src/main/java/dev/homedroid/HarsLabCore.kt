@@ -10,13 +10,18 @@ package dev.homedroid
 object HarsLabCore {
     const val DEFAULT_PORT = 8080
     const val MAX_RESPONSE_BYTES = 128 * 1024
+    const val HEALTH_PATH = "/api/health"
     const val STATUS_PATH = "/api/status"
     const val EVENTS_PATH = "/api/events"
+    const val PROTOCOL_STATUS_PATH = "/api/protocol/status"
+    const val PROTOCOL_EVENTS_PATH = "/api/protocol/events"
+    const val TRANSPORT_COMPARISON_PATH = "/api/transport-comparison"
+    val OBSERVER_PATHS = setOf(HEALTH_PATH, STATUS_PATH, EVENTS_PATH, PROTOCOL_STATUS_PATH, PROTOCOL_EVENTS_PATH, TRANSPORT_COMPARISON_PATH)
 
     fun endpoint(host: String, port: Int, path: String): String {
         require(isPrivateIpv4(host)) { "Use a private IPv4 address for the HARS-LAB host" }
         require(port in 1..65535) { "HARS-LAB port must be between 1 and 65535" }
-        require(path == STATUS_PATH || path == EVENTS_PATH) { "Unsupported HARS-LAB endpoint" }
+        require(path in OBSERVER_PATHS) { "Unsupported HARS-LAB endpoint" }
         return "http://$host:$port$path"
     }
 
