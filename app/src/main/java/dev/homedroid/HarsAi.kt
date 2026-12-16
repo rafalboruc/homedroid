@@ -164,7 +164,7 @@ class HarsAi(private val ctx: Context, private val ai: Ai) {
             status.optJSONArray("nodes")?.let { source ->
                 for (i in 0 until source.length()) {
                     val node = source.optJSONObject(i) ?: continue
-                    nodes.put(JSONObject(node.toString().take(1800)))
+                    nodes.put(node)
                 }
             }
             snapshot.put("nodes", nodes)
@@ -178,7 +178,7 @@ class HarsAi(private val ctx: Context, private val ai: Ai) {
             val protocolStatus = protocol.optJSONObject("status")
             snapshot.put("hars_link", JSONObject()
                 .put("enabled", protocol.optBoolean("enabled"))
-                .put("status", protocolStatus?.toString()?.take(1800)?.let { JSONObject(it) } ?: JSONObject.NULL))
+                .put("status", protocolStatus ?: JSONObject.NULL))
         } catch (e: Exception) {
             record(remote, "hars_protocol_status", false, e.message)
             snapshot.put("hars_link_error", e.message ?: "HARS LINK status unavailable")
@@ -186,7 +186,7 @@ class HarsAi(private val ctx: Context, private val ai: Ai) {
         return "CURRENT HARS-LAB DATA fetched live for this message. Use these facts directly. " +
             "Do not claim you cannot inspect nodes: the nodes array contains current monitor observations. " +
             "Do not invent missing fields. This is host-observed telemetry, not cryptographic identity proof " +
-            "or confirmation of physical actuation. JSON: " + snapshot.toString().take(6500)
+            "or confirmation of physical actuation. JSON: " + snapshot.toString().take(10000)
     }
 
     private fun readHarsLab(host: String, port: Int, path: String): String {
