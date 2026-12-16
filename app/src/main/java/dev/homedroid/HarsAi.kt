@@ -79,7 +79,7 @@ class HarsAi(private val ctx: Context, private val ai: Ai) {
                             Jobs.line("HARS Android task worker: ${e.message ?: e.javaClass.simpleName}")
                         }
                     }
-                    try { Thread.sleep(2500L) }
+                    try { Thread.sleep(HarsLabCore.ANDROID_AI_TASK_POLL_INTERVAL_MS) }
                     catch (_: InterruptedException) { Thread.currentThread().interrupt() }
                 }
             }, "hars-android-ai-tasks").apply { isDaemon = true; start() }
