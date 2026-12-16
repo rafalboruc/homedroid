@@ -1387,6 +1387,7 @@ html[data-skin^="el-capitane"] * { scrollbar-width: thin; scrollbar-color: color
       <div class="ng" data-group="intelligence"><div class="nav-group" id="ng-intelligence">Intelligence</div><div class="ng-items" role="group" aria-labelledby="ng-intelligence">
         <a title="AI" href="#ai" data-tab="ai"><svg class="i"><use href="#i-sparkle"/></svg><span class="nav-label">AI</span></a>
         <a title="MCP" href="#mcp" data-tab="mcp"><svg class="i"><use href="#i-plug"/></svg><span class="nav-label">MCP</span></a>
+        <a title="HARS AI" href="#hars-ai" data-tab="hars-ai"><svg class="i"><use href="#i-sparkle"/></svg><span class="nav-label">HARS AI</span></a>
       </div></div>
       <div class="ng" data-group="system"><div class="nav-group" id="ng-system">System</div><div class="ng-items" role="group" aria-labelledby="ng-system">
         <a title="Terminal &amp; SSH" href="#ssh" data-tab="ssh"><svg class="i"><use href="#i-terminal"/></svg><span class="nav-label">Terminal &amp; SSH</span></a>
@@ -1829,6 +1830,32 @@ html[data-skin^="el-capitane"] * { scrollbar-width: thin; scrollbar-color: color
           <button class="btn ghost" data-act="fwAdd" data-a="allow" data-cidr="192.168.0.0/16" data-note="Home network">+ Home network</button><button class="btn ghost" data-act="fwAddMe">+ My address</button>
           <div class="grow"></div><button class="btn" id="fwRevert" data-act="fwRevert" disabled>Revert</button><button class="btn primary" id="fwSave" data-act="fwSave" disabled>Save rules</button></div></div>
       <div class="hint" style="margin-top:8px"><b>Dashboard</b> rules guard this page (port 8800). <b>Web sites</b> rules guard the sites and domains Caddy serves (port 8080).</div>
+    </section>
+
+    <section data-view="hars-ai" class="hidden">
+      <div class="page-head"><div class="grow"><h1>HARS AI</h1><div class="sub">A separate HARS assistant connected to HARS-LAB. It observes status and events only; it cannot start tests or send commands to NODE.</div></div><button class="btn ghost sm" data-act="harsAiRefresh">Refresh</button></div>
+      <div class="card pad">
+        <div class="job-head"><h2 class="grow" style="margin:0">HARS-LAB connection</h2><span class="badge plain">Read-only</span></div>
+        <div class="grid" style="grid-template-columns:minmax(0,2fr) minmax(110px,1fr);margin-top:12px">
+          <label class="field">Private IPv4 address<input id="harsAiHost" type="text" inputmode="decimal" placeholder="192.168.1.20" autocomplete="off"></label>
+          <label class="field">Port<input id="harsAiPort" type="number" min="1" max="65535" value="8080"></label>
+        </div>
+        <div class="row" style="flex-wrap:wrap"><button class="btn primary" data-act="harsAiSave">Save connection</button><button class="btn" data-act="harsAiStatus">Read status</button><button class="btn" data-act="harsAiEvents">Read recent events</button><span id="harsAiConnection" class="hint grow">Not configured</span></div>
+        <div class="hint" style="margin-top:8px">Only the configured private IPv4 address is used. Requests are limited to GET /api/status and GET /api/events.</div>
+      </div>
+      <div class="grid" style="margin-top:16px">
+        <div class="card pad"><div class="job-head"><h2 class="grow" style="margin:0">HARS-LAB status</h2></div><pre id="harsAiStatus" class="mono" style="white-space:pre-wrap;overflow-wrap:anywhere;margin-bottom:0">Not read yet.</pre></div>
+        <div class="card pad"><div class="job-head"><h2 class="grow" style="margin:0">Recent events</h2></div><pre id="harsAiEvents" class="mono" style="white-space:pre-wrap;overflow-wrap:anywhere;margin-bottom:0">Not read yet.</pre></div>
+      </div>
+      <h2>HARS assistant</h2>
+      <div class="card ai-chat">
+        <div class="job-head" style="flex-wrap:wrap"><select id="harsAiModel" aria-label="Model" style="width:auto;max-width:100%"></select><span class="hint grow">Uses the shared AI engine with HARS-only read tools.</span><button class="btn ghost sm" data-act="harsAiNew">New chat</button></div>
+        <div id="harsAiNoModel"></div>
+        <div class="ai-log" id="harsAiLog" translate="no" aria-live="polite"></div>
+        <form class="ai-input" id="harsAiForm"><textarea id="harsAiText" rows="2" placeholder="Ask about HARS-LAB status or recent protocol events…" aria-label="HARS AI message"></textarea><button class="btn primary" id="harsAiSend" type="submit">Send</button></form>
+      </div>
+      <div class="row" style="margin-top:28px"><h2 class="grow" style="margin:0">HARS AI audit</h2><button class="btn ghost sm" data-act="harsAiAudit">Refresh</button></div>
+      <div class="card" id="harsAiAudit" style="margin-top:10px"></div>
     </section>
 
     <section data-view="mcp" class="hidden">
@@ -9352,7 +9379,86 @@ Object.assign(ACT, {
   },
 });
 registerPage('mcp', renderMcp, 0);
-// ---- End MCP ---------------------------------------------------------------------------
+// ---- HARS AI ---------------------------------------------------------------------------
+const harsx = {settings: null, models: [], model: stored('harsAiModel') || '', msgs: [], audit: [], busy: false, status: null, events: null};
+const harsAiModelOptions = () => {
+  const groups = {};
+  harsx.models.forEach(m => (groups[m.local ? 'On this phone' : 'Cloud · ' + m.label] ||= []).push(m));
+  return Object.entries(groups).map(([g, ms]) => `<optgroup label="${esc(g)}">${ms.map(m => `<option value="${esc(m.id)}" ${m.id === harsx.model ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</optgroup>`).join('');
+};
+function drawHarsAiModels() {
+  const sel = $('#harsAiModel');
+  if (!harsx.models.some(m => m.id === harsx.model)) harsx.model = harsx.models[0]?.id || '';
+  setHTML(sel, harsAiModelOptions() || '<option value="">No models yet</option>');
+  sel.value = harsx.model;
+  $('#harsAiNoModel').innerHTML = harsx.models.length ? '' : `<div style="padding:12px 16px">${notice('info', 'HARS AI needs a model. Set one up in <a href="#ai">AI</a>: on this phone or through a cloud service.')}</div>`;
+}
+function drawHarsAiChat() {
+  const log = $('#harsAiLog'), atEnd = log.scrollTop + log.clientHeight >= log.scrollHeight - 40;
+  log.innerHTML = harsx.msgs.map(m => {
+    if (m.role === 'user') return `<div class="ai-msg user">${md(m.content)}</div>`;
+    if (m.error) return `<div class="ai-msg assistant error">${esc(m.error)}</div>`;
+    if (m.note) return `<div class="ai-msg assistant note">${esc(m.note)}</div>`;
+    const calls = (m.toolCalls || []).map(t => `<details class="step"><summary><span class="mono">${esc(t.name)}</span><span class="badge ${t.error ? 'failed' : 'running'}">${t.error ? 'Failed' : 'Read'}</span></summary>${t.result != null ? `<pre>${esc(String(t.result))}</pre>` : ''}${t.error ? `<pre>${esc(t.error)}</pre>` : ''}</details>`).join('');
+    return `<div class="ai-msg assistant">${calls ? `<div class="steps">${calls}</div>` : ''}${m.content ? md(m.content) : m.thinking ? '<span class="spinner"></span>' : '<i class="muted">(no reply)</i>'}${m.model ? `<div class="meta">${m.where === 'local' ? 'On this phone' : m.where === 'cloud' ? 'Cloud' : ''} · ${esc(m.model)}</div>` : ''}</div>`;
+  }).join('') || `<div class="empty">${icon('sparkle')}<div>Ask HARS AI to inspect the configured HARS-LAB status or recent events.<br><span class="hint">This assistant is observational only. It cannot run tests or command a NODE.</span></div></div>`;
+  if (atEnd) log.scrollTop = log.scrollHeight;
+  drawHarsAiModels(); $('#harsAiSend').disabled = harsx.busy;
+}
+function drawHarsAiAudit() {
+  setHTML($('#harsAiAudit'), harsx.audit.length ? `<div class="gridwrap"><table class="dtable stack"><thead><tr><th>Time</th><th>Client</th><th>Tool</th><th>Result</th></tr></thead><tbody>${harsx.audit.slice().reverse().map(a => `<tr><td class="nowrap">${esc(clock(a.time))}</td><td class="mono muted">${esc(a.client || '')}</td><td class="mono">${esc(a.tool || '')}</td><td>${a.ok ? '<span class="badge running">OK</span>' : `<span class="badge failed">${esc(a.error || 'Failed')}</span>`}</td></tr>`).join('')}</tbody></table></div>` : `<div class="empty">${icon('logs')}<div>No HARS tool calls yet.</div></div>`);
+}
+async function renderHarsAi() {
+  const [settings, audit, ai] = await Promise.all([api('hars-ai/settings'), api('hars-ai/audit?limit=60').catch(() => ({entries: []})), api('ai').catch(() => ({models: []}))]);
+  harsx.settings = settings; harsx.audit = audit.entries || []; harsx.models = ai.models || [];
+  if (document.activeElement !== $('#harsAiHost')) $('#harsAiHost').value = settings.host || '';
+  if (document.activeElement !== $('#harsAiPort')) $('#harsAiPort').value = settings.port || 8080;
+  $('#harsAiConnection').textContent = settings.configured ? `Configured · ${settings.host}:${settings.port}` : 'Not configured';
+  drawHarsAiModels(); drawHarsAiChat(); drawHarsAiAudit();
+}
+async function harsAiRead(path, target) {
+  try {
+    const data = await api('hars-ai/' + path);
+    harsx[path === 'status' ? 'status' : 'events'] = data;
+    $(target).textContent = JSON.stringify(data, null, 2);
+    $('#harsAiConnection').textContent = `Connected · ${harsx.settings.host}:${harsx.settings.port}`;
+  } catch (e) {
+    $(target).textContent = e.message;
+    $('#harsAiConnection').textContent = e.message;
+  }
+}
+async function harsAiAsk(text) {
+  if (harsx.busy || !text.trim()) return;
+  const history = agentHistory(harsx.msgs);
+  harsx.msgs.push({role: 'user', content: text.trim()});
+  const reply = {role: 'assistant', content: '', thinking: true, toolCalls: []}; harsx.msgs.push(reply);
+  harsx.busy = true; drawHarsAiChat();
+  try {
+    const r = await api('hars-ai/agent', {method: 'POST', body: {message: text.trim(), history, ...(harsx.model ? {model: harsx.model} : {})}});
+    Object.assign(reply, {content: r.reply, toolCalls: r.toolCalls || [], model: r.model, where: r.where, thinking: false});
+  } catch (e) { harsx.msgs.pop(); harsx.msgs.push({role: 'assistant', error: e.message}); }
+  harsx.busy = false; drawHarsAiChat(); await api('hars-ai/audit?limit=60').then(a => {harsx.audit = a.entries || []; drawHarsAiAudit();}).catch(() => {});
+}
+$('#harsAiForm').onsubmit = e => { e.preventDefault(); const t = $('#harsAiText'), v = t.value; t.value = ''; harsAiAsk(v); };
+$('#harsAiText').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('#harsAiForm').requestSubmit(); } };
+$('#harsAiModel').onchange = e => { harsx.model = e.target.value; store('harsAiModel', harsx.model); };
+Object.assign(ACT, {
+  async harsAiSave() {
+    try {
+      harsx.settings = await api('hars-ai/settings', {method: 'POST', body: {host: $('#harsAiHost').value.trim(), port: Number($('#harsAiPort').value || 8080)}});
+      $('#harsAiConnection').textContent = harsx.settings.configured ? `Saved · ${harsx.settings.host}:${harsx.settings.port}` : 'Connection cleared';
+      toast('HARS-LAB connection saved');
+    } catch (e) { $('#harsAiConnection').textContent = e.message; toast(e.message, true); }
+  },
+  harsAiStatus: () => harsAiRead('status', '#harsAiStatus'),
+  harsAiEvents: () => harsAiRead('events', '#harsAiEvents'),
+  harsAiNew() { harsx.msgs = []; drawHarsAiChat(); $('#harsAiText').focus(); },
+  harsAiRefresh: () => refresh(),
+  async harsAiAudit() { try { harsx.audit = (await api('hars-ai/audit?limit=60')).entries || []; drawHarsAiAudit(); } catch (e) { toast(e.message, true); } },
+});
+registerPage('hars-ai', renderHarsAi, 0);
+// ---- End HARS AI -----------------------------------------------------------------------
+
 
 // ---- Deployment actions ----------------------------------------------------------------
 CHG.depBal = t => $('#depBal').classList.toggle('hidden', !t.checked);
