@@ -43,6 +43,11 @@ class HarsAi(private val ctx: Context, private val ai: Ai) {
             "Fetch exactly one allowlisted observation for one HARS NODE. Available readings: status, can_status, can_rx_frames, can_tx_frames, can_last_counter, can_last_seen, can_age_seconds, wifi_status, wifi_rx, wifi_tx, wifi_bytes, wifi_tx_bytes, wifi_source_ip, wifi_last_seen, wifi_age_seconds, protocol_last_type, protocol_message_id, tof_initialized, tof_measurement_valid, tof_distance_mm, tof_sample_count, tof_error_count, tof_timeout_count, tof_last_sample_age_ms. Sensor values are returned as unavailable when no valid telemetry was observed. Does not fetch a full status JSON.",
             nodeReadingSchema(),
         ),
+        McpCore.Tool(
+            "hars_run_diagnostic", "Run one HARS diagnostic test",
+            "Run one real diagnostic through Fedora's HARS-LAB test engine. Use for requests such as SORTOWNIK test ACK, SORTOWNIK test STATUS, ZASYP test HALL, ZASYP test krańcówki or ZASYP test siłownika. Exact participant: SORTOWNIK, ZASYP or FEDORA. Tests: STATUS, TELEMETRY, EVENT, ACK, PING, PONG, TOF, HALL, KRAŃCÓWKA, SIŁOWNIK, CAN, WIFI. Transport: CAN, WIFI or BOTH. Fedora enforces the safety policy and returns PASS, FAIL, TIMEOUT or BLOCKED. Never claim a test passed unless the returned status is PASS. Physical actuation is currently disabled.",
+            diagnosticSchema(),
+        ),
     )
 
     @Synchronized fun start() {
@@ -177,12 +182,12 @@ class HarsAi(private val ctx: Context, private val ai: Ai) {
                         .put("tool_choice", choice).put("stream", false).put("max_tokens", 700).put("temperature", 0.2))
                 },
                 execute = { tool, args ->
-                    val requested = args.optString("node").uppercase()
+                    val requested = args.optString("node").ifBlank { args.optString("participant") }.uppercase()
                     if (requiredNodes.isNotEmpty() && tool.name != "hars_list_nodes" && requested !in requiredNodes) {
                         throw McpCore.ToolError("Task names ${requiredNodes.joinToString()} but requested NODE was $requested")
                     }
                     val result = executeReadTool(host, prefs.getInt("port", HarsLabCore.DEFAULT_PORT), "ANDROID_AI_TASK", tool, args)
-                    if (tool.name in setOf("hars_get_node_status", "hars_get_node_reading")) successfulNodeReads.add(requested)
+                    if (tool.name in setOf("hars_get_node_status", "hars_get_node_reading", "hars_run_diagnostic")) successfulNodeReads.add(requested)
                     result
                 },
                 queue = { _, _ -> throw McpCore.ToolError("HARS AI exposes read-only tools only") },
@@ -334,6 +339,19 @@ class HarsAi(private val ctx: Context, private val ai: Ai) {
     }
 
     private fun executeReadTool(host: String, port: Int, remote: String, tool: McpCore.Tool, args: JSONObject): String {
+        if (tool.name == "hars_run_diagnostic") {
+            return try {
+                val response = postHarsLabDiagnostic(host, port, args)
+                val passed = response.optString("status") == "PASS" && response.optBoolean("ok")
+                record(remote, tool.name, passed,
+                    if (passed) null else response.optString("error", response.optString("status", "Diagnostic did not pass")),
+                    args, response.toString())
+                response.toString()
+            } catch (e: Exception) {
+                record(remote, tool.name, false, e.message, args, null)
+                throw McpCore.ToolError(e.message ?: "HARS-LAB diagnostic request failed")
+            }
+        }
         val path = when (tool.name) {
             "hars_list_nodes" -> HarsLabCore.NODES_PATH
             "hars_get_node_status" -> HarsLabCore.nodeStatusPath(args.getString("node"))
@@ -357,6 +375,47 @@ class HarsAi(private val ctx: Context, private val ai: Ai) {
             record(remote, tool.name, false, e.message, args, null)
             throw McpCore.ToolError(e.message ?: "HARS-LAB request failed")
         }
+    }
+
+    private fun postHarsLabDiagnostic(host: String, port: Int, args: JSONObject): JSONObject {
+        val participant = args.optString("participant").uppercase()
+        val test = args.optString("test").uppercase()
+        val transport = args.optString("transport", "BOTH").uppercase()
+        if (participant !in setOf("SORTOWNIK", "ZASYP", "FEDORA")) {
+            throw McpCore.ToolError("Choose SORTOWNIK, ZASYP or FEDORA")
+        }
+        if (transport !in setOf("CAN", "WIFI", "BOTH")) {
+            throw McpCore.ToolError("Choose CAN, WIFI or BOTH transport")
+        }
+        val timeout = args.optDouble("timeout", 4.0).coerceIn(0.2, 8.0)
+        val endpoint = HarsLabCore.diagnosticEndpoint(host, port)
+        val payload = JSONObject().put("participant", participant).put("test", test)
+            .put("transport", transport).put("timeout", timeout)
+            .toString().toByteArray(Charsets.UTF_8)
+        val connection = (URL(endpoint).openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            connectTimeout = 2500
+            readTimeout = 12_000
+            instanceFollowRedirects = false
+            doOutput = true
+            setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            setRequestProperty("Accept", "application/json")
+            setFixedLengthStreamingMode(payload.size)
+        }
+        try {
+            connection.outputStream.use { it.write(payload) }
+            val status = connection.responseCode
+            val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+            val bytes = stream?.use { it.readBytes() } ?: ByteArray(0)
+            if (bytes.size > HarsLabCore.MAX_RESPONSE_BYTES) throw IOException("HARS-LAB diagnostic response is too large")
+            if (status !in 200..499) throw IOException("HARS-LAB diagnostic HTTP $status")
+            val json = try { JSONObject(bytes.toString(Charsets.UTF_8)) }
+                catch (_: Exception) { throw IOException("HARS-LAB returned an invalid diagnostic response (HTTP $status)") }
+            if (status >= 400 && !json.has("status") && !json.has("error")) {
+                throw IOException("HARS-LAB diagnostic HTTP $status")
+            }
+            return json
+        } finally { connection.disconnect() }
     }
 
     private fun readHarsLab(host: String, port: Int, path: String): String {
@@ -464,6 +523,23 @@ class HarsAi(private val ctx: Context, private val ai: Ai) {
             }).put("description", "One individual observed value; do not request multiple readings at once")))
         .put("required", JSONArray().put("node").put("reading")).put("additionalProperties", false)
 
+    private fun diagnosticSchema() = JSONObject().put("type", "object")
+        .put("properties", JSONObject()
+            .put("participant", JSONObject().put("type", "string")
+                .put("enum", JSONArray().put("SORTOWNIK").put("ZASYP").put("FEDORA"))
+                .put("description", "Exact participant to test"))
+            .put("test", JSONObject().put("type", "string").put("enum", JSONArray().apply {
+                listOf("STATUS", "TELEMETRY", "EVENT", "ACK", "PING", "PONG", "TOF", "HALL", "KRAŃCÓWKA", "SIŁOWNIK", "CAN", "WIFI")
+                    .forEach { put(it) }
+            }).put("description", "Exact diagnostic test requested by the user"))
+            .put("transport", JSONObject().put("type", "string")
+                .put("enum", JSONArray().put("CAN").put("WIFI").put("BOTH"))
+                .put("description", "Transport to test; default BOTH"))
+            .put("timeout", JSONObject().put("type", "number")
+                .put("minimum", 0.2).put("maximum", 8).put("description", "Maximum wait in seconds; default 4")))
+        .put("required", JSONArray().put("participant").put("test"))
+        .put("additionalProperties", false)
+
     companion object {
         private const val AGENT_PROMPT =
             "You are HARS AI, an observer and engineering assistant for the HARS system. " +
@@ -471,8 +547,10 @@ class HarsAi(private val ctx: Context, private val ai: Ai) {
             "For any question about current NODE state or telemetry, call the narrowest read-only tool needed. " +
             "First identify the NODE, then request its status or exactly one individual reading; make additional calls only when necessary. " +
             "Do not invent values and state clearly when a requested sensor value is not exposed by the monitor. " +
-            "The tools fetch current data on demand and are GET-only. " +
-            "Never claim to start tests, send packets, issue NODE commands, or verify physical actions. " +
+            "Read tools fetch current data on demand using GET. The hars_run_diagnostic tool sends only a constrained test request to Fedora; Fedora owns test execution and safety policy. " +
+            "When the user asks to test or diagnose a NODE, call hars_run_diagnostic with the exact participant and requested test. Do not claim completion without its returned result. " +
+            "Relay PASS, FAIL, TIMEOUT or BLOCKED honestly. HALL, limit-switch and actuator tests may be unavailable; never claim physical movement or sensor verification unless the returned result proves it. " +
+            "Never construct raw CAN/Wi-Fi frames or send HARS LINK commands directly from Android. " +
             "Distinguish MOCK simulated data from LIVE host-observed traffic and distinguish observed packets from physical actuation."
     }
 }
