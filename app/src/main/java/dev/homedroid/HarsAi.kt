@@ -158,20 +158,41 @@ class HarsAi(private val ctx: Context, private val ai: Ai) {
         var status = "DONE"
         var answer = ""
         try {
+            val requiredNodes = setOf("SORTOWNIK", "ZASYP").filter { node ->
+                Regex("\\b$node\\b", RegexOption.IGNORE_CASE).containsMatchIn(prompt)
+            }.toSet()
+            val successfulNodeReads = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
             val messages = JSONArray()
                 .put(JSONObject().put("role", "system").put("content", AGENT_PROMPT +
-                    " You are answering a queued diagnostic task. Fetch only the individual NODE observations needed for this task using the read-only tools."))
+                    " You are answering a queued diagnostic task. Fetch only the individual NODE observations needed for this task using the read-only tools. " +
+                    "When the task names SORTOWNIK or ZASYP, use that exact NODE name; never substitute another NODE. " +
+                    "If the task asks about FEDORA, do not present a NODE as FEDORA."))
                 .put(JSONObject().put("role", "user").put("content", prompt))
             answer = McpCore.agent(
                 messages, tools,
                 complete = { msgs ->
+                    val hasToolResult = (0 until msgs.length()).any { msgs.optJSONObject(it)?.optString("role") == "tool" }
+                    val choice = if (requiredNodes.isNotEmpty() && !hasToolResult) "required" else "auto"
                     ai.complete(target, JSONObject().put("messages", msgs).put("tools", McpCore.openAiTools(tools))
-                        .put("tool_choice", "auto").put("stream", false).put("max_tokens", 700).put("temperature", 0.2))
+                        .put("tool_choice", choice).put("stream", false).put("max_tokens", 700).put("temperature", 0.2))
                 },
-                execute = { tool, args -> executeReadTool(host, prefs.getInt("port", HarsLabCore.DEFAULT_PORT), "ANDROID_AI_TASK", tool, args) },
+                execute = { tool, args ->
+                    val requested = args.optString("node").uppercase()
+                    if (requiredNodes.isNotEmpty() && tool.name != "hars_list_nodes" && requested !in requiredNodes) {
+                        throw McpCore.ToolError("Task names ${requiredNodes.joinToString()} but requested NODE was $requested")
+                    }
+                    val result = executeReadTool(host, prefs.getInt("port", HarsLabCore.DEFAULT_PORT), "ANDROID_AI_TASK", tool, args)
+                    if (tool.name in setOf("hars_get_node_status", "hars_get_node_reading")) successfulNodeReads.add(requested)
+                    result
+                },
                 queue = { _, _ -> throw McpCore.ToolError("HARS AI exposes read-only tools only") },
             ).optString("reply").take(8000)
-            if (answer.isBlank()) {
+            if (requiredNodes.isNotEmpty() && !successfulNodeReads.containsAll(requiredNodes)) {
+                status = "ERROR"
+                answer = "Nie uzyskano poprawnych odczytów dla wszystkich wymaganych NODE: " +
+                    requiredNodes.filterNot { it in successfulNodeReads }.joinToString() +
+                    ". Odpowiedź modelu nie została uznana za wynik diagnostyczny."
+            } else if (answer.isBlank()) {
                 status = "ERROR"
                 answer = "Local model returned an empty answer."
             }
