@@ -72,6 +72,17 @@ class HarsLabCoreTest {
         assertTrue(runCatching { HarsLabCore.heartbeatEndpoint("8.8.8.8", 8080) }.exceptionOrNull() is IllegalArgumentException)
     }
 
+    @Test fun createsPrivateDiagnosticSequenceEndpointOutsideReadOnlyAllowlist() {
+        assertEquals("http://10.149.172.73:8080/api/diagnostics/sequence",
+            HarsLabCore.diagnosticSequenceEndpoint("10.149.172.73", 8080))
+        assertTrue(runCatching {
+            HarsLabCore.diagnosticSequenceEndpoint("8.8.8.8", 8080)
+        }.exceptionOrNull() is IllegalArgumentException)
+        assertTrue(runCatching {
+            HarsLabCore.endpoint("10.149.172.73", 8080, "/api/diagnostics/sequence")
+        }.exceptionOrNull() is IllegalArgumentException)
+    }
+
     @Test fun signsAndroidHeartbeatWithStableCanonicalHmacFields() {
         val signature = HarsLabCore.androidAiSignature(
             "0123456789abcdef0123456789abcdef", 1797440000L,
