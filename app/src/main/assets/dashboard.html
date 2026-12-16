@@ -7445,7 +7445,7 @@ async function renderHarsAi() {
   harsAiPage.s = s; harsAiPage.models = ai.models || [];
   const f = $('#harsAiSettings').elements;
   f.enabled.checked = !!s.enabled; f.mode.value = s.mode; f.host.value = s.host || ''; f.port.value = s.port || 8080;
-  const options = harsAiPage.models.map(m => \`<option value="\${esc(m.id)}">\${esc(m.local ? 'On this phone' : m.label)} · \${esc(m.name)}</option>\`).join('')
+  const options = harsAiPage.models.map(m => `<option value="${esc(m.id)}">${esc(m.local ? 'On this phone' : m.label)} · ${esc(m.name)}</option>`).join('')
     || '<option value="">No model configured — set one up in AI first</option>';
   if (setHTML($('#harsAiModel'), options)) {
     const wanted = stored('harsAiModel');
@@ -7458,23 +7458,23 @@ function drawHarsAiStatus() {
   const s = harsAiPage.s || {}, c = harsAiPage.check;
   const source = c?.status?.source_mode || c?.status?.source || 'Not checked';
   const nodes = c?.status?.nodes;
-  setHTML($('#harsAiStatus'), \`
-    <div class="card pad stack"><div class="row"><b class="grow">Fedora HARS-LAB</b><span class="badge \${s.configured ? 'starting' : ''}">\${s.configured ? (c?.ok ? 'Connected' : 'Configured') : 'Not configured'}</span></div>
-      <div class="mono">\${s.host ? esc(s.host) + ':' + esc(s.port) : 'No host configured'}</div>
-      <div class="hint">\${c?.ok ? 'Last check: ' + new Date(c.checkedAt).toLocaleString() : 'Configure a private IPv4 address, then check the monitor.'}</div></div>
-    <div class="card pad stack"><div class="row"><b class="grow">Observed source</b><span class="badge plain">\${esc(source)}</span></div>
-      <div class="hint">\${c?.ok ? (nodes ? nodes.length + ' NODE records in the monitor snapshot' : 'Health and status endpoints responded; no NODE list was returned.') : 'MOCK, LIVE or LIVE_UNAVAILABLE is reported by Fedora; HomeDroid does not infer it.'}</div>
-      \${c?.ok ? \`<div class="chips"><span class="chip">Protocol test: \${c.health.protocol_test_enabled ? 'enabled' : 'disabled'}</span><span class="chip">Actuation: \${c.health.actuation_enabled ? 'enabled' : 'disabled'}</span></div>\` : ''}</div>\`);
+  setHTML($('#harsAiStatus'), `
+    <div class="card pad stack"><div class="row"><b class="grow">Fedora HARS-LAB</b><span class="badge ${s.configured ? 'starting' : ''}">${s.configured ? (c?.ok ? 'Connected' : 'Configured') : 'Not configured'}</span></div>
+      <div class="mono">${s.host ? esc(s.host) + ':' + esc(s.port) : 'No host configured'}</div>
+      <div class="hint">${c?.ok ? 'Last check: ' + new Date(c.checkedAt).toLocaleString() : 'Configure a private IPv4 address, then check the monitor.'}</div></div>
+    <div class="card pad stack"><div class="row"><b class="grow">Observed source</b><span class="badge plain">${esc(source)}</span></div>
+      <div class="hint">${c?.ok ? (nodes ? nodes.length + ' NODE records in the monitor snapshot' : 'Health and status endpoints responded; no NODE list was returned.') : 'MOCK, LIVE or LIVE_UNAVAILABLE is reported by Fedora; HomeDroid does not infer it.'}</div>
+      ${c?.ok ? `<div class="chips"><span class="chip">Protocol test: ${c.health.protocol_test_enabled ? 'enabled' : 'disabled'}</span><span class="chip">Actuation: ${c.health.actuation_enabled ? 'enabled' : 'disabled'}</span></div>` : ''}</div>`);
 }
 function drawHarsAiTools() {
   const tools = harsAiPage.s?.tools || [];
-  setHTML($('#harsAiTools'), tools.map(t => \`<div class="card pad"><div class="row"><b class="grow">\${esc(t.title)}</b><span class="badge plain">READ ONLY</span></div><div class="hint mono">\${esc(t.name)}</div><div class="hint">\${esc(t.description)}</div></div>\`).join('')
+  setHTML($('#harsAiTools'), tools.map(t => `<div class="card pad"><div class="row"><b class="grow">${esc(t.title)}</b><span class="badge plain">READ ONLY</span></div><div class="hint mono">${esc(t.name)}</div><div class="hint">${esc(t.description)}</div></div>`).join('')
     || '<div class="card pad hint">No HARS tools are available for this profile.</div>');
 }
 function drawHarsAiChat() {
   const log = $('#harsAiLog');
-  setHTML(log, harsAiPage.messages.map(m => \`<div class="chat-message"><b>\${m.role === 'user' ? 'You' : 'HARS AI'}</b><pre style="white-space:pre-wrap;margin:6px 0 0">\${esc(m.content)}</pre>
-    \${m.toolCalls?.length ? \`<details style="margin-top:8px"><summary>Observed MCP calls (\${m.toolCalls.length})</summary>\${m.toolCalls.map(t => \`<div class="hint" style="margin-top:6px"><b>\${esc(t.name)}</b> · \${t.error ? 'failed' : 'read'}<pre style="white-space:pre-wrap">\${esc(t.error || t.result || '')}</pre></div>\`).join('')}</details>\` : ''}</div>\`).join('')
+  setHTML(log, harsAiPage.messages.map(m => `<div class="chat-message"><b>${m.role === 'user' ? 'You' : 'HARS AI'}</b><pre style="white-space:pre-wrap;margin:6px 0 0">${esc(m.content)}</pre>
+    ${m.toolCalls?.length ? `<details style="margin-top:8px"><summary>Observed MCP calls (${m.toolCalls.length})</summary>${m.toolCalls.map(t => `<div class="hint" style="margin-top:6px"><b>${esc(t.name)}</b> · ${t.error ? 'failed' : 'read'}<pre style="white-space:pre-wrap">${esc(t.error || t.result || '')}</pre></div>`).join('')}</details>` : ''}</div>`).join('')
     || '<div class="hint">Ask a question about the current HARS-LAB observer data. HARS AI will use only the tools enabled by the selected profile.</div>');
   log.scrollTop = log.scrollHeight;
   $('#harsAiSend').disabled = harsAiPage.busy || !harsAiPage.s?.enabled || !harsAiPage.s?.configured || !harsAiPage.models.length;
