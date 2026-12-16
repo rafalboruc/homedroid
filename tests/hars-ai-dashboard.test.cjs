@@ -31,7 +31,7 @@ test('HARS AI owns its config, audit and read-only tool catalogue but shares the
   assert.match(ai, /HARS AI currently exposes read-only tools only/);
   assert.match(ai, /requestMethod = "GET"/);
   assert.match(ai, /requestMethod = "POST"/);
-  assert.match(ai, /ANDROID_AI_HEARTBEAT_PATH/);
+  assert.match(ai, /heartbeatEndpoint/);
   assert.match(ai, /android_ai_token/);
   assert.match(ai, /androidAiSignature/);
   assert.match(ai, /heartbeatConfigured/);
