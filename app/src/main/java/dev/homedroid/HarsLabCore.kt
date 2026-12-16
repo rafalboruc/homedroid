@@ -7,9 +7,8 @@ import javax.crypto.spec.SecretKeySpec
 /**
  * Address and endpoint policy for the HARS-LAB observer.
  *
- * The monitor is currently an unauthenticated, read-only HTTP service. Restrict
- * this client to explicitly supplied private IPv4 addresses and the fixed allowlisted
- * GET endpoints; do not turn an AI tool argument into a general URL fetcher.
+ * The monitor is a private-LAN HTTP service. Restrict observation to fixed GET endpoints
+ * and diagnostics to one fixed POST route; never turn an AI tool argument into a general URL fetcher.
  */
 object HarsLabCore {
     const val DEFAULT_PORT = 8080
