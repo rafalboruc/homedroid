@@ -396,7 +396,7 @@ class Mcp(
         val names = HarsAiCore.toolsForMode(mode).toSet()
         val noArgs = JSONObject().put("type", "object").put("properties", JSONObject()).put("required", JSONArray()).put("additionalProperties", false)
         val tools = McpCore.TOOLS.filter { it.name in names }.map {
-            McpCore.Tool(it.name, it.title, it.description + " Uses the configured Fedora host; takes no arguments.", noArgs)
+            McpCore.Tool(it.name, it.title, "Read-only ${it.title.lowercase()} observation from the configured HARS-LAB monitor. HomeDroid supplies the target host and port; this tool accepts no arguments.", noArgs)
         }
         val prompt = "You are HARS AI inside HomeDroid. Observe HARS-LAB at $host:$port using only the supplied read-only tools. " +
             "Never start tests, transmit packets, control NODEs or invent observations. Distinguish MOCK, LIVE and LIVE_UNAVAILABLE using source_mode/source. " +

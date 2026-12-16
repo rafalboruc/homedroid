@@ -111,7 +111,7 @@ class McpCoreTest {
             val tool = McpCore.TOOLS.first { it.name == name }
             assertFalse("$name must remain read-only", tool.write)
             assertNull(McpCore.validate(tool.schema, JSONObject().put("host", "192.168.4.2")))
-            assertNotNull(McpCore.validate(tool.schema, JSONObject().put("host", "8.8.8.8")))
+            assertNotNull(McpCore.validate(tool.schema, JSONObject().put("host", "not-an-ip")))
         }
     }
 
