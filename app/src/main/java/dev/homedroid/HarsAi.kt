@@ -128,7 +128,7 @@ class HarsAi(private val ctx: Context, private val ai: Ai) {
 
     /**
      * Claims one text-only MONITOR task and answers with the already-running local model.
-     * This intentionally never falls back to a cloud provider and never exposes NODE/MCP tools.
+     * It never falls back to a cloud provider; only the read-only NODE tools are exposed.
      */
     private fun pollAndroidAiTask() {
         val host = prefs.getString("host", "").orEmpty()
@@ -319,10 +319,23 @@ class HarsAi(private val ctx: Context, private val ai: Ai) {
             "hars_get_node_reading" -> HarsLabCore.nodeReadingPath(args.getString("node"), args.getString("reading"))
             else -> throw McpCore.ToolError("Unknown HARS AI read tool")
         }
+        val requestedNode = args.optString("node").takeIf { it.isNotBlank() }
         return try {
-            readHarsLab(host, port, path).also { record(remote, tool.name, true, null) }
+            val response = readHarsLab(host, port, path)
+            val json = JSONObject(response)
+            val returnedNode = if (json.has("node") && json.opt("node") is JSONObject)
+                json.optJSONObject("node")?.optString("name") else json.optString("node").takeIf { it.isNotBlank() }
+            val returnedHwid = json.optJSONObject("node")?.optString("hardware_id")
+                ?.takeIf { it.isNotBlank() }
+            if (requestedNode != null && returnedNode != null && !returnedNode.equals(requestedNode, true)) {
+                record(remote, tool.name, false, "NODE identity mismatch", args, response)
+                throw McpCore.ToolError("HARS-LAB identity mismatch: requested $requestedNode but received $returnedNode")
+            }
+            record(remote, tool.name, true, null, args, response)
+            response
         } catch (e: Exception) {
-            record(remote, tool.name, false, e.message)
+            if (e is McpCore.ToolError && e.message?.contains("identity mismatch") == true) throw e
+            record(remote, tool.name, false, e.message, args, null)
             throw McpCore.ToolError(e.message ?: "HARS-LAB request failed")
         }
     }
@@ -366,10 +379,28 @@ class HarsAi(private val ctx: Context, private val ai: Ai) {
         }
     }
 
-    @Synchronized private fun record(client: String, tool: String, ok: Boolean, error: String?) {
+    @Synchronized private fun record(
+        client: String, tool: String, ok: Boolean, error: String?,
+        args: JSONObject? = null, response: String? = null,
+    ) {
+        val requestNode = args?.optString("node")?.takeIf { it.isNotBlank() }
+        val requestReading = args?.optString("reading")?.takeIf { it.isNotBlank() }
+        val parsed = response?.let { runCatching { JSONObject(it) }.getOrNull() }
+        val returnedNode = parsed?.optJSONObject("node")?.optString("name")
+            ?.takeIf { it.isNotBlank() } ?: parsed?.optString("node")?.takeIf { it.isNotBlank() }
+        val returnedHwid = parsed?.optJSONObject("node")?.optString("hardware_id")
+            ?.takeIf { it.isNotBlank() }
         val line = JSONObject().put("time", System.currentTimeMillis()).put("client", client)
             .put("via", "hars-ai").put("tool", tool).put("ok", ok)
-            .apply { error?.let { put("error", it.take(300)) } }.toString()
+            .apply {
+                requestNode?.let { put("requested_node", it) }
+                requestReading?.let { put("requested_reading", it) }
+                returnedNode?.let { put("returned_node", it) }
+                returnedHwid?.let { put("returned_hardware_id", it) }
+                parsed?.takeIf { it.has("reading") }?.let { put("returned_reading", it.optString("reading")) }
+                parsed?.takeIf { it.has("value") }?.let { put("returned_value", it.opt("value")) }
+                error?.let { put("error", it.take(300)) }
+            }.toString()
         if (LogStore.memoryOnly) {
             memoryAudit.add(line)
             return
