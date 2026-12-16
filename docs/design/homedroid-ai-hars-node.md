@@ -185,35 +185,36 @@ Only after the diagnostic path is reliable, define typed process commands and ca
 
 - The dashboard agent reuses the existing HomeDroid `Ai` module, model selection, local llama.cpp runtime and cloud providers. No second model runtime is required.
 - `Mcp.agent()` uses `Ai.models()`, `Ai.target()` and `Ai.complete()`, then passes model tool calls through `McpCore.agent()`.
-- The only HARS-LAB tools currently registered are `hars_lab_status` and `hars_lab_events`. Both are read-only HTTP GET observers.
-- The Android observer validates a private IPv4 target (including the configured CGNAT/Tailscale range), permits only `/api/status` and `/api/events`, disables redirects, applies connection/read timeouts and caps the response at 128 KiB.
-- These tools do not start a test, send a HARS packet, discover a NODE, execute a NODE command or control GPIO/actuators. Status/events alone are not evidence that a diagnostic run has started or completed.
+- The only HARS-LAB tools currently registered are `hars_lab_status` and `hars_lab_events`. Both are read-only HTTP GET observers for `/api/status` and `/api/events`.
+- The Android observer validates a private IPv4 target (including the configured CGNAT/Tailscale range), permits only those two paths, disables redirects, applies connection/read timeouts and caps the response at 128 KiB.
+- The current Android observer does not yet expose the HARS protocol-specific endpoints `/api/protocol/status` and `/api/protocol/events`. It must never call HARS-LAB's POST test endpoints as autonomous AI tools.
+- HomeDroid does not yet start a diagnostic run, discover a NODE through the HARS adapter, send a HARS packet or control GPIO/actuators. Status/events are observations, not proof that a diagnostic run started or completed.
 
-### Fedora / HARS-LAB monitor
+### Fedora / HARS-LAB current feature branch
 
-The current `rafalboruc/HARS-LAB` `main` implementation provides:
+The active HARS-LAB implementation is on `feat/hars-protocol-testbench-ai` at `98644d0` (PR #6 remains Draft/open and is not merged to `main`). Do not treat the older HARS-LAB `main` branch as the current Testbench implementation.
 
-- `GET /api/health`, `GET /api/status` and `GET /api/events`;
-- `MOCK` demonstration mode and `LIVE` / `LIVE_UNAVAILABLE` SocketCAN status;
-- passive CAN observation and optional passive UDP capture;
-- node attribution from recognized CAN identifiers and, for UDP, an explicitly configured source-IP mapping;
-- a bounded in-memory event history.
+The current feature branch contains:
 
-The monitor does not transmit CAN or UDP packets and does not execute HARS protocol operations. Its Wi-Fi capture records UDP datagrams and byte counts; it does not decode HARS LINK messages or establish command acknowledgements. Its transport preference control is local monitor state, not a command sent to a NODE.
+- A Fedora-side HARS LINK v1 CAN test endpoint enabled with `--source socketcan --interface can0 --protocol-test`.
+- Read-only protocol endpoints `GET /api/protocol/status` and `GET /api/protocol/events`, in addition to the general `/api/status` and `/api/events`.
+- Test-harness write endpoints `POST /api/protocol/send` and `POST /api/protocol/faults`. These can generate protocol test traffic or inject host-side faults and must not be exposed as ordinary read-only AI tools.
+- The test endpoint can send PING and COMMAND test messages over CAN. Current NODE firmware has no command trust verifier or executor; COMMAND is rejected by default. ACK rejection is not physical execution.
+- The Fedora web server binds to `127.0.0.1` by default and has no built-in authentication. Any LAN exposure must be deliberate, restricted by the host firewall and limited to a trusted network. A private-IP check in HomeDroid is not authentication.
 
-The monitor API currently has no authentication of its own. Expose it only on a trusted network protected by the host firewall. The Android private-address check is not a substitute for service authentication.
+### HARS LINK Wi-Fi
 
-### HARS NODE protocol boundary
+The current HARS-LAB firmware branch contains a first NODE UDP adapter for HARS LINK v1 on UDP port 4211. It carries the same operational envelope as CAN, observes peer endpoints as route hints and feeds the existing LinkCore. The UDP endpoint is not an identity credential or an authentication mechanism.
 
-The current public HARS NODE repository contains protocol definitions for LINK v1, CAN Protocol v1, Identity Card TLV and Process Protocol v1. The repository documentation still distinguishes implemented protocol components from verified physical operation: complete operational NODE-to-NODE communication and remote command authorization are not established merely by discovery or Identity Card exchange.
+The Fedora Web Monitor's optional UDP capture remains a separate passive observer; it does not yet decode HARS LINK Wi-Fi messages or provide a protocol-aware Wi-Fi test endpoint. The HARS-LAB Wi-Fi transport document explicitly says build and physical conformance are still pending. The README's limitation section still says the Wi-Fi adapter is not implemented, so those two documents need reconciliation before the branch is described as fully validated.
 
-The Fedora monitor is therefore an observer of transport activity, not yet a protocol-aware Testbench executor or authoritative source of command/acknowledgement lifecycle events.
-
-### Verification status
+### Verification and safety status
 
 - HomeDroid unit tests for the HARS address policy and MCP tool boundaries are present.
-- The feature branch has been integrated with the current HomeDroid 1.3.0 Router base without changing that base branch.
-- No GitHub Actions run or commit status was reported for the merge commit. The merged tree still requires a local ThinkPad build/test pass before APK work or runtime claims.
+- The HomeDroid feature branch has been integrated with the current HomeDroid 1.3.0 Router base. It is now 9 commits ahead and 0 behind that base; the base branch itself was not changed.
+- No GitHub Actions run or commit status was reported for the HomeDroid merge/documentation commits. The merged tree still requires a local ThinkPad build/test pass.
+- The last retrieved HARS-LAB branch is PR #6 Draft/open. Earlier local checks reported 25/25 host tests passing and physical NODE↔NODE CAN STATUS/PONG/TELEMETRY traffic, but the Fedora-side physical test and the source/address mismatch warning still need closure. The newly documented UDP transport still requires physical conformance testing.
+- Keep all HARS-LAB POST protocol-test endpoints outside HomeDroid's autonomous tool set. The first HomeDroid protocol integration should remain GET-only and observational.
 
 ## 12. Open questions for Phase 0
 
