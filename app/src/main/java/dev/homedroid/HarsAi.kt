@@ -186,34 +186,53 @@ class HarsAi(private val ctx: Context, private val ai: Ai) {
         }
         // Place fresh facts after prior chat history so stale assistant replies cannot
         // override the current HARS monitor snapshot.
-        messages.put(JSONObject().put("role", "system").put("content", liveSnapshot(host, port, remote)))
+        val wantsEvents = listOf("event", "zdarzen", "zdarzeń", "wydarzen", "wydarzeń", "log", "ostatn")
+            .any { it in message.lowercase() }
+        messages.put(JSONObject().put("role", "system").put("content", liveSnapshot(host, port, remote, wantsEvents)))
         messages.put(JSONObject().put("role", "user").put("content", message))
         val out = try {
-            McpCore.agent(
-                messages, tools,
-                complete = { msgs ->
-                    ai.complete(target, JSONObject().put("messages", msgs).put("tools", McpCore.openAiTools(tools))
-                        .put("tool_choice", "auto").put("stream", false).put("max_tokens", 1000).put("temperature", 0.2))
-                },
-                execute = { tool, _ ->
-                    val path = when (tool.name) {
-                        "hars_lab_status" -> HarsLabCore.STATUS_PATH
-                        "hars_lab_events" -> HarsLabCore.EVENTS_PATH
-                        "hars_protocol_status" -> HarsLabCore.PROTOCOL_STATUS_PATH
-                        "hars_protocol_events" -> HarsLabCore.PROTOCOL_EVENTS_PATH
-                        else -> throw McpCore.ToolError("Unknown HARS AI tool")
-                    }
-                    try {
-                        readHarsLab(host, port, path).also { record(remote, tool.name, true, null) }
-                    } catch (e: Exception) {
-                        record(remote, tool.name, false, e.message)
-                        throw McpCore.ToolError(e.message ?: "HARS-LAB request failed")
-                    }
-                },
-                queue = { _, _ -> throw McpCore.ToolError("HARS AI currently exposes read-only tools only") },
-            )
+            if (target.local) {
+                // Small on-device models are not reliable OpenAI tool callers. The live snapshot
+                // already contains the observations needed for an answer, so ask the model
+                // directly instead of making it negotiate tool_calls it may never return.
+                val completion = ai.complete(target, JSONObject()
+                    .put("messages", messages)
+                    .put("stream", false)
+                    .put("max_tokens", 1000)
+                    .put("temperature", 0.2))
+                JSONObject()
+                    .put("reply", AiCore.content(completion))
+                    .put("toolCalls", JSONArray())
+            } else {
+                McpCore.agent(
+                    messages, tools,
+                    complete = { msgs ->
+                        ai.complete(target, JSONObject().put("messages", msgs).put("tools", McpCore.openAiTools(tools))
+                            .put("tool_choice", "auto").put("stream", false).put("max_tokens", 1000).put("temperature", 0.2))
+                    },
+                    execute = { tool, _ ->
+                        val toolPath = when (tool.name) {
+                            "hars_lab_status" -> HarsLabCore.STATUS_PATH
+                            "hars_lab_events" -> HarsLabCore.EVENTS_PATH
+                            "hars_protocol_status" -> HarsLabCore.PROTOCOL_STATUS_PATH
+                            "hars_protocol_events" -> HarsLabCore.PROTOCOL_EVENTS_PATH
+                            else -> throw McpCore.ToolError("Unknown HARS AI tool")
+                        }
+                        try {
+                            readHarsLab(host, port, toolPath).also { record(remote, tool.name, true, null) }
+                        } catch (e: Exception) {
+                            record(remote, tool.name, false, e.message)
+                            throw McpCore.ToolError(e.message ?: "HARS-LAB request failed")
+                        }
+                    },
+                    queue = { _, _ -> throw McpCore.ToolError("HARS AI currently exposes read-only tools only") },
+                )
+            }
         } catch (e: Exception) {
             return Response.error(502, e.message ?: "The model failed")
+        }
+        if (out.optString("reply").isBlank()) {
+            return Response.error(502, "The selected model returned an empty HARS AI answer. Check the AI model status and local model log.")
         }
         return Response.json(out.put("model", target.id).put("where", if (target.local) "local" else "cloud"))
     }
@@ -222,7 +241,7 @@ class HarsAi(private val ctx: Context, private val ai: Ai) {
      * Fetches a compact live snapshot before generation. This bypasses function-calling
      * dependence for small on-device models, while keeping every network operation GET-only.
      */
-    private fun liveSnapshot(host: String, port: Int, remote: String): String {
+    private fun liveSnapshot(host: String, port: Int, remote: String, includeEvents: Boolean): String {
         val snapshot = JSONObject().put("kind", "LIVE HARS-LAB observer snapshot")
             .put("captured_at_epoch_ms", System.currentTimeMillis())
         try {
@@ -234,6 +253,7 @@ class HarsAi(private val ctx: Context, private val ai: Ai) {
                 .put("host", status.optJSONObject("host") ?: JSONObject.NULL)
                 .put("can", status.optJSONObject("can") ?: JSONObject.NULL)
                 .put("wifi", status.optJSONObject("wifi") ?: JSONObject.NULL)
+                .put("android_ai", status.optJSONArray("android_ai") ?: JSONArray())
                 .put("transport_comparison", status.optJSONObject("transport_comparison") ?: JSONObject.NULL)
             val nodes = JSONArray()
             status.optJSONArray("nodes")?.let { source ->
@@ -243,6 +263,28 @@ class HarsAi(private val ctx: Context, private val ai: Ai) {
                 }
             }
             snapshot.put("nodes", nodes)
+            if (includeEvents) {
+                try {
+                    val events = JSONObject(readHarsLab(host, port, HarsLabCore.EVENTS_PATH)).optJSONArray("events") ?: JSONArray()
+                    snapshot.put("recent_events", JSONArray().apply {
+                        for (i in 0 until minOf(events.length(), 8)) put(events.optJSONObject(i) ?: continue)
+                    })
+                    record(remote, "hars_lab_events", true, null)
+                } catch (e: Exception) {
+                    record(remote, "hars_lab_events", false, e.message)
+                    snapshot.put("recent_events_error", e.message ?: "HARS-LAB events unavailable")
+                }
+                try {
+                    val events = JSONObject(readHarsLab(host, port, HarsLabCore.PROTOCOL_EVENTS_PATH)).optJSONArray("events") ?: JSONArray()
+                    snapshot.put("recent_protocol_events", JSONArray().apply {
+                        for (i in 0 until minOf(events.length(), 8)) put(events.optJSONObject(i) ?: continue)
+                    })
+                    record(remote, "hars_protocol_events", true, null)
+                } catch (e: Exception) {
+                    record(remote, "hars_protocol_events", false, e.message)
+                    snapshot.put("recent_protocol_events_error", e.message ?: "HARS protocol events unavailable")
+                }
+            }
         } catch (e: Exception) {
             record(remote, "hars_lab_status", false, e.message)
             snapshot.put("live_status_error", e.message ?: "HARS-LAB status unavailable")
@@ -258,10 +300,13 @@ class HarsAi(private val ctx: Context, private val ai: Ai) {
             record(remote, "hars_protocol_status", false, e.message)
             snapshot.put("hars_link_error", e.message ?: "HARS LINK status unavailable")
         }
-        return "CURRENT HARS-LAB DATA fetched live for this message. Use these facts directly. " +
-            "Do not claim you cannot inspect nodes: the nodes array contains current monitor observations. " +
-            "Do not invent missing fields. This is host-observed telemetry, not cryptographic identity proof " +
-            "or confirmation of physical actuation. JSON: " + snapshot.toString().take(10000)
+        return "CURRENT HARS-LAB DATA fetched live for this message. Answer in the same language as the user. " +
+            "Use the nodes array to report each node's current status, CAN/Wi-Fi observations and last-seen age. " +
+            "Use android_ai for the Android gateway participant and its model/heartbeat status. " +
+            "If recent_events or recent_protocol_events are present, summarize those observations when relevant. " +
+            "Do not claim you cannot inspect nodes: these are current monitor observations. " +
+            "Do not invent missing fields. Distinguish MOCK from LIVE and observed telemetry from physical actuation. " +
+            "JSON: " + snapshot.toString().take(12000)
     }
 
     private fun readHarsLab(host: String, port: Int, path: String): String {
