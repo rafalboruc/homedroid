@@ -5,7 +5,8 @@ import java.util.Properties
 // in a copied build command or IDE configuration.
 val cameraTestEnabled = providers.gradleProperty("cameraTest").orNull == "true"
 val releaseTaskRequested = gradle.startParameter.taskNames.any { task ->
-    task.substringAfterLast(':').contains("release", ignoreCase = true)
+    val name = task.substringAfterLast(':')
+    name.contains("release", ignoreCase = true) || name in setOf("assemble", "build", "bundle")
 }
 if (cameraTestEnabled && releaseTaskRequested) {
     throw GradleException(
