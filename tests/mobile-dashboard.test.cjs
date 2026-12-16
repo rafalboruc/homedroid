@@ -68,7 +68,9 @@ test('resizing to desktop restores persistent navigation and unlocks the page', 
 test('each page has one navigation entry, including optional cameras, and no bottom tab bar', () => {
   assert.ok(!html.includes('class="tabbar"'));
   const nav = html.match(/<nav class="nav"[\s\S]*?<\/nav>/)[0];
-  for (const page of ['overview', 'modules', 'deploys', 'files', 'ssh', 'ai', 'camera', 'cameras', 'cluster', 'settings']) {
+  for (const page of ['overview', 'modules', 'deploys', 'files', 'ssh', 'ai', 'hars-ai', 'camera', 'cameras', 'cluster', 'settings']) {
     assert.equal((nav.match(new RegExp(`data-tab="${page}"`, 'g')) || []).length, 1);
   }
+  assert.equal((html.match(/<section data-view="hars-ai"/g) || []).length, 1);
+  assert.match(html, /registerPage\('hars-ai', renderHarsAi, 0\)/);
 });
