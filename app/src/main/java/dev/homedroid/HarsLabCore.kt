@@ -60,6 +60,13 @@ object HarsLabCore {
             (Regex("^/api/nodes/(SORTOWNIK|ZASYP)/readings/([a-z_]+)$")
                 .matchEntire(path)?.groupValues?.get(2)?.let { it in NODE_READINGS } == true)
 
+    /** Constrained diagnostic POST; separate from the GET-only observation allowlist. */
+    fun diagnosticEndpoint(host: String, port: Int): String {
+        require(isPrivateIpv4(host)) { "Use a private IPv4 address for the HARS-LAB host" }
+        require(port in 1..65535) { "HARS-LAB port must be between 1 and 65535" }
+        return "http://$host:$port/api/diagnostics/run"
+    }
+
     /** Separate POST endpoint; never add it to the AI observer's GET-only allowlist. */
     fun heartbeatEndpoint(host: String, port: Int): String {
         require(isPrivateIpv4(host)) { "Use a private IPv4 address for the HARS-LAB host" }
