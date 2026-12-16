@@ -149,8 +149,11 @@ class HarsAi(private val ctx: Context, private val ai: Ai) {
                     output.write(buffer, 0, count)
                 }
             }
-            val json = try { JSONObject(output.toByteArray().toString(Charsets.UTF_8)) }
-                catch (_: Exception) { throw McpCore.ToolError("HARS-LAB returned invalid JSON") }
+            val json = try {
+                HarsLabCore.parseResponse(path, status, output.toByteArray())
+            } catch (e: Exception) {
+                throw McpCore.ToolError(e.message ?: "HARS-LAB returned an invalid response")
+            }
             return json.toString()
         } catch (e: McpCore.ToolError) {
             throw e
