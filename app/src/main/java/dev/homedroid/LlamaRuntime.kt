@@ -27,9 +27,28 @@ class LlamaRuntime(context: Context) {
     val dir = File(ctx.filesDir, "ai/runtime")
     private val stamp = File(dir, ".sha256")
 
-    val abi: String = ctx.applicationInfo.nativeLibraryDir.let { File(it).name }.let {
-        when (it) { "arm64" -> "arm64-v8a"; "x86_64" -> "x86_64"; else -> it }
+    /** ABI names shipped in this APK's runtime manifest. */
+    private val bundledAbis: Set<String> by lazy {
+        try {
+            val abis = JSONObject(ctx.assets.open("llama-runtime.json").use { it.readBytes().toString(Charsets.UTF_8) })
+                .optJSONObject("abis") ?: JSONObject()
+            buildSet {
+                val keys = abis.keys()
+                while (keys.hasNext()) add(keys.next())
+            }
+        } catch (_: IOException) { emptySet() }
     }
+
+    /**
+     * Resolve against Android's actual supported ABI list first. nativeLibraryDir is only a
+     * fallback: its final directory name is an implementation detail and can be "arm64"
+     * rather than the NDK ABI name "arm64-v8a" (or vary with package installation layout).
+     */
+    val abi: String = resolveAbi(
+        ctx.applicationInfo.nativeLibraryDir,
+        android.os.Build.SUPPORTED_ABIS.toList(),
+        bundledAbis,
+    )
 
     /** This build's bundle for this phone, or null (32-bit phones, or a build made without it). */
     val bundle: JSONObject? = try {
@@ -297,6 +316,15 @@ class LlamaRuntime(context: Context) {
          * dynamic executables" and exit 0, so the server restarts forever (#175).
          */
         const val MIN_SDK = 29
+
+        fun resolveAbi(nativeLibraryDir: String, supportedAbis: List<String>, bundledAbis: Set<String>): String {
+            supportedAbis.firstOrNull { it in bundledAbis }?.let { return it }
+            val directoryAbi = File(nativeLibraryDir).name
+            return when (directoryAbi) {
+                "arm64" -> "arm64-v8a"
+                else -> directoryAbi
+            }
+        }
 
         fun unsupportedReason(hasBundle: Boolean, sdk: Int): String? = when {
             !hasBundle -> UNSUPPORTED_CPU
