@@ -89,17 +89,8 @@ class McpCoreTest {
         assertNotNull(McpCore.validate(e, JSONObject().put("m", "b")))
     }
 
-    @Test fun harsLabObserverToolsAreReadOnlyAndRequireHost() {
-        val status = McpCore.TOOLS.first { it.name == "hars_lab_status" }
-        val events = McpCore.TOOLS.first { it.name == "hars_lab_events" }
-        assertFalse(status.write)
-        assertFalse(events.write)
-        assertEquals(listOf("host"), (0 until status.schema.getJSONArray("required").length())
-            .map { status.schema.getJSONArray("required").getString(it) })
-        assertNull(McpCore.validate(status.schema, JSONObject().put("host", "192.168.4.2")))
-        assertNotNull(McpCore.validate(status.schema, JSONObject()))
-        assertNotNull(McpCore.validate(status.schema, JSONObject().put("host", "example.com")))
-        assertNotNull(McpCore.validate(status.schema, JSONObject().put("host", "192.168.4.2").put("extra", true)))
+    @Test fun homeDroidMcpCatalogueDoesNotExposeHarsTools() {
+        assertFalse(McpCore.TOOLS.any { it.name.startsWith("hars_") })
     }
 
     @Test fun tokensCompareExactly() {
