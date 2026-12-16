@@ -1386,7 +1386,8 @@ html[data-skin^="el-capitane"] * { scrollbar-width: thin; scrollbar-color: color
       </div></div>
       <div class="ng" data-group="intelligence"><div class="nav-group" id="ng-intelligence">Intelligence</div><div class="ng-items" role="group" aria-labelledby="ng-intelligence">
         <a title="AI" href="#ai" data-tab="ai"><svg class="i"><use href="#i-sparkle"/></svg><span class="nav-label">AI</span></a>
-        <a title="MCP" href="#mcp" data-tab="mcp"><svg class="i"><use href="#i-plug"/></svg><span class="nav-label">MCP</span></a>
+        <a title="HARS AI" href="#hars-ai" data-tab="hars-ai"><svg class="i"><use href="#i-sparkle"/></svg><span class="nav-label">HARS AI</span></a>
+        <a title="HomeDroid MCP" href="#mcp" data-tab="mcp"><svg class="i"><use href="#i-plug"/></svg><span class="nav-label">HomeDroid MCP</span></a>
       </div></div>
       <div class="ng" data-group="system"><div class="nav-group" id="ng-system">System</div><div class="ng-items" role="group" aria-labelledby="ng-system">
         <a title="Terminal &amp; SSH" href="#ssh" data-tab="ssh"><svg class="i"><use href="#i-terminal"/></svg><span class="nav-label">Terminal &amp; SSH</span></a>
@@ -1550,6 +1551,47 @@ html[data-skin^="el-capitane"] * { scrollbar-width: thin; scrollbar-color: color
 
       <h2>Use from other apps</h2>
       <div class="card pad ipcam-stack" id="aiConnect"></div>
+    </section>
+
+    <section data-view="hars-ai" class="hidden">
+      <div class="page-head"><div class="grow"><h1>HARS AI</h1><div class="sub">A separate intelligence layer for HARS-LAB, Fedora and HARS NODE devices. HomeDroid AI and HomeDroid MCP remain independent services.</div></div>
+        <button class="btn sm" data-act="harsAiRefresh"><svg class="i"><use href="#i-sync"/></svg>Refresh</button></div>
+      <div id="harsAiStatus" class="grid2"><div class="card pad"><div class="skeleton" style="width:60%"></div></div><div class="card pad"><div class="skeleton" style="width:60%"></div></div></div>
+      <h2>Operating policy</h2>
+      <form id="harsAiForm" class="stack">
+        <div class="card pad stack">
+          <label class="check"><input type="checkbox" name="enabled"><span><b>Enable HARS AI integration</b><br><span class="hint">Enables this HARS-specific integration profile. It does not grant remote access by itself.</span></span></label>
+          <label class="field">Operating mode
+            <select name="mode">
+              <option value="read_only">READ ONLY — observe and explain</option>
+              <option value="safe">SAFE MODE — limited read-only activity</option>
+              <option value="diagnostics">DIAGNOSTICS — read-only diagnostics</option>
+            </select>
+            <span class="hint">Control and autonomous modes are intentionally unavailable until the HARS trust, approval and execution layers exist.</span>
+          </label>
+        </div>
+        <h2>HARS Bridge · Fedora / HARS-LAB</h2>
+        <div class="card pad stack">
+          <p class="hint" style="margin:0">The bridge will expose an authenticated, read-only view of HARS-LAB, protocol test results and NODE observations. Its API contract is not connected yet; saving an address does not test or contact it.</p>
+          <label class="field">Bridge base URL<input name="bridgeUrl" type="url" maxlength="512" placeholder="http://fedora-host:PORT" autocomplete="off" spellcheck="false"></label>
+          <label class="field">Bridge access token<input name="bridgeToken" type="password" maxlength="2048" placeholder="Optional · leave empty to keep the saved token" autocomplete="new-password"></label>
+          <span class="hint" id="harsAiBridgeSecret"></span>
+        </div>
+        <h2>HARS MCP · tools for HARS AI</h2>
+        <div class="card pad stack">
+          <label class="check"><input type="checkbox" name="mcpEnabled"><span><b>Enable HARS MCP connection</b><br><span class="hint">Separate from the HomeDroid MCP server in the main menu.</span></span></label>
+          <label class="field">HARS MCP endpoint<input name="mcpUrl" type="url" maxlength="512" placeholder="http://fedora-host:PORT/mcp" autocomplete="off" spellcheck="false"></label>
+          <label class="field">HARS MCP access token<input name="mcpToken" type="password" maxlength="2048" placeholder="Optional · leave empty to keep the saved token" autocomplete="new-password"></label>
+          <span class="hint" id="harsAiMcpSecret"></span>
+        </div>
+        <div class="row" style="flex-wrap:wrap">
+          <button class="btn primary" type="submit">Save HARS AI settings</button>
+          <span class="hint" id="harsAiSaveStatus" role="status"></span>
+        </div>
+      </form>
+      <h2>Available capabilities</h2>
+      <div id="harsAiCapabilities" class="grid2"></div>
+      <div class="notice info" style="margin-top:16px"><svg class="i"><use href="#i-info"/></svg><span><b>Safety boundary:</b> the initial integration is read-only. No NODE command execution, GPIO control, service restart or autonomous action is exposed by this page.</span></div>
     </section>
 
     <section data-view="cameras" class="hidden">
@@ -6617,6 +6659,68 @@ function editRoutine(r) {
   dlg.returnValue = ''; dlg.showModal(); f.name.focus();
 }
 
+// ---- HARS AI: isolated HARS integration profile -----------------------------------------
+const harsAiPage = {dirty: false, state: null};
+async function renderHarsAi() {
+  const s = await api('hars-ai');
+  harsAiPage.state = s;
+  const stateLabel = (configured, status) => !configured ? 'Not configured' : status;
+  setHTML($('#harsAiStatus'), \`
+    <div class="card pad stack">
+      <div class="row"><b class="grow">HARS Bridge · Fedora</b><span class="badge \${s.bridgeConfigured ? 'starting' : ''}">\${stateLabel(s.bridgeConfigured, 'Saved · not tested')}</span></div>
+      <div class="hint">\${s.bridgeConfigured ? 'An endpoint is saved. No request has been made because the Fedora bridge contract is not implemented yet.' : 'No Fedora bridge endpoint has been configured.'}</div>
+      <div class="mono">\${s.bridgeUrl ? esc(s.bridgeUrl) : '—'}</div>
+    </div>
+    <div class="card pad stack">
+      <div class="row"><b class="grow">HARS MCP Client</b><span class="badge \${s.mcpEnabled && s.mcpConfigured ? 'starting' : ''}">\${!s.mcpEnabled ? 'Disabled' : stateLabel(s.mcpConfigured, 'Saved · not tested')}</span></div>
+      <div class="hint">\${!s.mcpEnabled ? 'The HARS MCP client is disabled.' : !s.mcpConfigured ? 'Enabled, but no HARS MCP endpoint is configured.' : 'An endpoint is saved. MCP transport and tool discovery are not connected yet.'}</div>
+      <div class="mono">\${s.mcpUrl ? esc(s.mcpUrl) : '—'}</div>
+    </div>\`);
+  const f = $('#harsAiForm').elements;
+  if (!harsAiPage.dirty) {
+    f.enabled.checked = !!s.enabled;
+    f.mode.value = s.mode;
+    f.bridgeUrl.value = s.bridgeUrl || '';
+    f.mcpEnabled.checked = !!s.mcpEnabled;
+    f.mcpUrl.value = s.mcpUrl || '';
+    f.bridgeToken.value = '';
+    f.mcpToken.value = '';
+    $('#harsAiBridgeSecret').textContent = s.bridgeHasToken ? 'A token is stored securely on this phone; it is never returned to the dashboard.' : 'No bridge token stored.';
+    $('#harsAiMcpSecret').textContent = s.mcpHasToken ? 'A token is stored securely on this phone; it is never returned to the dashboard.' : 'No HARS MCP token stored.';
+  }
+  setHTML($('#harsAiCapabilities'), [
+    ['HARS-LAB status', 'Not connected', 'Read-only server and testbench inventory.'],
+    ['NODE discovery', 'Not connected', 'Device identity, type, reachability and last-seen data.'],
+    ['Telemetry and events', 'Not connected', 'Timestamped sensor values, protocol events and source provenance.'],
+    ['Diagnostics', 'Not connected', 'Read-only LINK, Wi-Fi and protocol diagnostics.'],
+    ['Controlled operations', 'Locked', 'Requires an explicit trust model, user approval and audited executors.'],
+    ['Autonomous operation', 'Locked', 'Not available in this implementation.']
+  ].map(([name, status, description]) => \`<div class="card pad"><div class="row"><b class="grow">\${esc(name)}</b><span class="badge plain">\${esc(status)}</span></div><div class="hint">\${esc(description)}</div></div>\`).join(''));
+}
+registerPage('hars-ai', renderHarsAi, 0);
+$('#harsAiForm').onsubmit = async e => {
+  e.preventDefault();
+  const f = e.target.elements, button = e.submitter;
+  button.disabled = true; $('#harsAiSaveStatus').textContent = 'Saving…';
+  const body = {
+    enabled: f.enabled.checked, mode: f.mode.value,
+    bridgeUrl: f.bridgeUrl.value.trim(), mcpEnabled: f.mcpEnabled.checked, mcpUrl: f.mcpUrl.value.trim()
+  };
+  if (f.bridgeToken.value) body.bridgeToken = f.bridgeToken.value;
+  if (f.mcpToken.value) body.mcpToken = f.mcpToken.value;
+  try {
+    await api('hars-ai/settings', {method: 'POST', body});
+    harsAiPage.dirty = false;
+    f.bridgeToken.value = ''; f.mcpToken.value = '';
+    $('#harsAiSaveStatus').textContent = 'Saved. No remote connection was attempted.';
+    await renderHarsAi();
+  } catch (err) {
+    $('#harsAiSaveStatus').textContent = err.message || 'Could not save settings';
+  } finally { button.disabled = false; }
+};
+$('#harsAiForm').addEventListener('input', () => { harsAiPage.dirty = true; });
+$('#harsAiForm').addEventListener('change', () => { harsAiPage.dirty = true; });
+
 // ---- Actions: one delegated listener for every button ------------------------------------
 const ACT = {
   theme() { cycleMode(); },
@@ -6810,6 +6914,7 @@ const ACT = {
   },
   async clearSessions() { if (await ask({title: 'Clear the session log?', confirm: 'Clear', danger: true})) run(api('ssh/sessions', {method: 'DELETE'}), 'Cleared'); },
   async clearHistory() { if (await ask({title: 'Clear the command history?', text: 'Of both the phone shell and Alpine.', confirm: 'Clear', danger: true})) run(api('ssh/history', {method: 'DELETE'}), 'Cleared'); },
+  harsAiRefresh: () => renderHarsAi().catch(e => toast(e.message, true)),
 };
 document.addEventListener('click', e => {
   const t = e.target.closest('[data-act]');
