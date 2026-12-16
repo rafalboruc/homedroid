@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="dev.homedroid.NetworkCoreTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-16T00:43:45.139Z" hostname="hars-thinkpad" time="0.03">
+  <properties/>
+  <testcase name="toolOutputIsParsedWithoutInventingReachability" classname="dev.homedroid.NetworkCoreTest" time="0.006"/>
+  <testcase name="loopbackIsIpv4NotIpv6" classname="dev.homedroid.NetworkCoreTest" time="0.0"/>
+  <testcase name="commandsAreUnprivilegedAndArgumentsStaySeparate" classname="dev.homedroid.NetworkCoreTest" time="0.009"/>
+  <testcase name="subnetsNeverExceedOne24" classname="dev.homedroid.NetworkCoreTest" time="0.004"/>
+  <testcase name="hostsAndPortsAreValidated" classname="dev.homedroid.NetworkCoreTest" time="0.004"/>
+  <testcase name="urlsOnlyAllowHttpWithoutCredentials" classname="dev.homedroid.NetworkCoreTest" time="0.002"/>
+  <testcase name="ssdpResponsesAreBoundedAndCaseInsensitive" classname="dev.homedroid.NetworkCoreTest" time="0.004"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="dev.homedroid.DiagnosticsCoreTest" tests="20" skipped="0" failures="0" errors="0" timestamp="2026-12-16T00:43:24.336Z" hostname="hars-thinkpad" time="8.37">
+  <properties/>
+  <testcase name="formatSaysWhatIsRemoved" classname="dev.homedroid.DiagnosticsCoreTest" time="0.031"/>
+  <testcase name="formatRedactsEveryLogLineAndField" classname="dev.homedroid.DiagnosticsCoreTest" time="0.026"/>
+  <testcase name="saysWhenLogsAreKeptInMemoryOnly" classname="dev.homedroid.DiagnosticsCoreTest" time="0.003"/>
+  <testcase name="masksUrlCredentialsAndQueryParams" classname="dev.homedroid.DiagnosticsCoreTest" time="0.003"/>
+  <testcase name="masksPrivateKeyBlocks" classname="dev.homedroid.DiagnosticsCoreTest" time="0.001"/>
+  <testcase name="formatsEverySection" classname="dev.homedroid.DiagnosticsCoreTest" time="0.005"/>
+  <testcase name="masksTokenShapes" classname="dev.homedroid.DiagnosticsCoreTest" time="0.003"/>
+  <testcase name="masksKeyValueForms" classname="dev.homedroid.DiagnosticsCoreTest" time="0.005"/>
+  <testcase name="capsServiceLinesAndMarksTruncation" classname="dev.homedroid.DiagnosticsCoreTest" time="0.012"/>
+  <testcase name="redactIsIdempotent" classname="dev.homedroid.DiagnosticsCoreTest" time="0.001"/>
+  <testcase name="masksHeadersAndBearer" classname="dev.homedroid.DiagnosticsCoreTest" time="0.002"/>
+  <testcase name="redactAllMasksLoginsPrintedByLaunchersBeforeMcpTrimsTheTail" classname="dev.homedroid.DiagnosticsCoreTest" time="0.003"/>
+  <testcase name="masksOurLauncherLines" classname="dev.homedroid.DiagnosticsCoreTest" time="0.004"/>
+  <testcase name="durationAndFileName" classname="dev.homedroid.DiagnosticsCoreTest" time="0.001"/>
+  <testcase name="leavesNormalLinesAlone" classname="dev.homedroid.DiagnosticsCoreTest" time="0.003"/>
+  <testcase name="masksPublicAndTailnetAddressesButKeepsLocalOnes" classname="dev.homedroid.DiagnosticsCoreTest" time="0.005"/>
+  <testcase name="capsTotalSizeAndLongLines" classname="dev.homedroid.DiagnosticsCoreTest" time="8.256"/>
+  <testcase name="masksPersonalAndDeviceIdentifiers" classname="dev.homedroid.DiagnosticsCoreTest" time="0.002"/>
+  <testcase name="formatHandlesEmptyData" classname="dev.homedroid.DiagnosticsCoreTest" time="0.001"/>
+  <testcase name="stripsAnsiAndControlCharacters" classname="dev.homedroid.DiagnosticsCoreTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

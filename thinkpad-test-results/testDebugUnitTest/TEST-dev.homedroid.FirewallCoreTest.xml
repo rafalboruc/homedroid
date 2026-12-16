@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="dev.homedroid.FirewallCoreTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-16T00:43:32.935Z" hostname="hars-thinkpad" time="0.013">
+  <properties/>
+  <testcase name="invalidRuleSetsAreRejected" classname="dev.homedroid.FirewallCoreTest" time="0.003"/>
+  <testcase name="parsesIpv4AndIpv6" classname="dev.homedroid.FirewallCoreTest" time="0.002"/>
+  <testcase name="denyWinsThenAllowListApplies" classname="dev.homedroid.FirewallCoreTest" time="0.001"/>
+  <testcase name="onlyThePanelIsExemptFromTheRules" classname="dev.homedroid.FirewallCoreTest" time="0.002"/>
+  <testcase name="cidrsMatch" classname="dev.homedroid.FirewallCoreTest" time="0.002"/>
+  <testcase name="defaultAllowsEverything" classname="dev.homedroid.FirewallCoreTest" time="0.0"/>
+  <testcase name="webRulesBecomeCaddyMatchers" classname="dev.homedroid.FirewallCoreTest" time="0.002"/>
+  <testcase name="forwardingHeadersDoNotChangeTheAddress" classname="dev.homedroid.FirewallCoreTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

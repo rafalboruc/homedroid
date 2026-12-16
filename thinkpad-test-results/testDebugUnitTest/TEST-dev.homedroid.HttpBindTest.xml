@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="dev.homedroid.HttpBindTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-16T00:43:33.271Z" hostname="hars-thinkpad" time="0.024">
+  <properties/>
+  <testcase name="answersOnTheLoopbackAddressItWasBoundTo" classname="dev.homedroid.HttpBindTest" time="0.007"/>
+  <testcase name="listensOnEveryAddressByDefault" classname="dev.homedroid.HttpBindTest" time="0.008"/>
+  <testcase name="isNotReachableOnOtherAddressesOfThisMachine" classname="dev.homedroid.HttpBindTest" time="0.009"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="dev.homedroid.BurnInTest" tests="9" skipped="0" failures="0" errors="0" timestamp="2026-12-16T00:43:21.973Z" hostname="hars-thinkpad" time="0.012">
+  <properties/>
+  <testcase name="consecutivePositionsDiffer" classname="dev.homedroid.BurnInTest" time="0.002"/>
+  <testcase name="aTouchRestartsTheCountdown" classname="dev.homedroid.BurnInTest" time="0.001"/>
+  <testcase name="stepsAdvanceOncePerMinute" classname="dev.homedroid.BurnInTest" time="0.001"/>
+  <testcase name="standbyNeverStartsWhenTurnedOff" classname="dev.homedroid.BurnInTest" time="0.0"/>
+  <testcase name="standbyStartsAfterTheIdleTime" classname="dev.homedroid.BurnInTest" time="0.001"/>
+  <testcase name="positionsAlwaysFitTheArea" classname="dev.homedroid.BurnInTest" time="0.001"/>
+  <testcase name="contentLargerThanTheAreaSitsAtTheCorner" classname="dev.homedroid.BurnInTest" time="0.001"/>
+  <testcase name="zeroMinutesIsTreatedAsOne" classname="dev.homedroid.BurnInTest" time="0.001"/>
+  <testcase name="positionsSpreadAcrossTheScreen" classname="dev.homedroid.BurnInTest" time="0.003"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

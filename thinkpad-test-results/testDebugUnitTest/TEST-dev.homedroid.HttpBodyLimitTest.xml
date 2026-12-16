@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="dev.homedroid.HttpBodyLimitTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-16T00:43:33.299Z" hostname="hars-thinkpad" time="10.042">
+  <properties/>
+  <testcase name="preAuthBodiesAreCappedBeforeAnythingIsRead" classname="dev.homedroid.HttpBodyLimitTest" time="0.003"/>
+  <testcase name="smallBodiesAreReadWhole" classname="dev.homedroid.HttpBodyLimitTest" time="0.001"/>
+  <testcase name="aTricklingBodyIsDroppedAtItsDeadline" classname="dev.homedroid.HttpBodyLimitTest" time="10.037"/>
+  <testcase name="truncatedBodiesFail" classname="dev.homedroid.HttpBodyLimitTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

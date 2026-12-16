@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="dev.homedroid.SolverCoreTest" tests="14" skipped="0" failures="0" errors="0" timestamp="2026-12-16T00:43:45.863Z" hostname="hars-thinkpad" time="0.042">
+  <properties/>
+  <testcase name="parsesAGetLikeProwlarrSendsIt" classname="dev.homedroid.SolverCoreTest" time="0.003"/>
+  <testcase name="answersErrorsAndHealth" classname="dev.homedroid.SolverCoreTest" time="0.001"/>
+  <testcase name="rejectsMalformedAndUnsupportedRequests" classname="dev.homedroid.SolverCoreTest" time="0.006"/>
+  <testcase name="aPageWithoutACheckIsAGoodAnswerEvenWithNoCookies" classname="dev.homedroid.SolverCoreTest" time="0.001"/>
+  <testcase name="readsCookies" classname="dev.homedroid.SolverCoreTest" time="0.001"/>
+  <testcase name="otherSpellingsOfLocalAddressesAreRefused" classname="dev.homedroid.SolverCoreTest" time="0.003"/>
+  <testcase name="tellsAChallengeFromASolvedPage" classname="dev.homedroid.SolverCoreTest" time="0.001"/>
+  <testcase name="clampsTheTimeout" classname="dev.homedroid.SolverCoreTest" time="0.001"/>
+  <testcase name="resolvedAddressesAreCheckedToo" classname="dev.homedroid.SolverCoreTest" time="0.001"/>
+  <testcase name="mergesCookiesByName" classname="dev.homedroid.SolverCoreTest" time="0.001"/>
+  <testcase name="cleansTheUserAgent" classname="dev.homedroid.SolverCoreTest" time="0.0"/>
+  <testcase name="onlyPublicWebAddressesAreAllowed" classname="dev.homedroid.SolverCoreTest" time="0.003"/>
+  <testcase name="answersTheWayProwlarrReadsIt" classname="dev.homedroid.SolverCoreTest" time="0.018"/>
+  <testcase name="parsesAUrlEncodedPost" classname="dev.homedroid.SolverCoreTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

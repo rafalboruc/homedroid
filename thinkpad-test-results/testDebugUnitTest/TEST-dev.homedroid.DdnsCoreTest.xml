@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="dev.homedroid.DdnsCoreTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-16T00:43:23.052Z" hostname="hars-thinkpad" time="0.029">
+  <properties/>
+  <testcase name="buildsProviderRequests" classname="dev.homedroid.DdnsCoreTest" time="0.013"/>
+  <testcase name="updatesOnlyWhenNeeded" classname="dev.homedroid.DdnsCoreTest" time="0.003"/>
+  <testcase name="parsesPublicAddresses" classname="dev.homedroid.DdnsCoreTest" time="0.009"/>
+  <testcase name="tokensAreNeverShown" classname="dev.homedroid.DdnsCoreTest" time="0.001"/>
+  <testcase name="entriesAreValidatedAndTokensKept" classname="dev.homedroid.DdnsCoreTest" time="0.003"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

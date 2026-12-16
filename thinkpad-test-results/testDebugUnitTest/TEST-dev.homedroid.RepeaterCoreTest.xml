@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="dev.homedroid.RepeaterCoreTest" tests="20" skipped="0" failures="0" errors="0" timestamp="2026-12-16T00:43:45.274Z" hostname="hars-thinkpad" time="0.303">
+  <properties/>
+  <testcase name="forwardedHeadersDropProxyAndHopByHopOnes" classname="dev.homedroid.RepeaterCoreTest" time="0.003"/>
+  <testcase name="connectRequestsAreParsed" classname="dev.homedroid.RepeaterCoreTest" time="0.002"/>
+  <testcase name="hostAndPortSplitting" classname="dev.homedroid.RepeaterCoreTest" time="0.0"/>
+  <testcase name="httpAbsoluteFormIsForwardedWithCleanHeaders" classname="dev.homedroid.RepeaterCoreTest" time="0.023"/>
+  <testcase name="onlyTheInternetIsReachableByDefault" classname="dev.homedroid.RepeaterCoreTest" time="0.001"/>
+  <testcase name="httpConnectTunnelsBytesAndCountsThem" classname="dev.homedroid.RepeaterCoreTest" time="0.207"/>
+  <testcase name="socksRequestsHandleAllAddressTypes" classname="dev.homedroid.RepeaterCoreTest" time="0.004"/>
+  <testcase name="socks5ConnectRelaysBytes" classname="dev.homedroid.RepeaterCoreTest" time="0.004"/>
+  <testcase name="passphrasesAreWpa2Sized" classname="dev.homedroid.RepeaterCoreTest" time="0.004"/>
+  <testcase name="wifiQrEscapesSpecialCharacters" classname="dev.homedroid.RepeaterCoreTest" time="0.0"/>
+  <testcase name="absoluteFormRequestsAreParsed" classname="dev.homedroid.RepeaterCoreTest" time="0.002"/>
+  <testcase name="socks5UdpAssociateRelaysDatagrams" classname="dev.homedroid.RepeaterCoreTest" time="0.016"/>
+  <testcase name="networkNamesGetTheDirectPrefix" classname="dev.homedroid.RepeaterCoreTest" time="0.001"/>
+  <testcase name="instructionsNameTheAddressAndPorts" classname="dev.homedroid.RepeaterCoreTest" time="0.006"/>
+  <testcase name="socksRepliesAndUdpHeaders" classname="dev.homedroid.RepeaterCoreTest" time="0.001"/>
+  <testcase name="pacSendsEverythingElseToTheProxies" classname="dev.homedroid.RepeaterCoreTest" time="0.006"/>
+  <testcase name="bandsMapToAndroidsConstants" classname="dev.homedroid.RepeaterCoreTest" time="0.0"/>
+  <testcase name="pacIsServedOnItsOwnPort" classname="dev.homedroid.RepeaterCoreTest" time="0.006"/>
+  <testcase name="socksGreetingPicksNoAuthentication" classname="dev.homedroid.RepeaterCoreTest" time="0.004"/>
+  <testcase name="blockedDestinationsGetForbidden" classname="dev.homedroid.RepeaterCoreTest" time="0.009"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

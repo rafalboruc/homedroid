@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="dev.homedroid.AppUpdatesCoreTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-16T00:43:20.076Z" hostname="hars-thinkpad" time="0.041">
+  <properties/>
+  <testcase name="parsesMediaStackBuildsAndMapsArches" classname="dev.homedroid.AppUpdatesCoreTest" time="0.01"/>
+  <testcase name="stampChecksMatchMismatchAndMissing" classname="dev.homedroid.AppUpdatesCoreTest" time="0.003"/>
+  <testcase name="apkParsingHandlesHyphenatedPackagesAndVersions" classname="dev.homedroid.AppUpdatesCoreTest" time="0.003"/>
+  <testcase name="updateAllEligibilityAndBatchSummary" classname="dev.homedroid.AppUpdatesCoreTest" time="0.012"/>
+  <testcase name="guestFileGuardsTraversalAndReadsVenvMetadata" classname="dev.homedroid.AppUpdatesCoreTest" time="0.004"/>
+  <testcase name="ociChecksCurrentOutdatedAndLegacyUnknown" classname="dev.homedroid.AppUpdatesCoreTest" time="0.001"/>
+  <testcase name="pypiRespectsRequiresPythonAndSkipsPreReleasesAndYanked" classname="dev.homedroid.AppUpdatesCoreTest" time="0.006"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

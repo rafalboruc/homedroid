@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="dev.homedroid.MacroLookCoreTest" tests="12" skipped="0" failures="0" errors="0" timestamp="2026-12-16T00:43:44.610Z" hostname="hars-thinkpad" time="0.081">
+  <properties/>
+  <testcase name="themeJsonIsServedForTheDashboard" classname="dev.homedroid.MacroLookCoreTest" time="0.005"/>
+  <testcase name="backgroundBrightnessDrivesHeaderContrast" classname="dev.homedroid.MacroLookCoreTest" time="0.002"/>
+  <testcase name="invalidLooksAreRejected" classname="dev.homedroid.MacroLookCoreTest" time="0.008"/>
+  <testcase name="perKeyOptionsAreValidated" classname="dev.homedroid.MacroLookCoreTest" time="0.013"/>
+  <testcase name="everyThemeIsValidAndResolves" classname="dev.homedroid.MacroLookCoreTest" time="0.016"/>
+  <testcase name="assetBytesAreSniffedByKind" classname="dev.homedroid.MacroLookCoreTest" time="0.003"/>
+  <testcase name="assetReferencesMustExistWithTheRightKind" classname="dev.homedroid.MacroLookCoreTest" time="0.008"/>
+  <testcase name="looksValidateOnProfilesAndPagesToo" classname="dev.homedroid.MacroLookCoreTest" time="0.005"/>
+  <testcase name="validLooksAreAccepted" classname="dev.homedroid.MacroLookCoreTest" time="0.0"/>
+  <testcase name="iconSetIsLargeUniqueAndSearchable" classname="dev.homedroid.MacroLookCoreTest" time="0.008"/>
+  <testcase name="v1DecksMigrateToVersion2WithoutChanges" classname="dev.homedroid.MacroLookCoreTest" time="0.007"/>
+  <testcase name="resolveCascadesDeckProfilePageOverDefaults" classname="dev.homedroid.MacroLookCoreTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

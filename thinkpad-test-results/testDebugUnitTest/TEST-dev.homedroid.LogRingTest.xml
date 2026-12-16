@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="dev.homedroid.LogRingTest" tests="10" skipped="0" failures="0" errors="0" timestamp="2026-12-16T00:43:44.500Z" hostname="hars-thinkpad" time="0.054">
+  <properties/>
+  <testcase name="switchingToMemoryOnlyWritesWhatWasWaitingFirst" classname="dev.homedroid.LogRingTest" time="0.011"/>
+  <testcase name="linesWaitForAFlushInsteadOfOneWritePerLine" classname="dev.homedroid.LogRingTest" time="0.002"/>
+  <testcase name="aMissingOrUnreadableFileIsJustEmpty" classname="dev.homedroid.LogRingTest" time="0.001"/>
+  <testcase name="aLargeFileIsCutBackToItsTail" classname="dev.homedroid.LogRingTest" time="0.011"/>
+  <testcase name="keepsOnlyTheNewestLines" classname="dev.homedroid.LogRingTest" time="0.001"/>
+  <testcase name="aFinishedJobIsOnDiskStraightAway" classname="dev.homedroid.LogRingTest" time="0.002"/>
+  <testcase name="seedingKeepsLinesLoggedBeforeIt" classname="dev.homedroid.LogRingTest" time="0.001"/>
+  <testcase name="aPersistedLogComesBackAfterARestart" classname="dev.homedroid.LogRingTest" time="0.001"/>
+  <testcase name="memoryOnlyNeitherReadsNorWritesTheFile" classname="dev.homedroid.LogRingTest" time="0.001"/>
+  <testcase name="readsOnlyTheEndOfAHugeFileAndSkipsTheCutLine" classname="dev.homedroid.LogRingTest" time="0.021"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

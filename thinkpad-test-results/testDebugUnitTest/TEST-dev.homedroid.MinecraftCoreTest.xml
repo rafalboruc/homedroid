@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="dev.homedroid.MinecraftCoreTest" tests="38" skipped="0" failures="0" errors="0" timestamp="2026-12-16T00:43:44.863Z" hostname="hars-thinkpad" time="0.261">
+  <properties/>
+  <testcase name="parsesFillV3VersionsFiltersRcsAndLegacyAndSortsNewestFirst" classname="dev.homedroid.MinecraftCoreTest" time="0.008"/>
+  <testcase name="presetValuesMatchTheContractTable" classname="dev.homedroid.MinecraftCoreTest" time="0.001"/>
+  <testcase name="lowRamPhoneThresholdsCoverTheGalaxyA12" classname="dev.homedroid.MinecraftCoreTest" time="0.0"/>
+  <testcase name="parsesFillV3BuildValidatesChecksumAndGeneratesInstallScript" classname="dev.homedroid.MinecraftCoreTest" time="0.014"/>
+  <testcase name="estimateLoadMatchesTheContractFormula" classname="dev.homedroid.MinecraftCoreTest" time="0.018"/>
+  <testcase name="minecraftRunScriptAppliesTheGcProfileFlags" classname="dev.homedroid.MinecraftCoreTest" time="0.008"/>
+  <testcase name="savePluginCreatesThePluginsFolderAndAcceptsACustomStorageDir" classname="dev.homedroid.MinecraftCoreTest" time="0.003"/>
+  <testcase name="deletePluginRemovesEnabledAndDisabledJarsAndReportsMissingOnes" classname="dev.homedroid.MinecraftCoreTest" time="0.004"/>
+  <testcase name="savePluginStoresAJarAndReplacesTheDisabledCopy" classname="dev.homedroid.MinecraftCoreTest" time="0.002"/>
+  <testcase name="lowRamPresetFillsEveryOptimizationFieldAndWritesTheServerFiles" classname="dev.homedroid.MinecraftCoreTest" time="0.004"/>
+  <testcase name="freshStateCarriesTheBalancedContractDefaults" classname="dev.homedroid.MinecraftCoreTest" time="0.001"/>
+  <testcase name="togglePluginRejectsUnsafeNamesAndMissingFiles" classname="dev.homedroid.MinecraftCoreTest" time="0.006"/>
+  <testcase name="resourcePackNameShowsTheFileOrHostAnActivePackPointsAt" classname="dev.homedroid.MinecraftCoreTest" time="0.001"/>
+  <testcase name="firstApplySeedsPhoneSafePropertyDefaults" classname="dev.homedroid.MinecraftCoreTest" time="0.003"/>
+  <testcase name="applyValidatesEveryNewFieldBeforeWritingAnything" classname="dev.homedroid.MinecraftCoreTest" time="0.01"/>
+  <testcase name="eulaReadsCrLfAndApplyPreservesPropertiesCommentsAndCustomDir" classname="dev.homedroid.MinecraftCoreTest" time="0.004"/>
+  <testcase name="clearingTheSha1OrPromptAloneKeepsTheRestOfThePack" classname="dev.homedroid.MinecraftCoreTest" time="0.002"/>
+  <testcase name="freshInstallDefaultsAreReturnedWhenFilesAreMissing" classname="dev.homedroid.MinecraftCoreTest" time="0.001"/>
+  <testcase name="entityDensityCreatesMissingSectionsInsideExistingFiles" classname="dev.homedroid.MinecraftCoreTest" time="0.004"/>
+  <testcase name="parsePluginDeleteRequiresANonEmptyName" classname="dev.homedroid.MinecraftCoreTest" time="0.004"/>
+  <testcase name="resourcePackKeysAreWrittenAndClearedTogether" classname="dev.homedroid.MinecraftCoreTest" time="0.004"/>
+  <testcase name="mapsJavaMinimumToAlpineOpenJdkPackages" classname="dev.homedroid.MinecraftCoreTest" time="0.001"/>
+  <testcase name="explicitPresetWinsOverDefaultsAndIndividualOverridesWinOverThePreset" classname="dev.homedroid.MinecraftCoreTest" time="0.006"/>
+  <testcase name="checkPluginNameAcceptsPlainJarNamesOnly" classname="dev.homedroid.MinecraftCoreTest" time="0.001"/>
+  <testcase name="deletePluginRejectsTraversalAndUnsafeNames" classname="dev.homedroid.MinecraftCoreTest" time="0.003"/>
+  <testcase name="entityDensityRewritesExistingYamlInPlaceAndKeepsCommentsAndUnknownKeys" classname="dev.homedroid.MinecraftCoreTest" time="0.005"/>
+  <testcase name="savePluginRejectsUnsafeNamesInsteadOfTrimmingThem" classname="dev.homedroid.MinecraftCoreTest" time="0.002"/>
+  <testcase name="parsePatchValidatesTheNewFieldsAndReportsRestarts" classname="dev.homedroid.MinecraftCoreTest" time="0.019"/>
+  <testcase name="savePluginEnforcesTheSixtyFourMegabyteCapOnTheDeclaredLengthAndWhileStreaming" classname="dev.homedroid.MinecraftCoreTest" time="0.076"/>
+  <testcase name="pluginRenamesAndDeletesRejectSymlinksEscapingThePluginsFolder" classname="dev.homedroid.MinecraftCoreTest" time="0.004"/>
+  <testcase name="resourcePackUrlRefusesBackslashes" classname="dev.homedroid.MinecraftCoreTest" time="0.001"/>
+  <testcase name="listsAndTogglesPluginJars" classname="dev.homedroid.MinecraftCoreTest" time="0.006"/>
+  <testcase name="entityDensityDefaultCreatesBothYamlFilesWithPaperDefaults" classname="dev.homedroid.MinecraftCoreTest" time="0.004"/>
+  <testcase name="changingOneFieldDerivesTheCustomProfile" classname="dev.homedroid.MinecraftCoreTest" time="0.003"/>
+  <testcase name="memoryIsClampedAndInvalidSettingsThrow" classname="dev.homedroid.MinecraftCoreTest" time="0.006"/>
+  <testcase name="parsePluginToggleRequiresNameAndEnabled" classname="dev.homedroid.MinecraftCoreTest" time="0.005"/>
+  <testcase name="homedroidKeepsUnrelatedKeysWhileMergingOptimizationMarkers" classname="dev.homedroid.MinecraftCoreTest" time="0.007"/>
+  <testcase name="savePluginRejectsFilesThatAreNotJars" classname="dev.homedroid.MinecraftCoreTest" time="0.003"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
