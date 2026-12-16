@@ -8963,6 +8963,17 @@ async function patchRouterContent(target, html) {
   const template = document.createElement('template');
   template.innerHTML = html;
   const next = template.content;
+  // Keep the live counter widgets mounted while the slower inventory is refreshed.
+  // Replacing a whole network card every inventory cycle resets its traffic history
+  // and briefly returns the live indicator to its initial "waiting" state.
+  const currentTraffic = new Map(
+    Array.from(target.querySelectorAll('[data-traffic-interface]'))
+      .map(el => [el.dataset.trafficInterface, el])
+  );
+  next.querySelectorAll('[data-traffic-interface]').forEach(fresh => {
+    const current = currentTraffic.get(fresh.dataset.trafficInterface);
+    if (current) fresh.replaceWith(current);
+  });
   const currentChildren = Array.from(target.children);
   const nextChildren = Array.from(next.children);
   for (let i = 0; i < nextChildren.length; i++) {
@@ -9018,7 +9029,9 @@ function updateRouterTraffic(data) {
       if (txSpark) txSpark.innerHTML = routerTrafficSpark(history.tx);
       const active = (rxRate || 0) + (txRate || 0) >= 16;
       card.classList.toggle('is-active', active);
-      set('[data-traffic-status]', active ? c.live : c.idle);
+      // "Live" describes a successful counter sample, not whether bytes moved
+      // during this one-second interval. Idle traffic must not look like a disconnect.
+      set('[data-traffic-status]', c.live);
     });
   }
 }
@@ -9233,7 +9246,7 @@ async function renderRouter() {
   }
 }
 Object.assign(ACT, {routerRefresh: () => refresh()});
-registerPage('router', renderRouter, 10000);
+registerPage('router', renderRouter, 30000);
 
 // ---- End Network pages -----------------------------------------------------------------
 
