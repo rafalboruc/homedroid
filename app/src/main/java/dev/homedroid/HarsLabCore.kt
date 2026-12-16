@@ -23,9 +23,11 @@ object HarsLabCore {
     fun isPrivateIpv4(host: String): Boolean {
         val parts = host.split('.')
         if (parts.size != 4) return false
-        val octets = parts.map { part ->
+        val octets = IntArray(4)
+        for (index in parts.indices) {
+            val part = parts[index]
             if (part.isEmpty() || (part.length > 1 && part[0] == '0') || part.any { !it.isDigit() }) return false
-            part.toIntOrNull()?.takeIf { it in 0..255 } ?: return false
+            octets[index] = part.toIntOrNull()?.takeIf { it in 0..255 } ?: return false
         }
         val a = octets[0]
         val b = octets[1]
