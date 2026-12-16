@@ -328,7 +328,7 @@ class HarsAi(private val ctx: Context, private val ai: Ai) {
                         .put("tool_choice", "auto").put("stream", false).put("max_tokens", 1000).put("temperature", 0.2))
                 },
                 execute = { tool, args -> executeReadTool(host, port, remote, tool, args) },
-                queue = { _, _ -> throw McpCore.ToolError("HARS AI currently exposes read-only tools only") },
+                queue = { _, _ -> throw McpCore.ToolError("HARS AI does not queue physical actions; run only named diagnostics through Fedora's constrained test engine") },
             )
         } catch (e: Exception) {
             return Response.error(502, e.message ?: "The model failed")
