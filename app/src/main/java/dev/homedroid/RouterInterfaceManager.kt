@@ -378,7 +378,10 @@ class RouterInterfaceManager(context: Context) {
 
         val dataFeatureSupported = appContext.packageManager
             .hasSystemFeature(PackageManager.FEATURE_TELEPHONY_DATA)
-        val dataEnabled = if (dataFeatureSupported && hasPhoneStatePermission()) {
+        val dataEnabled = if (
+            dataFeatureSupported &&
+            appContext.checkSelfPermission(android.Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED
+        ) {
             runCatching { telephony?.isDataEnabled }
                 .onFailure { warnings += "Cellular data setting unavailable: ${it.javaClass.simpleName}" }
                 .getOrNull()
