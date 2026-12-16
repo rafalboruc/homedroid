@@ -14,8 +14,9 @@ import java.util.UUID
  * HARS-only assistant surface. It deliberately owns its endpoint configuration, audit trail and
  * tool catalogue; only the model/agent loop is shared with the existing HomeDroid MCP.
  *
- * The first integration is observational: the only network operations are GETs to the two fixed
- * HARS-LAB monitor paths validated by [HarsLabCore].
+ * The observer reads fixed HARS-LAB monitor paths with GET. A separate signed heartbeat and a
+ * bounded text-task worker use dedicated POST endpoints; task inference is local-only and exposes
+ * no MCP tools, HARS LINK commands, CAN/Wi-Fi transmission or actuator control.
  */
 class HarsAi(private val ctx: Context, private val ai: Ai) {
     private val prefs = ctx.getSharedPreferences("hars_ai", Context.MODE_PRIVATE)

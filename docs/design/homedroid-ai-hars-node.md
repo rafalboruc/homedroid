@@ -225,3 +225,10 @@ The Fedora Web Monitor's optional UDP capture remains a separate passive observe
 - Which identity and authentication mechanism should pair HomeDroid with the HARS-LAB/NODE environment?
 
 These are intentionally left open until the current HARS repositories and Testbench are inspected. No packet IDs, payloads, endpoints, or authentication schemes are invented here.
+
+
+## Text task channel
+
+The HARS-LAB MONITOR can queue a plain-text diagnostic task for the Android gateway. The HarsAi worker polls the dedicated claim endpoint only while the existing on-phone model is READY, uses the already-running local model through Ai.complete, and posts a signed text result. It never starts another llama-server and does not fall back to a cloud provider.
+
+The model receives a live read-only MONITOR snapshot as context. The task worker does not receive MCP tools and cannot send HARS LINK COMMAND, CAN/Wi-Fi frames or actuator operations. Claims and results use action-specific HMAC-SHA256 signatures with a timestamp and one-time nonce. This channel is separate from the GET-only telemetry observer and the heartbeat registration.
