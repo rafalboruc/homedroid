@@ -1,5 +1,7 @@
 package dev.homedroid
 
+import org.json.JSONObject
+
 /**
  * Address and endpoint policy for the HARS-LAB observer.
  *

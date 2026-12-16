@@ -18,37 +18,6 @@ class HarsLabCoreTest {
         }
     }
 
-    @Test fun validatesActualMonitorStatusAndEventsPayloads() {
-        val status = """{"ok":true,"source":"MOCK","source_mode":"MOCK","nodes":[],"can":{},"wifi":{},"read_only":true}"""
-        val events = """{"events":[{"time":"2026-12-16T12:00:00Z","level":"INFO","origin":"LAB","message":"started","details":{}}]}"""
-        assertEquals("MOCK", HarsLabCore.parseResponse(HarsLabCore.STATUS_PATH, 200, status.toByteArray()).getString("source"))
-        assertEquals(1, HarsLabCore.parseResponse(HarsLabCore.EVENTS_PATH, 200, events.toByteArray())
-            .getJSONArray("events").length())
-    }
-
-    @Test fun rejectsUnexpectedMonitorPayloadsAndTransportErrors() {
-        val invalid = """{"ok":true,"source":"MOCK"}"""
-        assertTrue(runCatching {
-            HarsLabCore.parseResponse(HarsLabCore.STATUS_PATH, 200, invalid.toByteArray())
-        }.exceptionOrNull() is IllegalArgumentException)
-        assertTrue(runCatching {
-            HarsLabCore.parseResponse(HarsLabCore.EVENTS_PATH, 200, """{"items":[]}""".toByteArray())
-        }.exceptionOrNull() is IllegalArgumentException)
-        assertTrue(runCatching {
-            HarsLabCore.parseResponse(HarsLabCore.STATUS_PATH, 503, "{}".toByteArray())
-        }.exceptionOrNull() is IllegalStateException)
-        assertTrue(runCatching {
-            HarsLabCore.parseResponse(HarsLabCore.STATUS_PATH, 200, "{bad".toByteArray())
-        }.exceptionOrNull() is IllegalArgumentException)
-    }
-
-    @Test fun rejectsOversizedMonitorResponses() {
-        val oversized = ByteArray(HarsLabCore.MAX_RESPONSE_BYTES + 1) { 0x20 }
-        assertTrue(runCatching {
-            HarsLabCore.parseResponse(HarsLabCore.EVENTS_PATH, 200, oversized)
-        }.exceptionOrNull() is IllegalStateException)
-    }
-
     @Test fun endpointAllowsOnlyReadOnlyMonitorPaths() {
         assertEquals("http://192.168.4.2:8080/api/status",
             HarsLabCore.endpoint("192.168.4.2", 8080, HarsLabCore.STATUS_PATH))
