@@ -192,9 +192,20 @@ class HarsAi(private val ctx: Context, private val ai: Ai) {
                 },
                 execute = { tool, args ->
                     val requested = args.optString("node").ifBlank { args.optString("participant") }.uppercase()
-                    if (requiredNodes.isNotEmpty() && tool.name != "hars_list_nodes" &&
+                    if (requiredNodes.isNotEmpty() && tool.name !in setOf("hars_list_nodes", "hars_run_diagnostic_sequence") &&
                         requested != "ALL" && requested !in requiredNodes) {
                         throw McpCore.ToolError("Task names ${requiredNodes.joinToString()} but requested NODE was $requested")
+                    }
+                    if (tool.name == "hars_run_diagnostic_sequence" && requiredNodes.isNotEmpty()) {
+                        val steps = args.optJSONArray("steps")
+                            ?: throw McpCore.ToolError("Diagnostic sequence is missing steps")
+                        for (i in 0 until steps.length()) {
+                            val targetNode = steps.optJSONObject(i)?.optString("participant").orEmpty().uppercase()
+                            val allowed = if (targetNode == "ALL") requiredNodes.size > 1
+                                else targetNode in requiredNodes
+                            if (!allowed) throw McpCore.ToolError(
+                                "Task names ${requiredNodes.joinToString()} but sequence target $targetNode is not allowed")
+                        }
                     }
                     val result = executeReadTool(host, prefs.getInt("port", HarsLabCore.DEFAULT_PORT), "ANDROID_AI_TASK", tool, args)
                     if (tool.name in setOf("hars_get_node_status", "hars_get_node_reading")) successfulNodeReads.add(requested)
