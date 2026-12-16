@@ -186,7 +186,7 @@ Only after the diagnostic path is reliable, define typed process commands and ca
 - The dashboard agent reuses the existing HomeDroid `Ai` module, model selection, local llama.cpp runtime and cloud providers. No second model runtime is required.
 - `Mcp.agent()` uses `Ai.models()`, `Ai.target()` and `Ai.complete()`, then passes model tool calls through `McpCore.agent()`.
 - HARS-LAB tools registered in HomeDroid are `hars_lab_status`, `hars_lab_events`, `hars_protocol_status` and `hars_protocol_events`. They are read-only HTTP GET observers for `/api/status`, `/api/events`, `/api/protocol/status` and `/api/protocol/events`. The protocol endpoints expose measured testbench state, peer lease/pending-response counters and observed protocol events; they do not initiate traffic.
-- The Android observer validates a private IPv4 target (including the configured CGNAT/Tailscale range), permits only those two paths, disables redirects, applies connection/read timeouts and caps the response at 128 KiB.
+- The Android observer validates a private IPv4 target (including the configured CGNAT/Tailscale range), permits only the four allowlisted GET paths, disables redirects, applies connection/read timeouts and caps the response at 128 KiB.
 - The Android observer exposes the four GET endpoints listed above. It must never call HARS-LAB's POST test endpoints as autonomous AI tools.
 - HomeDroid does not yet start a diagnostic run, discover a NODE through the HARS adapter, send a HARS packet or control GPIO/actuators. Status/events are observations, not proof that a diagnostic run started or completed.
 
@@ -211,7 +211,7 @@ The Fedora Web Monitor's optional UDP capture remains a separate passive observe
 ### Verification and safety status
 
 - HomeDroid unit tests for the HARS address policy and MCP tool boundaries are present.
-- The HomeDroid feature branch has been integrated with the current HomeDroid 1.3.0 Router base. It is now 9 commits ahead and 0 behind that base; the base branch itself was not changed.
+- The HomeDroid feature branch has been integrated with the current HomeDroid 1.3.0 Router base. It is now 25 commits ahead and 0 behind that base (including the HARS AI observer work); the base branch itself was not changed.
 - No GitHub Actions run or commit status was reported for the HomeDroid merge/documentation commits. The merged tree still requires a local ThinkPad build/test pass.
 - The last retrieved HARS-LAB branch is PR #6 Draft/open. Earlier local checks reported 25/25 host tests passing and physical NODE↔NODE CAN STATUS/PONG/TELEMETRY traffic, but the Fedora-side physical test and the source/address mismatch warning still need closure. The newly documented UDP transport still requires physical conformance testing.
 - Keep all HARS-LAB POST protocol-test endpoints outside HomeDroid's autonomous tool set. The first HomeDroid protocol integration should remain GET-only and observational.
