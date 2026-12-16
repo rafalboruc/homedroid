@@ -1,5 +1,9 @@
 import java.util.Properties
 
+plugins {
+    id("com.android.application")
+}
+
 // CameraHardwareTest is a separate install (dev.homedroid.cameratest). Never let that
 // identity leak into a production/release artifact, even if -PcameraTest=true was left
 // in a copied build command or IDE configuration.
@@ -12,10 +16,6 @@ if (cameraTestEnabled && releaseTaskRequested) {
     throw GradleException(
         "Refusing a CameraTest release build. Remove -PcameraTest=true; production package must be dev.homedroid."
     )
-}
-
-plugins {
-    id("com.android.application")
 }
 
 dependencies {
