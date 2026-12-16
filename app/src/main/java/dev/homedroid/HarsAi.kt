@@ -385,11 +385,12 @@ class HarsAi(private val ctx: Context, private val ai: Ai) {
         val parsed = response?.let { runCatching { JSONObject(it) }.getOrNull() }
         val returnedNode = parsed?.optJSONObject("node")?.optString("name")
             ?.takeIf { it.isNotBlank() } ?: parsed?.optString("node")?.takeIf { it.isNotBlank() }
-        val returnedHwid = parsed?.optJSONObject("node")?.optString("hardware_id")
-            ?.takeIf { it.isNotBlank() }
+        val returnedHwid = (parsed?.optJSONObject("node")?.optString("hardware_id")
+            ?: parsed?.optString("hardware_id"))?.takeIf { it.isNotBlank() }
         val line = JSONObject().put("time", System.currentTimeMillis()).put("client", client)
             .put("via", "hars-ai").put("tool", tool).put("ok", ok)
             .apply {
+                args?.let { put("arguments", JSONObject(it.toString())) }
                 requestNode?.let { put("requested_node", it) }
                 requestReading?.let { put("requested_reading", it) }
                 returnedNode?.let { put("returned_node", it) }
