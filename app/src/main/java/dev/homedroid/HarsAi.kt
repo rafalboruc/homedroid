@@ -165,8 +165,11 @@ class HarsAi(private val ctx: Context, private val ai: Ai) {
         val line = JSONObject().put("time", System.currentTimeMillis()).put("client", client)
             .put("via", "hars-ai").put("tool", tool).put("ok", ok)
             .apply { error?.let { put("error", it.take(300)) } }.toString()
-        memoryAudit.add(line)
-        if (!LogStore.memoryOnly) runCatching {
+        if (LogStore.memoryOnly) {
+            memoryAudit.add(line)
+            return
+        }
+        runCatching {
             auditFile.parentFile?.mkdirs()
             if (auditFile.exists() && auditFile.length() > 256 * 1024) {
                 val tail = auditFile.readLines().takeLast(250)
