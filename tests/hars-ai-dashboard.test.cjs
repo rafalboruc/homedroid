@@ -30,9 +30,19 @@ test('HARS AI owns its config, audit and read-only tool catalogue but shares the
   assert.match(ai, /McpCore\.openAiTools\(tools\)/);
   assert.match(ai, /HARS AI currently exposes read-only tools only/);
   assert.match(ai, /requestMethod = "GET"/);
-  assert.doesNotMatch(ai, /requestMethod = "POST"/);
+  assert.match(ai, /requestMethod = "POST"/);
+  assert.match(ai, /ANDROID_AI_HEARTBEAT_PATH/);
+  assert.match(ai, /android_ai_token/);
+  assert.match(ai, /androidAiSignature/);
+  assert.match(ai, /heartbeatConfigured/);
+  assert.match(html, /id="harsAiToken"/);
+  assert.match(html, /data-act="harsAiClearToken"/);
+  assert.match(dashboard, /harsAi\.start\(\)/);
+  assert.match(dashboard, /harsAi\.stop\(\)/);
   assert.match(lab, /PROTOCOL_STATUS_PATH = "\/api\/protocol\/status"/);
   assert.match(lab, /PROTOCOL_EVENTS_PATH = "\/api\/protocol\/events"/);
+  assert.match(lab, /fun heartbeatEndpoint\(/);
+  assert.match(lab, /fun androidAiSignature\(/);
 });
 
 test('HARS-LAB endpoints are allowlisted and HomeDroid MCP stays HARS-free', () => {

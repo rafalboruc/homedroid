@@ -1,6 +1,8 @@
 package dev.homedroid
 
 import org.json.JSONObject
+import javax.crypto.Mac
+import javax.crypto.spec.SecretKeySpec
 
 /**
  * Address and endpoint policy for the HARS-LAB observer.
@@ -16,6 +18,8 @@ object HarsLabCore {
     const val EVENTS_PATH = "/api/events"
     const val PROTOCOL_STATUS_PATH = "/api/protocol/status"
     const val PROTOCOL_EVENTS_PATH = "/api/protocol/events"
+    const val ANDROID_AI_HEARTBEAT_PATH = "/api/android-ai/heartbeat"
+    const val ANDROID_AI_HEARTBEAT_INTERVAL_MS = 5_000L
 
     fun endpoint(host: String, port: Int, path: String): String {
         require(isPrivateIpv4(host)) { "Use a private IPv4 address for the HARS-LAB host" }
@@ -25,6 +29,27 @@ object HarsLabCore {
     }
 
     fun isReadOnlyPath(path: String): Boolean = path in setOf(STATUS_PATH, EVENTS_PATH, PROTOCOL_STATUS_PATH, PROTOCOL_EVENTS_PATH)
+
+    /** Separate POST endpoint; never add it to the AI observer's GET-only allowlist. */
+    fun heartbeatEndpoint(host: String, port: Int): String {
+        require(isPrivateIpv4(host)) { "Use a private IPv4 address for the HARS-LAB host" }
+        require(port in 1..65535) { "HARS-LAB port must be between 1 and 65535" }
+        return "http://$host:$port$ANDROID_AI_HEARTBEAT_PATH"
+    }
+
+    /** Must match HARS-LAB's canonical UTF-8 fields: timestamp, id, model, state, app version. */
+    fun androidAiSignature(token: String, timestamp: Long, deviceId: String, model: String,
+        localAiState: String, appVersion: String): String {
+        require(token.length in 32..256) { "HARS-LAB token must contain 32–256 characters" }
+        require(deviceId.matches(Regex("[A-Za-z0-9._:-]{8,80}"))) { "Invalid Android AI device ID" }
+        require(localAiState in setOf("READY", "LOADING", "ERROR", "UNAVAILABLE", "DISABLED")) {
+            "Unsupported local AI state"
+        }
+        val canonical = listOf(timestamp.toString(), deviceId, model, localAiState, appVersion).joinToString("\n")
+        val mac = Mac.getInstance("HmacSHA256")
+        mac.init(SecretKeySpec(token.toByteArray(Charsets.UTF_8), "HmacSHA256"))
+        return mac.doFinal(canonical.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
+    }
 
     fun isPrivateIpv4(host: String): Boolean {
         val parts = host.split('.')

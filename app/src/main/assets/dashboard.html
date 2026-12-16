@@ -1840,8 +1840,9 @@ html[data-skin^="el-capitane"] * { scrollbar-width: thin; scrollbar-color: color
           <label class="field">Private IPv4 address<input id="harsAiHost" type="text" inputmode="decimal" placeholder="192.168.1.20" autocomplete="off"></label>
           <label class="field">Port<input id="harsAiPort" type="number" min="1" max="65535" value="8080"></label>
         </div>
-        <div class="row" style="flex-wrap:wrap"><button class="btn primary" data-act="harsAiSave">Save connection</button><button class="btn" data-act="harsAiStatus">Read status</button><button class="btn" data-act="harsAiEvents">Read recent events</button><button class="btn" data-act="harsAiProtocolStatus">Read LINK status</button><button class="btn" data-act="harsAiProtocolEvents">Read LINK events</button><span id="harsAiConnection" class="hint grow">Not configured</span></div>
-        <div class="hint" style="margin-top:8px">Only the configured private IPv4 address is used. Requests are limited to GET /api/status, /api/events, /api/protocol/status and /api/protocol/events.</div>
+        <label class="field" style="margin-top:10px">HARS-LAB shared heartbeat token<input id="harsAiToken" type="password" autocomplete="new-password" placeholder="Paste the same secret configured on Fedora"></label>
+        <div class="row" style="flex-wrap:wrap"><button class="btn primary" data-act="harsAiSave">Save connection</button><button class="btn" data-act="harsAiClearToken">Clear heartbeat token</button><button class="btn" data-act="harsAiStatus">Read status</button><button class="btn" data-act="harsAiEvents">Read recent events</button><button class="btn" data-act="harsAiProtocolStatus">Read LINK status</button><button class="btn" data-act="harsAiProtocolEvents">Read LINK events</button><span id="harsAiConnection" class="hint grow">Not configured</span></div>
+        <div class="hint" style="margin-top:8px">Telemetry remains read-only. The heartbeat uses a signed HMAC-SHA256 POST every 5 seconds; the shared secret is encrypted in Android Keystore and is never sent over Wi-Fi. Configure the same secret on Fedora as HARS_ANDROID_AI_TOKEN. Status/events remain GET-only.</div>
       </div>
       <div class="grid" style="margin-top:16px">
         <div class="card pad"><div class="job-head"><h2 class="grow" style="margin:0">HARS-LAB status</h2></div><pre id="harsAiStatus" class="mono" style="white-space:pre-wrap;overflow-wrap:anywhere;margin-bottom:0">Not read yet.</pre></div>
@@ -9415,7 +9416,9 @@ async function renderHarsAi() {
   harsx.settings = settings; harsx.audit = audit.entries || []; harsx.models = ai.models || [];
   if (document.activeElement !== $('#harsAiHost')) $('#harsAiHost').value = settings.host || '';
   if (document.activeElement !== $('#harsAiPort')) $('#harsAiPort').value = settings.port || 8080;
-  $('#harsAiConnection').textContent = settings.configured ? `Configured · ${settings.host}:${settings.port}` : 'Not configured';
+  if (document.activeElement !== $('#harsAiToken')) $('#harsAiToken').value = '';
+  $('#harsAiConnection').textContent = (settings.configured ? `Configured · ${settings.host}:${settings.port}` : 'Not configured') +
+    (settings.heartbeatConfigured ? ' · Android AI heartbeat secured' : ' · heartbeat token missing');
   drawHarsAiModels(); drawHarsAiChat(); drawHarsAiAudit();
 }
 async function harsAiRead(path, target) {
@@ -9447,10 +9450,25 @@ $('#harsAiModel').onchange = e => { harsx.model = e.target.value; store('harsAiM
 Object.assign(ACT, {
   async harsAiSave() {
     try {
-      harsx.settings = await api('hars-ai/settings', {method: 'POST', body: {host: $('#harsAiHost').value.trim(), port: Number($('#harsAiPort').value || 8080)}});
+      harsx.settings = await api('hars-ai/settings', {method: 'POST', body: {
+        host: $('#harsAiHost').value.trim(), port: Number($('#harsAiPort').value || 8080),
+        token: $('#harsAiToken').value.trim()
+      }});
+      $('#harsAiToken').value = '';
       $('#harsAiConnection').textContent = harsx.settings.configured ? `Saved · ${harsx.settings.host}:${harsx.settings.port}` : 'Connection cleared';
+      $('#harsAiConnection').textContent += harsx.settings.heartbeatConfigured ? ' · heartbeat secured' : ' · heartbeat token missing';
       toast('HARS-LAB connection saved');
     } catch (e) { $('#harsAiConnection').textContent = e.message; toast(e.message, true); }
+  },
+  async harsAiClearToken() {
+    try {
+      harsx.settings = await api('hars-ai/settings', {method: 'POST', body: {
+        host: $('#harsAiHost').value.trim(), port: Number($('#harsAiPort').value || 8080), clearToken: true
+      }});
+      $('#harsAiToken').value = '';
+      $('#harsAiConnection').textContent = 'Heartbeat token cleared · Android participant will go OFFLINE';
+      toast('HARS-LAB heartbeat token cleared');
+    } catch (e) { toast(e.message, true); }
   },
   harsAiStatus: () => harsAiRead('status', '#harsAiStatus'),
   harsAiEvents: () => harsAiRead('events', '#harsAiEvents'),

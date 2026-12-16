@@ -7,6 +7,7 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.UUID
 
 /**
  * HARS-only assistant surface. It deliberately owns its endpoint configuration, audit trail and
@@ -17,8 +18,11 @@ import java.net.URL
  */
 class HarsAi(private val ctx: Context, private val ai: Ai) {
     private val prefs = ctx.getSharedPreferences("hars_ai", Context.MODE_PRIVATE)
+    private val secrets = SecretStore(prefs)
     private val auditFile = File(Paths(ctx).logs, "hars-ai-audit.jsonl")
     private val memoryAudit = LogRing(500)
+    @Volatile private var heartbeatThread: Thread? = null
+    @Volatile private var lastHeartbeatLogAt = 0L
 
     private val tools = listOf(
         McpCore.Tool(
@@ -43,6 +47,66 @@ class HarsAi(private val ctx: Context, private val ai: Ai) {
         ),
     )
 
+    @Synchronized fun start() {
+        if (heartbeatThread?.isAlive == true) return
+        heartbeatThread = Thread({
+            while (!Thread.currentThread().isInterrupted) {
+                try { sendAndroidHeartbeatIfConfigured() }
+                catch (e: Exception) {
+                    val now = System.currentTimeMillis()
+                    if (now - lastHeartbeatLogAt >= 60_000L) {
+                        lastHeartbeatLogAt = now
+                        Jobs.line("HARS Android heartbeat: ${e.message ?: e.javaClass.simpleName}")
+                    }
+                }
+                try { Thread.sleep(HarsLabCore.ANDROID_AI_HEARTBEAT_INTERVAL_MS) }
+                catch (_: InterruptedException) { Thread.currentThread().interrupt() }
+            }
+        }, "hars-android-heartbeat").apply { isDaemon = true; start() }
+    }
+
+    @Synchronized fun stop() {
+        heartbeatThread?.interrupt()
+        heartbeatThread = null
+    }
+
+    private fun sendAndroidHeartbeatIfConfigured() {
+        val host = prefs.getString("host", "").orEmpty()
+        val token = secrets.get("android_ai_token").orEmpty()
+        if (host.isBlank() || token.isBlank()) return
+        val endpoint = HarsLabCore.heartbeatEndpoint(host, prefs.getInt("port", HarsLabCore.DEFAULT_PORT))
+        val deviceId = synchronized(this) {
+            prefs.getString("android_ai_device_id", null) ?: ("homedroid-" + UUID.randomUUID().toString()).also {
+                prefs.edit().putString("android_ai_device_id", it).commit()
+            }
+        }
+        val (model, state) = ai.harsHeartbeatSnapshot()
+        val appVersion = runCatching {
+            @Suppress("DEPRECATION")
+            ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName.orEmpty()
+        }.getOrDefault("")
+        val timestamp = System.currentTimeMillis() / 1000L
+        val signature = HarsLabCore.androidAiSignature(token, timestamp, deviceId, model, state, appVersion)
+        val payload = JSONObject().put("timestamp", timestamp).put("device_id", deviceId)
+            .put("model", model).put("local_ai_state", state).put("app_version", appVersion)
+            .put("signature", signature).toString().toByteArray(Charsets.UTF_8)
+        val connection = (URL(endpoint).openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            connectTimeout = 2500
+            readTimeout = 3500
+            instanceFollowRedirects = false
+            doOutput = true
+            setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            setRequestProperty("Accept", "application/json")
+            setFixedLengthStreamingMode(payload.size)
+        }
+        try {
+            connection.outputStream.use { it.write(payload) }
+            val status = connection.responseCode
+            if (status !in 200..299) throw IOException("MONITOR heartbeat HTTP $status")
+        } finally { connection.disconnect() }
+    }
+
     fun handle(r: Request, seg: List<String>, fromPeer: Boolean = false): Response {
         if (fromPeer) return Response.error(403, "HARS AI is available only on this phone's dashboard")
         val body by lazy { if (r.method == "POST") r.json() else JSONObject() }
@@ -64,16 +128,26 @@ class HarsAi(private val ctx: Context, private val ai: Ai) {
         .put("host", prefs.getString("host", "").orEmpty())
         .put("port", prefs.getInt("port", HarsLabCore.DEFAULT_PORT))
         .put("configured", prefs.getString("host", "").orEmpty().isNotBlank())
+        .put("heartbeatConfigured", secrets.get("android_ai_token").orEmpty().isNotBlank())
         .put("tools", JSONArray().apply { tools.forEach { put(JSONObject().put("name", it.name).put("title", it.title)) } })
 
     private fun saveSettings(body: JSONObject): Response {
         val host = body.optString("host").trim()
         val port = body.optInt("port", HarsLabCore.DEFAULT_PORT)
+        val token = body.optString("token").trim()
+        val clearToken = body.optBoolean("clearToken")
+        if (token.isNotEmpty() && (token.length !in 32..256 || token.any { it.isISOControl() })) {
+            return Response.error(400, "HARS-LAB token must contain 32–256 printable characters")
+        }
         if (host.isNotEmpty()) {
             try { HarsLabCore.endpoint(host, port, HarsLabCore.STATUS_PATH) }
             catch (e: IllegalArgumentException) { return Response.error(400, e.message ?: "Invalid HARS-LAB address") }
         } else if (port !in 1..65535) return Response.error(400, "HARS-LAB port must be between 1 and 65535")
         prefs.edit().putString("host", host).putInt("port", port).apply()
+        when {
+            clearToken -> secrets.remove("android_ai_token")
+            token.isNotEmpty() -> secrets.put("android_ai_token", token)
+        }
         return Response.json(settings())
     }
 

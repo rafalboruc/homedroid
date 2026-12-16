@@ -60,6 +60,36 @@ class HarsLabCoreTest {
         }.exceptionOrNull() is IllegalStateException)
     }
 
+    @Test fun createsPrivateHeartbeatEndpointWithoutOpeningItToReadOnlyAllowlist() {
+        assertEquals("http://10.149.172.73:8080/api/android-ai/heartbeat",
+            HarsLabCore.heartbeatEndpoint("10.149.172.73", 8080))
+        assertFalse(HarsLabCore.isReadOnlyPath(HarsLabCore.ANDROID_AI_HEARTBEAT_PATH))
+        assertTrue(runCatching { HarsLabCore.heartbeatEndpoint("8.8.8.8", 8080) }.exceptionOrNull() is IllegalArgumentException)
+    }
+
+    @Test fun signsAndroidHeartbeatWithStableCanonicalHmacFields() {
+        val signature = HarsLabCore.androidAiSignature(
+            "0123456789abcdef0123456789abcdef", 1797440000L,
+            "homedroid-a16-001", "qwen2.5-1.5b-instruct-q4_k_m", "READY", "1.3.0")
+        assertEquals(64, signature.length)
+        assertTrue(signature.matches(Regex("[0-9a-f]{64}")))
+        assertEquals(signature, HarsLabCore.androidAiSignature(
+            "0123456789abcdef0123456789abcdef", 1797440000L,
+            "homedroid-a16-001", "qwen2.5-1.5b-instruct-q4_k_m", "READY", "1.3.0"))
+        assertNotEquals(signature, HarsLabCore.androidAiSignature(
+            "0123456789abcdef0123456789abcdef", 1797440001L,
+            "homedroid-a16-001", "qwen2.5-1.5b-instruct-q4_k_m", "READY", "1.3.0"))
+    }
+
+    @Test fun rejectsShortHeartbeatTokensAndInvalidDeviceIdentity() {
+        assertTrue(runCatching { HarsLabCore.androidAiSignature(
+            "short", 1797440000L, "homedroid-a16-001", "qwen", "READY", "1.3.0"
+        ) }.exceptionOrNull() is IllegalArgumentException)
+        assertTrue(runCatching { HarsLabCore.androidAiSignature(
+            "0123456789abcdef0123456789abcdef", 1797440000L, "bad id", "qwen", "READY", "1.3.0"
+        ) }.exceptionOrNull() is IllegalArgumentException)
+    }
+
     @Test fun endpointAllowsOnlyReadOnlyMonitorPaths() {
         assertEquals("http://192.168.4.2:8080/api/status",
             HarsLabCore.endpoint("192.168.4.2", 8080, HarsLabCore.STATUS_PATH))

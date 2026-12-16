@@ -123,6 +123,16 @@ class Ai(context: Context) {
         if (llama.unsupported == LlamaRuntime.UNSUPPORTED_ANDROID) "Models on this phone need Android 10 or newer; connect a cloud service instead"
         else "Models can't run on this phone's CPU; connect a cloud service instead"
     val runtimeInstalled get() = llama.installed
+
+    /** Minimal non-secret local AI health summary for the HARS MONITOR heartbeat. */
+    fun harsHeartbeatSnapshot(): Pair<String, String> {
+        if (!cfg.enabled) return (cfg.localModel?.removeSuffix(".gguf") ?: "none") to "DISABLED"
+        val local = localAlias
+        if (local != null) return local to if (localUp()) "READY" else "LOADING"
+        if (cfg.providers.isNotEmpty()) return "cloud" to "READY"
+        return "none" to "UNAVAILABLE"
+    }
+
     private val localAlias get() = cfg.localModel?.takeIf { File(modelsDir, it).isFile }?.let(::alias)
 
     /** The local server answers /health once the model is loaded. */

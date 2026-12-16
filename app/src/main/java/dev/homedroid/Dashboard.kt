@@ -53,6 +53,7 @@ class Dashboard(private val ctx: Context) {
         http.start()
         phoneInstance = this
         ai.start()
+        harsAi.start()
         solver.start()
         routines.start()
         batteryGuard.start()
@@ -73,6 +74,7 @@ class Dashboard(private val ctx: Context) {
         repeater.suspend()
         ddns.stop()
         ai.stop()
+        harsAi.stop()
         solver.stop()
         network.stop()
         databases.close()
