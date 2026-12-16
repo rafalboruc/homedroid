@@ -167,6 +167,9 @@ class HarsAi(private val ctx: Context, private val ai: Ai) {
             val requiredNodes = setOf("SORTOWNIK", "ZASYP").filter { node ->
                 Regex("\\b$node\\b", RegexOption.IGNORE_CASE).containsMatchIn(prompt)
             }.toSet()
+            val diagnosticRequested = Regex("(test|przetest|diagnostyk|sprawdź|sprawdz|uruchom)",
+                RegexOption.IGNORE_CASE).containsMatchIn(prompt) &&
+                (requiredNodes.isNotEmpty() || Regex("(FEDORA|wszystk|all)", RegexOption.IGNORE_CASE).containsMatchIn(prompt))
             val successfulNodeReads = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
             val messages = JSONArray()
                 .put(JSONObject().put("role", "system").put("content", AGENT_PROMPT +
@@ -178,7 +181,7 @@ class HarsAi(private val ctx: Context, private val ai: Ai) {
                 messages, tools,
                 complete = { msgs ->
                     val hasToolResult = (0 until msgs.length()).any { msgs.optJSONObject(it)?.optString("role") == "tool" }
-                    val choice = if (requiredNodes.isNotEmpty() && !hasToolResult) "required" else "auto"
+                    val choice = if ((requiredNodes.isNotEmpty() || diagnosticRequested) && !hasToolResult) "required" else "auto"
                     ai.complete(target, JSONObject().put("messages", msgs).put("tools", McpCore.openAiTools(tools))
                         .put("tool_choice", choice).put("stream", false).put("max_tokens", 700).put("temperature", 0.2))
                 },
