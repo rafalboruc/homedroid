@@ -185,9 +185,9 @@ Only after the diagnostic path is reliable, define typed process commands and ca
 
 - The dashboard agent reuses the existing HomeDroid `Ai` module, model selection, local llama.cpp runtime and cloud providers. No second model runtime is required.
 - `Mcp.agent()` uses `Ai.models()`, `Ai.target()` and `Ai.complete()`, then passes model tool calls through `McpCore.agent()`.
-- The only HARS-LAB tools currently registered are `hars_lab_status` and `hars_lab_events`. Both are read-only HTTP GET observers for `/api/status` and `/api/events`.
+- HARS-LAB tools registered in HomeDroid are `hars_lab_status`, `hars_lab_events`, `hars_protocol_status` and `hars_protocol_events`. They are read-only HTTP GET observers for `/api/status`, `/api/events`, `/api/protocol/status` and `/api/protocol/events`. The protocol endpoints expose measured testbench state, peer lease/pending-response counters and observed protocol events; they do not initiate traffic.
 - The Android observer validates a private IPv4 target (including the configured CGNAT/Tailscale range), permits only those two paths, disables redirects, applies connection/read timeouts and caps the response at 128 KiB.
-- The current Android observer does not yet expose the HARS protocol-specific endpoints `/api/protocol/status` and `/api/protocol/events`. It must never call HARS-LAB's POST test endpoints as autonomous AI tools.
+- The Android observer exposes the four GET endpoints listed above. It must never call HARS-LAB's POST test endpoints as autonomous AI tools.
 - HomeDroid does not yet start a diagnostic run, discover a NODE through the HARS adapter, send a HARS packet or control GPIO/actuators. Status/events are observations, not proof that a diagnostic run started or completed.
 
 ### Fedora / HARS-LAB current feature branch
