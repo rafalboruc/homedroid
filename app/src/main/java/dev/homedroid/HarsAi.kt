@@ -15,7 +15,7 @@ import java.util.UUID
  * tool catalogue; only the model/agent loop is shared with the existing HomeDroid MCP.
  *
  * Observation tools read fixed HARS-LAB paths with GET. A single constrained diagnostic MCP
- * tool may POST a named test request to Fedora's diagnostic engine; Android never constructs raw
+ * tools may POST named tests or bounded sequences to Fedora's diagnostic engine; Android never constructs raw
  * HARS LINK frames or directly transmits CAN/Wi-Fi. Fedora enforces the test policy and currently
  * exposes no physical actuator control. Heartbeat and text-task endpoints remain separate.
  */
@@ -46,7 +46,7 @@ class HarsAi(private val ctx: Context, private val ai: Ai) {
         ),
         McpCore.Tool(
             "hars_run_diagnostic", "Run one HARS diagnostic test",
-            "Run one real diagnostic through Fedora's HARS-LAB test engine. Use for requests such as SORTOWNIK test ACK, SORTOWNIK test STATUS, ZASYP test HALL, ZASYP test krańcówki or ZASYP test siłownika. Exact participant: SORTOWNIK, ZASYP, FEDORA or ALL (both NODEs plus Fedora host status). Tests: STATUS, TELEMETRY, EVENT, ACK, PING, PONG, TOF, HALL, KRAŃCÓWKA, SIŁOWNIK, CAN, WIFI. Transport: CAN, WIFI or BOTH. Fedora enforces the safety policy and returns PASS, FAIL, TIMEOUT or BLOCKED. Never claim a test passed unless the returned status is PASS. Physical actuation is currently disabled.",
+            "Run one real diagnostic through Fedora's HARS-LAB test engine. Use for requests such as SORTOWNIK test ACK, SORTOWNIK test STATUS, ZASYP test HALL, ZASYP test krańcówki or ZASYP test siłownika. Exact participant: SORTOWNIK, ZASYP, FEDORA or ALL (both NODEs plus Fedora host status). Tests: STATUS, TELEMETRY, EVENT, ACK, PING, PONG, TOF, HALL, KRAŃCÓWKA, SIŁOWNIK, CAN, WIFI. Transport: CAN, WIFI or BOTH. Fedora enforces the safety policy and returns PASS, FAIL, TIMEOUT, PARTIAL, BLOCKED or UNEXPECTED_ACK. Never claim a test passed unless the returned status is PASS. Physical actuation is currently disabled.",
             diagnosticSchema(),
         ),
         McpCore.Tool(
@@ -682,7 +682,7 @@ class HarsAi(private val ctx: Context, private val ai: Ai) {
             "Do not invent values and state clearly when a requested sensor value is not exposed by the monitor. " +
             "Read tools fetch current data on demand using GET. The hars_run_diagnostic tool sends only a constrained test request to Fedora; Fedora owns test execution and safety policy. " +
             "When the user asks for one test, call hars_run_diagnostic with the exact participant and requested test. For a full HARS diagnostic tree/choinka or several ordered tests, call hars_run_diagnostic_sequence with a short explicit step list. Use participant ALL only when the user asks to test all participants. Do not claim completion without returned results. " +
-            "Relay PASS, FAIL, TIMEOUT or BLOCKED honestly. HALL, limit-switch and actuator tests may be unavailable; never claim physical movement or sensor verification unless the returned result proves it. " +
+            "Relay PASS, FAIL, TIMEOUT, PARTIAL, BLOCKED or UNEXPECTED_ACK honestly. HALL, limit-switch and actuator tests may be unavailable; never claim physical movement or sensor verification unless the returned result proves it. " +
             "Never construct raw CAN/Wi-Fi frames or send HARS LINK commands directly from Android. " +
             "Distinguish MOCK simulated data from LIVE host-observed traffic and distinguish observed packets from physical actuation."
     }
