@@ -116,6 +116,30 @@ class HarsLabCoreTest {
             "homedroid-a16-001", "short") }.exceptionOrNull() is IllegalArgumentException)
     }
 
+    @Test fun nodePathsAreRestrictedToKnownDevicesAndReadings() {
+        assertEquals("/api/nodes/ZASYP", HarsLabCore.nodeStatusPath("ZASYP"))
+        assertEquals("/api/nodes/ZASYP/readings/tof_distance_mm",
+            HarsLabCore.nodeReadingPath("ZASYP", "tof_distance_mm"))
+        assertTrue(HarsLabCore.isReadOnlyPath("/api/nodes/SORTOWNIK"))
+        assertTrue(HarsLabCore.isReadOnlyPath("/api/nodes/ZASYP/readings/tof_distance_mm"))
+        assertFalse(HarsLabCore.isReadOnlyPath("/api/nodes/UNKNOWN"))
+        assertFalse(HarsLabCore.isReadOnlyPath("/api/nodes/ZASYP/readings/temperature"))
+        assertTrue(runCatching { HarsLabCore.nodeStatusPath("UNKNOWN") }.exceptionOrNull() is IllegalArgumentException)
+        assertTrue(runCatching { HarsLabCore.nodeReadingPath("ZASYP", "temperature") }.exceptionOrNull() is IllegalArgumentException)
+    }
+
+    @Test fun granularResponsesAreValidatedWithoutRequiringSensorValue() {
+        val list = """{"ok":true,"nodes":[{"name":"SORTOWNIK"},{"name":"ZASYP"}]}"""
+        assertEquals("ZASYP", HarsLabCore.parseResponse(
+            HarsLabCore.NODES_PATH, 200, list.toByteArray()).getJSONArray("nodes").getJSONObject(1).getString("name"))
+
+        val missing = """{"ok":true,"node":"ZASYP","reading":"tof_distance_mm","available":false,"value":null}"""
+        val parsed = HarsLabCore.parseResponse(
+            HarsLabCore.nodeReadingPath("ZASYP", "tof_distance_mm"), 200, missing.toByteArray())
+        assertFalse(parsed.getBoolean("available"))
+        assertTrue(parsed.isNull("value"))
+    }
+
     @Test fun endpointAllowsOnlyReadOnlyMonitorPaths() {
         assertEquals("http://192.168.4.2:8080/api/status",
             HarsLabCore.endpoint("192.168.4.2", 8080, HarsLabCore.STATUS_PATH))
