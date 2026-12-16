@@ -101,9 +101,6 @@ class HarsAi(private val ctx: Context, private val ai: Ai) {
         catch (e: IllegalStateException) { return Response.error(503, e.message ?: "The model isn't available") }
 
         val messages = JSONArray().put(JSONObject().put("role", "system").put("content", AGENT_PROMPT))
-        // Small local models often ignore OpenAI tool calls. Preload live HARS data so
-        // answering node questions does not depend on the model choosing a function.
-        messages.put(JSONObject().put("role", "system").put("content", liveSnapshot(host, port, remote)))
         body.optJSONArray("history")?.let { history ->
             for (i in maxOf(0, history.length() - 20) until history.length()) {
                 val item = history.optJSONObject(i) ?: continue
@@ -112,6 +109,9 @@ class HarsAi(private val ctx: Context, private val ai: Ai) {
                 if (role in setOf("user", "assistant")) messages.put(JSONObject().put("role", role).put("content", content.take(4000)))
             }
         }
+        // Place fresh facts after prior chat history so stale assistant replies cannot
+        // override the current HARS monitor snapshot.
+        messages.put(JSONObject().put("role", "system").put("content", liveSnapshot(host, port, remote)))
         messages.put(JSONObject().put("role", "user").put("content", message))
         val out = try {
             McpCore.agent(
