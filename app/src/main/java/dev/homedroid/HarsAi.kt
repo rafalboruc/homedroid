@@ -212,7 +212,7 @@ class HarsAi(private val ctx: Context, private val ai: Ai) {
             val status = connection.responseCode
             val stream = if (status in 200..299) connection.inputStream else connection.errorStream
             val response = stream?.use { it.readBytes() } ?: ByteArray(0)
-            if (response.size > 16 * 1024) throw IOException("HARS-LAB task response is too large")
+            if (response.size > 24 * 1024) throw IOException("HARS-LAB task response is too large")
             if (status !in 200..299) throw IOException("MONITOR task API HTTP $status")
             return JSONObject(response.toString(Charsets.UTF_8))
         } finally { connection.disconnect() }
