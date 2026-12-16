@@ -43,7 +43,8 @@ class HarsAi(private val ctx: Context, private val ai: Ai) {
         ),
     )
 
-    fun handle(r: Request, seg: List<String>): Response {
+    fun handle(r: Request, seg: List<String>, fromPeer: Boolean = false): Response {
+        if (fromPeer) return Response.error(403, "HARS AI is available only on this phone's dashboard")
         val body by lazy { if (r.method == "POST") r.json() else JSONObject() }
         return when {
             r.method == "GET" && seg == listOf("settings") -> Response.json(settings())
