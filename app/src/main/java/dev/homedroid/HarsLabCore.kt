@@ -22,6 +22,8 @@ object HarsLabCore {
     const val ANDROID_AI_TASK_CLAIM_PATH = "/api/android-ai/tasks/claim"
     const val ANDROID_AI_TASK_RESULT_PATH = "/api/android-ai/tasks/result"
     const val ANDROID_AI_HEARTBEAT_INTERVAL_MS = 5_000L
+    // Task claims are asynchronous; avoid frequent idle HTTP connections to the monitor.
+    const val ANDROID_AI_TASK_POLL_INTERVAL_MS = 10_000L
 
     fun endpoint(host: String, port: Int, path: String): String {
         require(isPrivateIpv4(host)) { "Use a private IPv4 address for the HARS-LAB host" }
