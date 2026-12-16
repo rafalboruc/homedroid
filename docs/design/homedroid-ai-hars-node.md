@@ -1,8 +1,8 @@
 # HomeDroid AI ↔ HARS NODE
 
-Status: design proposal / first implementation scope  
-Branch: `feature/homedroid-ai-hars-node`  
-Base: `main`
+Status: implementation in progress — HomeDroid AI/MCP and a read-only HARS-LAB observer are integrated; diagnostic execution is not implemented.  
+Branch: `feature/homedroid-ai-hars-node-1.3.0`  
+Base: `integration/homedroid-1.3.0-router`
 
 ## 1. Goal
 
@@ -177,9 +177,45 @@ Only after the diagnostic path is reliable, define typed process commands and ca
 - Preserve the existing MCP token, write-approval, and audit semantics. Do not silently broaden existing MCP permissions.
 - Keep network I/O off frequently polled status endpoints. Run diagnostics as explicit background jobs and publish cached progress/events.
 - Do not add third-party Android/Kotlin dependencies.
-- Keep this feature isolated on `feature/homedroid-ai-hars-node`; do not merge to `main` or alter unrelated Router work.
+- Keep this feature isolated on `feature/homedroid-ai-hars-node-1.3.0`, based on `integration/homedroid-1.3.0-router`. Do not merge the feature into the base branch until the real Fedora/NODE integration and acceptance tests are complete. Do not modify unrelated Router work from this branch.
 
-## 11. Open questions for Phase 0
+## 11. Current implementation status (2026-12-16)
+
+### HomeDroid 1.3.0
+
+- The dashboard agent reuses the existing HomeDroid `Ai` module, model selection, local llama.cpp runtime and cloud providers. No second model runtime is required.
+- `Mcp.agent()` uses `Ai.models()`, `Ai.target()` and `Ai.complete()`, then passes model tool calls through `McpCore.agent()`.
+- The only HARS-LAB tools currently registered are `hars_lab_status` and `hars_lab_events`. Both are read-only HTTP GET observers.
+- The Android observer validates a private IPv4 target (including the configured CGNAT/Tailscale range), permits only `/api/status` and `/api/events`, disables redirects, applies connection/read timeouts and caps the response at 128 KiB.
+- These tools do not start a test, send a HARS packet, discover a NODE, execute a NODE command or control GPIO/actuators. Status/events alone are not evidence that a diagnostic run has started or completed.
+
+### Fedora / HARS-LAB monitor
+
+The current `rafalboruc/HARS-LAB` `main` implementation provides:
+
+- `GET /api/health`, `GET /api/status` and `GET /api/events`;
+- `MOCK` demonstration mode and `LIVE` / `LIVE_UNAVAILABLE` SocketCAN status;
+- passive CAN observation and optional passive UDP capture;
+- node attribution from recognized CAN identifiers and, for UDP, an explicitly configured source-IP mapping;
+- a bounded in-memory event history.
+
+The monitor does not transmit CAN or UDP packets and does not execute HARS protocol operations. Its Wi-Fi capture records UDP datagrams and byte counts; it does not decode HARS LINK messages or establish command acknowledgements. Its transport preference control is local monitor state, not a command sent to a NODE.
+
+The monitor API currently has no authentication of its own. Expose it only on a trusted network protected by the host firewall. The Android private-address check is not a substitute for service authentication.
+
+### HARS NODE protocol boundary
+
+The current public HARS NODE repository contains protocol definitions for LINK v1, CAN Protocol v1, Identity Card TLV and Process Protocol v1. The repository documentation still distinguishes implemented protocol components from verified physical operation: complete operational NODE-to-NODE communication and remote command authorization are not established merely by discovery or Identity Card exchange.
+
+The Fedora monitor is therefore an observer of transport activity, not yet a protocol-aware Testbench executor or authoritative source of command/acknowledgement lifecycle events.
+
+### Verification status
+
+- HomeDroid unit tests for the HARS address policy and MCP tool boundaries are present.
+- The feature branch has been integrated with the current HomeDroid 1.3.0 Router base without changing that base branch.
+- No GitHub Actions run or commit status was reported for the merge commit. The merged tree still requires a local ThinkPad build/test pass before APK work or runtime claims.
+
+## 12. Open questions for Phase 0
 
 - Which HARS Protocol package/version and transport adapter should HomeDroid consume?
 - What exact Wi-Fi discovery and request/response operations are implemented by the current NODE firmware?
