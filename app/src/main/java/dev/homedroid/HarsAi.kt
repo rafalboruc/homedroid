@@ -325,11 +325,8 @@ class HarsAi(private val ctx: Context, private val ai: Ai) {
             val json = JSONObject(response)
             val returnedNode = if (json.has("node") && json.opt("node") is JSONObject)
                 json.optJSONObject("node")?.optString("name") else json.optString("node").takeIf { it.isNotBlank() }
-            val returnedHwid = json.optJSONObject("node")?.optString("hardware_id")
-                ?.takeIf { it.isNotBlank() }
-            if (requestedNode != null && returnedNode != null && !returnedNode.equals(requestedNode, true)) {
-                record(remote, tool.name, false, "NODE identity mismatch", args, response)
-                throw McpCore.ToolError("HARS-LAB identity mismatch: requested $requestedNode but received $returnedNode")
+            if (requestedNode != null && !returnedNode.equals(requestedNode, true)) {
+                throw McpCore.ToolError("HARS-LAB identity mismatch: requested $requestedNode but received ${returnedNode ?: "no NODE identity"}")
             }
             record(remote, tool.name, true, null, args, response)
             response
