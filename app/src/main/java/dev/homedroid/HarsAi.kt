@@ -40,7 +40,7 @@ class HarsAi(private val ctx: Context, private val ai: Ai) {
         ),
         McpCore.Tool(
             "hars_get_node_reading", "Read one NODE value",
-            "Fetch exactly one allowlisted observation for one HARS NODE. Available readings: status, can_rx, can_last_counter, can_last_seen, can_age_seconds, wifi_status, wifi_rx, wifi_bytes, wifi_source_ip, wifi_last_seen, wifi_age_seconds. Sensor values not listed here are not currently exposed by this monitor. Does not fetch a full status JSON.",
+            "Fetch exactly one allowlisted observation for one HARS NODE. Available readings: status, can_status, can_rx_frames, can_tx_frames, can_last_counter, can_last_seen, can_age_seconds, wifi_status, wifi_rx, wifi_tx, wifi_bytes, wifi_tx_bytes, wifi_source_ip, wifi_last_seen, wifi_age_seconds, protocol_last_type, protocol_message_id, tof_initialized, tof_measurement_valid, tof_distance_mm, tof_sample_count, tof_error_count, tof_timeout_count, tof_last_sample_age_ms. Sensor values are returned as unavailable when no valid telemetry was observed. Does not fetch a full status JSON.",
             nodeReadingSchema(),
         ),
     )
@@ -405,8 +405,10 @@ class HarsAi(private val ctx: Context, private val ai: Ai) {
             .put("node", JSONObject().put("type", "string").put("enum", JSONArray().put("SORTOWNIK").put("ZASYP"))
                 .put("description", "Exact NODE name: SORTOWNIK or ZASYP"))
             .put("reading", JSONObject().put("type", "string").put("enum", JSONArray().apply {
-                listOf("status", "can_rx", "can_last_counter", "can_last_seen", "can_age_seconds",
-                    "wifi_status", "wifi_rx", "wifi_bytes", "wifi_source_ip", "wifi_last_seen", "wifi_age_seconds")
+                listOf("status", "can_status", "can_rx_frames", "can_tx_frames", "can_last_counter", "can_last_seen", "can_age_seconds",
+                    "wifi_status", "wifi_rx", "wifi_tx", "wifi_bytes", "wifi_tx_bytes", "wifi_source_ip", "wifi_last_seen", "wifi_age_seconds",
+                    "protocol_last_type", "protocol_message_id", "tof_initialized", "tof_measurement_valid", "tof_distance_mm",
+                    "tof_sample_count", "tof_error_count", "tof_timeout_count", "tof_last_sample_age_ms")
                     .forEach { put(it) }
             }).put("description", "One individual observed value; do not request multiple readings at once")))
         .put("required", JSONArray().put("node").put("reading")).put("additionalProperties", false)
