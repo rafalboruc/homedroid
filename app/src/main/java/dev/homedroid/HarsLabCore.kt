@@ -58,7 +58,7 @@ object HarsLabCore {
         path in setOf(STATUS_PATH, EVENTS_PATH, PROTOCOL_STATUS_PATH, PROTOCOL_EVENTS_PATH, NODES_PATH) ||
             Regex("^/api/nodes/(SORTOWNIK|ZASYP)$").matches(path) ||
             (Regex("^/api/nodes/(SORTOWNIK|ZASYP)/readings/([a-z_]+)$")
-                .matchEntire(path)?.groupValues?.get(2) in NODE_READINGS)
+                .matchEntire(path)?.groupValues?.get(2)?.let { it in NODE_READINGS } == true)
 
     /** Separate POST endpoint; never add it to the AI observer's GET-only allowlist. */
     fun heartbeatEndpoint(host: String, port: Int): String {
