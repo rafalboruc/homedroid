@@ -19,7 +19,7 @@ test('HARS AI has its own visible dashboard tab and page', () => {
   for (const id of ['harsAiHost', 'harsAiPort', 'harsAiModel', 'harsAiForm', 'harsAiAudit',
     'harsAiProtocolStatus', 'harsAiProtocolEvents']) assert.ok(html.includes(`id="${id}"`), id);
   for (const action of ['harsAiSave', 'harsAiStatus', 'harsAiEvents', 'harsAiProtocolStatus', 'harsAiProtocolEvents', 'harsAiAudit']) {
-    assert.match(html, new RegExp(`\\b${action}\\(`), action);
+    assert.ok(html.includes(`data-act="${action}"`), action);
   }
 });
 
