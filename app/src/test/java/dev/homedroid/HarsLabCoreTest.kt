@@ -24,6 +24,11 @@ class HarsLabCoreTest {
         assertEquals("MOCK", HarsLabCore.parseResponse(HarsLabCore.STATUS_PATH, 200, status.toByteArray()).getString("source"))
         assertEquals(1, HarsLabCore.parseResponse(HarsLabCore.EVENTS_PATH, 200, events.toByteArray())
             .getJSONArray("events").length())
+        val protocolStatus = """{"enabled":true,"status":{"enabled":true,"host_hwid":"2A59C8E382FD","host_address":4,"address_ready":true,"peers":[],"pending":[],"faults":{},"tx_frames":2,"rx_frames":3,"rx_messages":1,"rx_invalid":0}}"""
+        assertTrue(HarsLabCore.parseResponse(HarsLabCore.PROTOCOL_STATUS_PATH, 200, protocolStatus.toByteArray())
+            .getJSONObject("status").getBoolean("address_ready"))
+        assertEquals(1, HarsLabCore.parseResponse(HarsLabCore.PROTOCOL_EVENTS_PATH, 200,
+            """{"events":[{"kind":"STATUS","message":"STATUS RX"}]}""".toByteArray()).getJSONArray("events").length())
     }
 
     @Test fun rejectsUnexpectedMonitorPayloadsAndTransportErrors() {
@@ -33,6 +38,12 @@ class HarsLabCoreTest {
         }.exceptionOrNull() is IllegalArgumentException)
         assertTrue(runCatching {
             HarsLabCore.parseResponse(HarsLabCore.EVENTS_PATH, 200, """{"items":[]}""".toByteArray())
+        }.exceptionOrNull() is IllegalArgumentException)
+        assertTrue(runCatching {
+            HarsLabCore.parseResponse(HarsLabCore.PROTOCOL_STATUS_PATH, 200, """{"enabled":true,"status":null}""".toByteArray())
+        }.exceptionOrNull() is IllegalArgumentException)
+        assertTrue(runCatching {
+            HarsLabCore.parseResponse(HarsLabCore.PROTOCOL_EVENTS_PATH, 200, """{"events":false}""".toByteArray())
         }.exceptionOrNull() is IllegalArgumentException)
         assertTrue(runCatching {
             HarsLabCore.parseResponse(HarsLabCore.STATUS_PATH, 503, "{}".toByteArray())
@@ -56,6 +67,11 @@ class HarsLabCoreTest {
             HarsLabCore.endpoint("100.100.10.2", 8081, HarsLabCore.EVENTS_PATH))
         assertTrue(runCatching { HarsLabCore.endpoint("8.8.8.8", 8080, HarsLabCore.STATUS_PATH) }.exceptionOrNull() is IllegalArgumentException)
         assertTrue(runCatching { HarsLabCore.endpoint("192.168.1.2", 0, HarsLabCore.STATUS_PATH) }.exceptionOrNull() is IllegalArgumentException)
+        assertEquals("http://192.168.4.2:8080/api/protocol/status",
+            HarsLabCore.endpoint("192.168.4.2", 8080, HarsLabCore.PROTOCOL_STATUS_PATH))
+        assertEquals("http://192.168.4.2:8080/api/protocol/events",
+            HarsLabCore.endpoint("192.168.4.2", 8080, HarsLabCore.PROTOCOL_EVENTS_PATH))
+        assertTrue(runCatching { HarsLabCore.endpoint("192.168.1.2", 8080, "/api/protocol/send") }.exceptionOrNull() is IllegalArgumentException)
         assertTrue(runCatching { HarsLabCore.endpoint("192.168.1.2", 8080, "/api/anything") }.exceptionOrNull() is IllegalArgumentException)
     }
 }
