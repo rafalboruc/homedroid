@@ -49,6 +49,11 @@ class HarsAi(private val ctx: Context, private val ai: Ai) {
             "Run one real diagnostic through Fedora's HARS-LAB test engine. Use for requests such as SORTOWNIK test ACK, SORTOWNIK test STATUS, ZASYP test HALL, ZASYP test krańcówki or ZASYP test siłownika. Exact participant: SORTOWNIK, ZASYP, FEDORA or ALL (both NODEs plus Fedora host status). Tests: STATUS, TELEMETRY, EVENT, ACK, PING, PONG, TOF, HALL, KRAŃCÓWKA, SIŁOWNIK, CAN, WIFI. Transport: CAN, WIFI or BOTH. Fedora enforces the safety policy and returns PASS, FAIL, TIMEOUT or BLOCKED. Never claim a test passed unless the returned status is PASS. Physical actuation is currently disabled.",
             diagnosticSchema(),
         ),
+        McpCore.Tool(
+            "hars_run_diagnostic_sequence", "Run a HARS diagnostic sequence",
+            "Run an ordered sequence of up to 8 real diagnostic tests through Fedora. Use for requests such as run the HARS diagnostic tree/choinka or test several nodes and transports. Fedora serializes execution, applies its safety policy and returns every step result. Unsupported sensor and actuator tests remain BLOCKED; never describe a blocked test as passed.",
+            diagnosticSequenceSchema(),
+        ),
     )
 
     @Synchronized fun start() {
@@ -167,13 +172,13 @@ class HarsAi(private val ctx: Context, private val ai: Ai) {
             val requiredNodes = setOf("SORTOWNIK", "ZASYP").filter { node ->
                 Regex("\\b$node\\b", RegexOption.IGNORE_CASE).containsMatchIn(prompt)
             }.toSet()
-            val diagnosticRequested = Regex("(test|przetest|diagnostyk|sprawdź|sprawdz|uruchom)",
+            val diagnosticRequested = Regex("(test|przetest|diagnostyk|sprawdź|sprawdz|uruchom|choink)",
                 RegexOption.IGNORE_CASE).containsMatchIn(prompt) &&
-                (requiredNodes.isNotEmpty() || Regex("(FEDORA|wszystk|all)", RegexOption.IGNORE_CASE).containsMatchIn(prompt))
+                (requiredNodes.isNotEmpty() || Regex("(FEDORA|wszystk|all|choink)", RegexOption.IGNORE_CASE).containsMatchIn(prompt))
             val successfulNodeReads = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
             val messages = JSONArray()
                 .put(JSONObject().put("role", "system").put("content", AGENT_PROMPT +
-                    " You are answering a queued HARS task. Use read tools for requested observations and hars_run_diagnostic for explicitly requested tests. " +
+                    " You are answering a queued HARS task. Use read tools for requested observations and hars_run_diagnostic for one explicit test and hars_run_diagnostic_sequence for a requested multi-test suite. " +
                     "When the task names SORTOWNIK or ZASYP, use that exact NODE name; never substitute another NODE. " +
                     "If the task asks about FEDORA, do not present a NODE as FEDORA."))
                 .put(JSONObject().put("role", "user").put("content", prompt))
@@ -195,6 +200,15 @@ class HarsAi(private val ctx: Context, private val ai: Ai) {
                     if (tool.name in setOf("hars_get_node_status", "hars_get_node_reading")) successfulNodeReads.add(requested)
                     if (tool.name == "hars_run_diagnostic") {
                         if (requested == "ALL") successfulNodeReads.addAll(requiredNodes) else successfulNodeReads.add(requested)
+                    }
+                    if (tool.name == "hars_run_diagnostic_sequence") {
+                        args.optJSONArray("steps")?.let { steps ->
+                            for (i in 0 until steps.length()) {
+                                val participant = steps.optJSONObject(i)?.optString("participant").orEmpty().uppercase()
+                                if (participant == "ALL") successfulNodeReads.addAll(requiredNodes)
+                                else if (participant in requiredNodes) successfulNodeReads.add(participant)
+                            }
+                        }
                     }
                     result
                 },
@@ -330,9 +344,9 @@ class HarsAi(private val ctx: Context, private val ai: Ai) {
         val requiredNodes = setOf("SORTOWNIK", "ZASYP").filter { node ->
             Regex("\\b$node\\b", RegexOption.IGNORE_CASE).containsMatchIn(message)
         }.toSet()
-        val diagnosticRequested = Regex("(test|przetest|diagnostyk|sprawdź|sprawdz|uruchom)",
+        val diagnosticRequested = Regex("(test|przetest|diagnostyk|sprawdź|sprawdz|uruchom|choink)",
             RegexOption.IGNORE_CASE).containsMatchIn(message) &&
-            (requiredNodes.isNotEmpty() || Regex("(FEDORA|wszystk|all)", RegexOption.IGNORE_CASE).containsMatchIn(message))
+            (requiredNodes.isNotEmpty() || Regex("(FEDORA|wszystk|all|choink)", RegexOption.IGNORE_CASE).containsMatchIn(message))
         val out = try {
             McpCore.agent(
                 messages, tools,
@@ -351,6 +365,18 @@ class HarsAi(private val ctx: Context, private val ai: Ai) {
                             "User explicitly requested " + requiredNodes.joinToString() +
                                 "; diagnostic target " + requested + " is not allowed")
                     }
+                    if (tool.name == "hars_run_diagnostic_sequence" && requiredNodes.isNotEmpty()) {
+                        val steps = args.optJSONArray("steps")
+                            ?: throw McpCore.ToolError("Diagnostic sequence is missing steps")
+                        for (i in 0 until steps.length()) {
+                            val requested = steps.optJSONObject(i)?.optString("participant").orEmpty().uppercase()
+                            val allowed = if (requested == "ALL") requiredNodes.size > 1
+                                else requested in requiredNodes
+                            if (!allowed) throw McpCore.ToolError(
+                                "User explicitly requested " + requiredNodes.joinToString() +
+                                    "; sequence target " + requested + " is not allowed")
+                        }
+                    }
                     executeReadTool(host, port, remote, tool, args)
                 },
                 queue = { _, _ -> throw McpCore.ToolError("HARS AI does not queue physical actions; run only named diagnostics through Fedora's constrained test engine") },
@@ -365,9 +391,11 @@ class HarsAi(private val ctx: Context, private val ai: Ai) {
     }
 
     private fun executeReadTool(host: String, port: Int, remote: String, tool: McpCore.Tool, args: JSONObject): String {
-        if (tool.name == "hars_run_diagnostic") {
+        if (tool.name in setOf("hars_run_diagnostic", "hars_run_diagnostic_sequence")) {
             return try {
-                val response = postHarsLabDiagnostic(host, port, args)
+                val response = if (tool.name == "hars_run_diagnostic")
+                    postHarsLabDiagnostic(host, port, args)
+                else postHarsLabDiagnosticSequence(host, port, args)
                 val passed = response.optString("status") == "PASS" && response.optBoolean("ok")
                 record(remote, tool.name, passed,
                     if (passed) null else response.optString("error", response.optString("status", "Diagnostic did not pass")),
@@ -439,6 +467,55 @@ class HarsAi(private val ctx: Context, private val ai: Ai) {
                 catch (_: Exception) { throw IOException("HARS-LAB returned an invalid diagnostic response (HTTP $status)") }
             if (status >= 400 && !json.has("status") && !json.has("error")) {
                 throw IOException("HARS-LAB diagnostic HTTP $status")
+            }
+            return json
+        } finally { connection.disconnect() }
+    }
+
+    private fun postHarsLabDiagnosticSequence(host: String, port: Int, args: JSONObject): JSONObject {
+        val steps = args.optJSONArray("steps")
+            ?: throw McpCore.ToolError("Provide a diagnostic steps array")
+        if (steps.length() !in 1..8) throw McpCore.ToolError("A diagnostic sequence must contain 1–8 steps")
+        val allowedParticipants = setOf("SORTOWNIK", "ZASYP", "FEDORA", "ALL")
+        val allowedTests = setOf("STATUS", "TELEMETRY", "EVENT", "ACK", "PING", "PONG", "TOF",
+            "HALL", "KRAŃCÓWKA", "SIŁOWNIK", "CAN", "WIFI")
+        val allowedTransports = setOf("CAN", "WIFI", "BOTH")
+        val normalized = JSONArray()
+        for (i in 0 until steps.length()) {
+            val step = steps.optJSONObject(i) ?: throw McpCore.ToolError("Sequence step ${i + 1} must be an object")
+            val participant = step.optString("participant").uppercase()
+            val test = step.optString("test").uppercase()
+            val transport = step.optString("transport", "BOTH").uppercase()
+            if (participant !in allowedParticipants) throw McpCore.ToolError("Invalid participant in step ${i + 1}")
+            if (test !in allowedTests) throw McpCore.ToolError("Invalid diagnostic test in step ${i + 1}")
+            if (transport !in allowedTransports) throw McpCore.ToolError("Invalid transport in step ${i + 1}")
+            normalized.put(JSONObject().put("participant", participant).put("test", test).put("transport", transport))
+        }
+        val timeout = args.optDouble("timeout", 4.0).coerceIn(0.2, 8.0)
+        val endpoint = HarsLabCore.diagnosticSequenceEndpoint(host, port)
+        val payload = JSONObject().put("steps", normalized).put("timeout", timeout)
+            .toString().toByteArray(Charsets.UTF_8)
+        val connection = (URL(endpoint).openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            connectTimeout = 2500
+            readTimeout = 90_000
+            instanceFollowRedirects = false
+            doOutput = true
+            setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            setRequestProperty("Accept", "application/json")
+            setFixedLengthStreamingMode(payload.size)
+        }
+        try {
+            connection.outputStream.use { it.write(payload) }
+            val status = connection.responseCode
+            val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+            val bytes = stream?.use { it.readBytes() } ?: ByteArray(0)
+            if (bytes.size > HarsLabCore.MAX_RESPONSE_BYTES) throw IOException("HARS-LAB diagnostic sequence response is too large")
+            if (status !in 200..499) throw IOException("HARS-LAB diagnostic sequence HTTP $status")
+            val json = try { JSONObject(bytes.toString(Charsets.UTF_8)) }
+                catch (_: Exception) { throw IOException("HARS-LAB returned an invalid sequence response (HTTP $status)") }
+            if (status >= 400 && !json.has("status") && !json.has("error")) {
+                throw IOException("HARS-LAB diagnostic sequence HTTP $status")
             }
             return json
         } finally { connection.disconnect() }
@@ -549,6 +626,25 @@ class HarsAi(private val ctx: Context, private val ai: Ai) {
             }).put("description", "One individual observed value; do not request multiple readings at once")))
         .put("required", JSONArray().put("node").put("reading")).put("additionalProperties", false)
 
+    private fun diagnosticSequenceSchema() = JSONObject().put("type", "object")
+        .put("properties", JSONObject()
+            .put("steps", JSONObject().put("type", "array").put("minItems", 1).put("maxItems", 8)
+                .put("items", JSONObject().put("type", "object")
+                    .put("properties", JSONObject()
+                        .put("participant", JSONObject().put("type", "string")
+                            .put("enum", JSONArray().put("SORTOWNIK").put("ZASYP").put("FEDORA").put("ALL")))
+                        .put("test", JSONObject().put("type", "string").put("enum", JSONArray().apply {
+                            listOf("STATUS", "TELEMETRY", "EVENT", "ACK", "PING", "PONG", "TOF", "HALL", "KRAŃCÓWKA", "SIŁOWNIK", "CAN", "WIFI")
+                                .forEach { put(it) }
+                        }))
+                        .put("transport", JSONObject().put("type", "string")
+                            .put("enum", JSONArray().put("CAN").put("WIFI").put("BOTH")))
+                    .put("required", JSONArray().put("participant").put("test"))
+                    .put("additionalProperties", false)))
+            .put("timeout", JSONObject().put("type", "number").put("minimum", 0.2).put("maximum", 8)))
+        .put("required", JSONArray().put("steps"))
+        .put("additionalProperties", false)
+
     private fun diagnosticSchema() = JSONObject().put("type", "object")
         .put("properties", JSONObject()
             .put("participant", JSONObject().put("type", "string")
@@ -574,7 +670,7 @@ class HarsAi(private val ctx: Context, private val ai: Ai) {
             "First identify the NODE, then request its status or exactly one individual reading; make additional calls only when necessary. " +
             "Do not invent values and state clearly when a requested sensor value is not exposed by the monitor. " +
             "Read tools fetch current data on demand using GET. The hars_run_diagnostic tool sends only a constrained test request to Fedora; Fedora owns test execution and safety policy. " +
-            "When the user asks to test or diagnose a NODE, call hars_run_diagnostic with the exact participant and requested test; use participant ALL when asked to test all participants. Do not claim completion without its returned result. " +
+            "When the user asks for one test, call hars_run_diagnostic with the exact participant and requested test. For a full HARS diagnostic tree/choinka or several ordered tests, call hars_run_diagnostic_sequence with a short explicit step list. Use participant ALL only when the user asks to test all participants. Do not claim completion without returned results. " +
             "Relay PASS, FAIL, TIMEOUT or BLOCKED honestly. HALL, limit-switch and actuator tests may be unavailable; never claim physical movement or sensor verification unless the returned result proves it. " +
             "Never construct raw CAN/Wi-Fi frames or send HARS LINK commands directly from Android. " +
             "Distinguish MOCK simulated data from LIVE host-observed traffic and distinguish observed packets from physical actuation."
