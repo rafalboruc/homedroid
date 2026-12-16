@@ -18,6 +18,7 @@ object HarsLabCore {
     const val EVENTS_PATH = "/api/events"
     const val PROTOCOL_STATUS_PATH = "/api/protocol/status"
     const val PROTOCOL_EVENTS_PATH = "/api/protocol/events"
+    const val NODES_PATH = "/api/nodes"
     const val ANDROID_AI_HEARTBEAT_PATH = "/api/android-ai/heartbeat"
     const val ANDROID_AI_TASK_CLAIM_PATH = "/api/android-ai/tasks/claim"
     const val ANDROID_AI_TASK_RESULT_PATH = "/api/android-ai/tasks/result"
@@ -32,7 +33,28 @@ object HarsLabCore {
         return "http://$host:$port$path"
     }
 
-    fun isReadOnlyPath(path: String): Boolean = path in setOf(STATUS_PATH, EVENTS_PATH, PROTOCOL_STATUS_PATH, PROTOCOL_EVENTS_PATH)
+    fun nodeStatusPath(node: String): String {
+        require(isNode(node)) { "Unknown HARS NODE" }
+        return "$NODES_PATH/$node"
+    }
+
+    fun nodeReadingPath(node: String, reading: String): String {
+        require(isNode(node)) { "Unknown HARS NODE" }
+        require(reading in NODE_READINGS) { "Unsupported HARS NODE reading" }
+        return "$NODES_PATH/$node/readings/$reading"
+    }
+
+    private val NODE_READINGS = setOf(
+        "status", "can_rx", "can_last_counter", "can_last_seen", "can_age_seconds",
+        "wifi_status", "wifi_rx", "wifi_bytes", "wifi_source_ip", "wifi_last_seen", "wifi_age_seconds"
+    )
+
+    private fun isNode(node: String) = node in setOf("SORTOWNIK", "ZASYP")
+
+    fun isReadOnlyPath(path: String): Boolean =
+        path in setOf(STATUS_PATH, EVENTS_PATH, PROTOCOL_STATUS_PATH, PROTOCOL_EVENTS_PATH, NODES_PATH) ||
+            Regex("^/api/nodes/(SORTOWNIK|ZASYP)$").matches(path) ||
+            Regex("^/api/nodes/(SORTOWNIK|ZASYP)/readings/[a-z_]+$").matches(path)
 
     /** Separate POST endpoint; never add it to the AI observer's GET-only allowlist. */
     fun heartbeatEndpoint(host: String, port: Int): String {
@@ -112,8 +134,23 @@ object HarsLabCore {
         } catch (_: Exception) {
             throw IllegalArgumentException("HARS-LAB returned invalid JSON")
         }
-        when (path) {
-            STATUS_PATH -> {
+        when {
+            path == NODES_PATH -> {
+                if (!json.optBoolean("ok") || json.optJSONArray("nodes") == null) {
+                    throw IllegalArgumentException("HARS-LAB node list response has an unexpected format")
+                }
+            }
+            Regex("^/api/nodes/(SORTOWNIK|ZASYP)$").matches(path) -> {
+                if (!json.optBoolean("ok") || json.optJSONObject("node") == null) {
+                    throw IllegalArgumentException("HARS-LAB node status response has an unexpected format")
+                }
+            }
+            Regex("^/api/nodes/(SORTOWNIK|ZASYP)/readings/[a-z_]+$").matches(path) -> {
+                if (!json.optBoolean("ok") || !json.has("reading") || !json.has("value")) {
+                    throw IllegalArgumentException("HARS-LAB node reading response has an unexpected format")
+                }
+            }
+            path == STATUS_PATH -> {
                 if (!json.optBoolean("ok") || json.optString("source").isBlank() || json.optJSONArray("nodes") == null) {
                     throw IllegalArgumentException("HARS-LAB status response has an unexpected format")
                 }
