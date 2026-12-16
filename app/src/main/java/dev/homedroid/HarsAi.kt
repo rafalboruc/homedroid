@@ -170,7 +170,7 @@ class HarsAi(private val ctx: Context, private val ai: Ai) {
             val successfulNodeReads = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
             val messages = JSONArray()
                 .put(JSONObject().put("role", "system").put("content", AGENT_PROMPT +
-                    " You are answering a queued diagnostic task. Fetch only the individual NODE observations needed for this task using the narrow HARS tools. " +
+                    " You are answering a queued HARS task. Use read tools for requested observations and hars_run_diagnostic for explicitly requested tests. " +
                     "When the task names SORTOWNIK or ZASYP, use that exact NODE name; never substitute another NODE. " +
                     "If the task asks about FEDORA, do not present a NODE as FEDORA."))
                 .put(JSONObject().put("role", "user").put("content", prompt))
