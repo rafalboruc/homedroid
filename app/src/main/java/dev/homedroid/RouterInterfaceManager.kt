@@ -223,8 +223,11 @@ class RouterInterfaceManager(context: Context) {
      * Reports public Android telephony state. Persistent SIM/device identifiers and cellular
      * control are intentionally out of scope.
      */
+    private fun hasPhoneStatePermission(): Boolean =
+        appContext.checkSelfPermission(android.Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED
+
     private fun hasCellularServicePermissions(): Boolean =
-        appContext.checkSelfPermission(android.Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED &&
+        hasPhoneStatePermission() &&
             appContext.checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
     /**
@@ -256,10 +259,7 @@ class RouterInterfaceManager(context: Context) {
                 .getOrNull()
         } else null
 
-        val subscriptionInfos = if (
-            appContext.checkSelfPermission(android.Manifest.permission.READ_PHONE_STATE) ==
-            PackageManager.PERMISSION_GRANTED
-        ) {
+        val subscriptionInfos = if (hasPhoneStatePermission()) {
             runCatching {
                 appContext.getSystemService(SubscriptionManager::class.java)
                     ?.activeSubscriptionInfoList.orEmpty()
@@ -268,9 +268,10 @@ class RouterInterfaceManager(context: Context) {
             }.getOrNull()
         } else null
 
-        val activeDataSubId = runCatching {
-            SubscriptionManager.getActiveDataSubscriptionId()
-        }.getOrDefault(SubscriptionManager.INVALID_SUBSCRIPTION_ID)
+        val activeDataSubId = if (hasPhoneStatePermission()) {
+            runCatching { SubscriptionManager.getActiveDataSubscriptionId() }
+                .getOrDefault(SubscriptionManager.INVALID_SUBSCRIPTION_ID)
+        } else SubscriptionManager.INVALID_SUBSCRIPTION_ID
 
         val subscriptions = subscriptionInfos?.map { info ->
             RouterCore.CellularSubscription(
@@ -284,6 +285,11 @@ class RouterInterfaceManager(context: Context) {
         }
 
         fun defaultSelection(label: String, readSubscriptionId: () -> Int): RouterCore.DefaultSubscriptionSelection {
+            if (!hasPhoneStatePermission()) {
+                return RouterCore.DefaultSubscriptionSelection(
+                    RouterCore.SubscriptionSelectionState.UNKNOWN
+                )
+            }
             val subscriptionId = runCatching(readSubscriptionId).onFailure {
                 warnings += "Default SIM selection ($label) unavailable: ${it.javaClass.simpleName}"
             }.getOrNull() ?: return RouterCore.DefaultSubscriptionSelection(
@@ -372,7 +378,7 @@ class RouterInterfaceManager(context: Context) {
 
         val dataFeatureSupported = appContext.packageManager
             .hasSystemFeature(PackageManager.FEATURE_TELEPHONY_DATA)
-        val dataEnabled = if (dataFeatureSupported) {
+        val dataEnabled = if (dataFeatureSupported && hasPhoneStatePermission()) {
             runCatching { telephony?.isDataEnabled }
                 .onFailure { warnings += "Cellular data setting unavailable: ${it.javaClass.simpleName}" }
                 .getOrNull()
@@ -412,7 +418,7 @@ class RouterInterfaceManager(context: Context) {
             }
         }
 
-        if (telephony != null && dataFeatureSupported) {
+        if (telephony != null && dataFeatureSupported && hasPhoneStatePermission()) {
             runCatching {
                 dataConnectionState = cellularDataConnectionStateName(telephony.dataState)
                 dataActivity = cellularDataActivityName(telephony.dataActivity)
