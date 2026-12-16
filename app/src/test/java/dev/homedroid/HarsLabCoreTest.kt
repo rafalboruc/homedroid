@@ -4,6 +4,11 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class HarsLabCoreTest {
+    @Test fun keepsHeartbeatFrequentAndTaskPollingLessFrequent() {
+        assertEquals(5_000L, HarsLabCore.ANDROID_AI_HEARTBEAT_INTERVAL_MS)
+        assertEquals(10_000L, HarsLabCore.ANDROID_AI_TASK_POLL_INTERVAL_MS)
+    }
+
     @Test fun acceptsPrivateLanAndTailscaleIpv4Addresses() {
         assertTrue(HarsLabCore.isPrivateIpv4("192.168.4.1"))
         assertTrue(HarsLabCore.isPrivateIpv4("10.0.0.12"))
