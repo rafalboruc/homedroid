@@ -14,13 +14,17 @@ object HarsLabCore {
     const val MAX_RESPONSE_BYTES = 128 * 1024
     const val STATUS_PATH = "/api/status"
     const val EVENTS_PATH = "/api/events"
+    const val PROTOCOL_STATUS_PATH = "/api/protocol/status"
+    const val PROTOCOL_EVENTS_PATH = "/api/protocol/events"
 
     fun endpoint(host: String, port: Int, path: String): String {
         require(isPrivateIpv4(host)) { "Use a private IPv4 address for the HARS-LAB host" }
         require(port in 1..65535) { "HARS-LAB port must be between 1 and 65535" }
-        require(path == STATUS_PATH || path == EVENTS_PATH) { "Unsupported HARS-LAB endpoint" }
+        require(isReadOnlyPath(path)) { "Unsupported HARS-LAB endpoint" }
         return "http://$host:$port$path"
     }
+
+    fun isReadOnlyPath(path: String): Boolean = path in setOf(STATUS_PATH, EVENTS_PATH, PROTOCOL_STATUS_PATH, PROTOCOL_EVENTS_PATH)
 
     fun isPrivateIpv4(host: String): Boolean {
         val parts = host.split('.')
@@ -58,8 +62,16 @@ object HarsLabCore {
                     throw IllegalArgumentException("HARS-LAB status response has an unexpected format")
                 }
             }
-            EVENTS_PATH -> if (json.optJSONArray("events") == null) {
+            EVENTS_PATH, PROTOCOL_EVENTS_PATH -> if (json.optJSONArray("events") == null) {
                 throw IllegalArgumentException("HARS-LAB events response has an unexpected format")
+            }
+            PROTOCOL_STATUS_PATH -> {
+                if (!json.has("enabled") || json.opt("enabled") !is Boolean) {
+                    throw IllegalArgumentException("HARS-LAB protocol status response has an unexpected format")
+                }
+                if (json.optBoolean("enabled") && json.optJSONObject("status")?.optBoolean("enabled") != true) {
+                    throw IllegalArgumentException("HARS-LAB protocol status payload is missing")
+                }
             }
         }
         return json
