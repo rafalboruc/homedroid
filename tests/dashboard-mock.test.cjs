@@ -43,7 +43,7 @@ test('mock serves CSP dashboard/vendor assets, login cookies, and explicit unkno
 });
 test('mock serves the dashboard on direct-link paths, but never on /mcp', async t => {
   const f = await fixture(t);
-  for (const tab of ['overview', 'ai', 'files', 'request-logs']) {
+  for (const tab of ['overview', 'ai', 'hars-ai', 'files', 'request-logs']) {
     for (const route of [`/${tab}`, `/${tab}/`]) {
       const page = await fetch(f.base + route);
       assert.equal(page.status, 200, route);
@@ -58,6 +58,31 @@ test('mock serves the dashboard on direct-link paths, but never on /mcp', async 
   assert.equal((await fetch(f.base + '/ai//')).status, 404);
   assert.equal((await fetch(f.base + '/AI')).status, 404);
 });
+test('HARS AI mock settings, checks and chat stay read-only', async t => {
+  const f = await fixture(t);
+  const initial = await f.request('hars-ai');
+  assert.equal(initial.status, 200);
+  assert.equal(initial.data.mode, 'read_only');
+  assert.equal(initial.data.configured, false);
+  assert.equal((await f.request('hars-ai/check', 'POST')).status, 409);
+  assert.equal((await f.request('hars-ai/chat', 'POST', {message: 'status'})).status, 409);
+
+  const saved = await f.request('hars-ai/settings', 'POST', {enabled: true, mode: 'safe', host: '192.168.1.20', port: 8080});
+  assert.equal(saved.status, 200);
+  assert.deepEqual(saved.data.tools.map(t => t.name), ['hars_lab_health', 'hars_lab_status']);
+  const check = await f.request('hars-ai/check', 'POST');
+  assert.equal(check.status, 200);
+  assert.equal(check.data.health.source_mode, 'MOCK');
+  assert.equal(check.data.health.actuation_enabled, false);
+  const chat = await f.request('hars-ai/chat', 'POST', {message: 'What is happening?'});
+  assert.equal(chat.status, 200);
+  assert.match(chat.data.reply, /SORTOWNIK and ZASYP/);
+  assert.deepEqual(chat.data.toolCalls.map(t => t.name), ['hars_lab_status']);
+
+  assert.equal((await f.request('hars-ai/settings', 'POST', {host: '8.8.8.8'})).status, 400);
+  assert.equal((await f.request('hars-ai/settings', 'POST', {mode: 'autonomous'})).status, 400);
+});
+
 test('mock direct share uses one-use invites and exchanges only browser descriptions', async t => {
   const f = await fixture(t);
   const request = async (action, body, headers = {}, route = `direct-share/${action}`) => {

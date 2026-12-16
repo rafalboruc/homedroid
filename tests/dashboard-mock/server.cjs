@@ -16,7 +16,7 @@ const MIME = {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.c
 // Direct links: a dashboard menu is also served on its own path (mirrors DirectLinksCore.kt).
 // "mcp" is left out because /mcp belongs to MCP clients, not to a dashboard page.
 const TAB_PATHS = ['overview', 'modules', 'deploys', 'mail', 'files', 'databases', 'documents', 'network', 'wol',
-  'domains', 'request-logs', 'ddns', 'firewall', 'repeater', 'camera', 'cameras', 'cluster', 'desktop', 'battery', 'ai', 'ssh', 'settings'];
+  'domains', 'request-logs', 'ddns', 'firewall', 'repeater', 'camera', 'cameras', 'cluster', 'desktop', 'battery', 'ai', 'hars-ai', 'ssh', 'settings'];
 const isTabPath = pathname => TAB_PATHS.includes(pathname.replace(/\/$/, '').slice(1));
 const fail = (code, message) => { throw Object.assign(new Error(message), {code}); };
 const need = (value, message = 'Not found') => value || fail(404, message);
@@ -60,6 +60,19 @@ function download(req, res, url, name, data, type) {
 }
 function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, stopMs = 1200} = {}) {
   const cluster = F.createCluster(), timers = new Set(), extras = X.createExtras();
+  const harsAi = {enabled: false, mode: 'read_only', host: '', port: 8080};
+  const HARS_TOOLS = {
+    read_only: ['hars_lab_health', 'hars_lab_status', 'hars_lab_events'],
+    safe: ['hars_lab_health', 'hars_lab_status'],
+    diagnostics: ['hars_lab_health', 'hars_lab_status', 'hars_lab_events', 'hars_lab_protocol_status', 'hars_lab_protocol_events', 'hars_lab_transport_comparison'],
+  };
+  const privateIpv4 = ip => {
+    if (net.isIP(ip) !== 4) return false;
+    const [a, b] = ip.split('.').map(Number);
+    return a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127);
+  };
+  const harsAiJson = () => ({...harsAi, configured: privateIpv4(harsAi.host), readOnly: true, autonomous: false,
+    tools: (HARS_TOOLS[harsAi.mode] || HARS_TOOLS.read_only).map(name => ({name, title: name.replaceAll('_', ' '), description: 'Read-only mock observer tool', readOnly: true}))});
   const directShare = S.createDirectShare();
   const later = (fn, ms = delayMs) => { const t = setTimeout(() => { timers.delete(t); fn(); }, ms); timers.add(t); return t; };
   const phones = () => [cluster.self, ...cluster.members];
@@ -771,7 +784,34 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
     }
     if (s[0] === 'files' && filesRoute(p, s.slice(1), method, b, raw, req, res, url) !== false) return;
     if (s[0] === 'camera' && await cameraRoute(p, s.slice(1), method, b, req, res, url) !== false) return;
-    if (s[0] === 'ai' && aiRoute(p, s.slice(1), method, b, req, res) !== false) return;
+    if (s[0] === 'hars-ai') {
+      if (method === 'GET' && s.length === 1) return send(res, harsAiJson());
+      if (method === 'POST' && s[1] === 'settings' && s.length === 2) {
+        if ('enabled' in b && typeof b.enabled !== 'boolean') fail(400, 'enabled must be true or false');
+        if (b.mode !== undefined && !['read_only', 'safe', 'diagnostics'].includes(b.mode)) fail(400, 'Unsupported HARS AI mode');
+        const host = String(b.host ?? harsAi.host).trim();
+        if (host && !privateIpv4(host)) fail(400, 'Use a private IPv4 address for the Fedora HARS-LAB monitor');
+        const port = b.port === undefined ? harsAi.port : b.port;
+        if (!Number.isInteger(port) || port < 1 || port > 65535) fail(400, 'port must be a whole number between 1 and 65535');
+        Object.assign(harsAi, {enabled: b.enabled ?? harsAi.enabled, mode: b.mode ?? harsAi.mode, host, port});
+        return send(res, harsAiJson());
+      }
+      if (method === 'POST' && s[1] === 'check' && s.length === 2) {
+        if (!privateIpv4(harsAi.host)) fail(409, 'Configure the private Fedora host address first');
+        return send(res, {ok: true, checkedAt: Date.now(),
+          health: {source_mode: 'MOCK', protocol_test_enabled: false, actuation_enabled: false},
+          status: {source_mode: 'MOCK', nodes: [{id: 'SORTOWNIK'}, {id: 'ZASYP'}]}});
+      }
+      if (method === 'POST' && s[1] === 'chat' && s.length === 2) {
+        if (!harsAi.enabled) fail(409, 'Enable HARS AI first');
+        if (!privateIpv4(harsAi.host)) fail(409, 'Configure the private Fedora host address first');
+        return send(res, {reply: 'Mock HARS AI: the HARS-LAB snapshot lists SORTOWNIK and ZASYP.',
+          toolCalls: [{name: 'hars_lab_status', args: {}, result: JSON.stringify({nodes: [{id: 'SORTOWNIK'}, {id: 'ZASYP'}]})}],
+          model: b.model || 'mock/demo', where: 'local', mode: harsAi.mode});
+      }
+      fail(404, 'No such HARS AI endpoint');
+    }
+        if (s[0] === 'ai' && aiRoute(p, s.slice(1), method, b, req, res) !== false) return;
     if (s[0] === 'network' && networkRoute(p, s.slice(1), method, b, res) !== false) return;
     if (action === 'terminal' && method === 'GET') return send(res, {error: 'WebSocket upgrade required'}, 426);
     unknown(req, res);

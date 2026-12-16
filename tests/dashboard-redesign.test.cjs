@@ -915,6 +915,7 @@ test('HARS AI renders a dedicated read-only page and calls only its scoped APIs'
   await context.render();
   assert.match(element('#harsAiStatus').innerHTML, /192\.168\.1\.20:8080/);
   assert.match(element('#harsAiTools').innerHTML, /hars_lab_status/);
+  assert.match(element('[data-view="hars-ai"]').lang || 'en', /en/);
   await context.ACT.harsAiCheck();
   assert.ok(calls.some(c => c.path === 'hars-ai/check' && c.options.method === 'POST'));
   await chat.onsubmit({preventDefault() {}, target: chat});

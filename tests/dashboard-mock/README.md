@@ -28,3 +28,11 @@ Mail and Wi-Fi repeater (`extras.cjs`): `/api/mail` follows the Stalwart module 
 `GET /api/diagnostics` (also under `/api/nodes/<id>/`) returns the synthetic plain-text report that Settings → Diagnostics copies or downloads: `text/plain` with a `Content-Disposition` attachment named `homedroid-diagnostics-<timestamp>.txt`, laid out like `DiagnosticsCore.format` (app, device, server, modules, job, then each service's last 60 log lines). It needs a login like every other `/api` route.
 
 `GET /api/modules/mosquitto/connection` returns synthetic broker credentials after installation. Module and overview polling show whether connection details are available and omit the credentials.
+
+
+## HARS AI
+
+The mock exposes `GET /api/hars-ai` and the settings, check and chat POST routes. It returns a
+fixed MOCK HARS-LAB snapshot for UI tests only. It never contacts a Fedora host, transmits HARS
+packets, or controls a NODE. Private IPv4 and the three initial read-only profiles are validated
+like the Android API.

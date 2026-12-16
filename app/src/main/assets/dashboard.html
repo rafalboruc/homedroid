@@ -7463,7 +7463,7 @@ const HARS_AI_COPY = {
     nodeRecords: '{count} NODE records in the monitor snapshot', noNodeList: 'Health and status endpoints responded; no NODE list was returned.',
     protocolTest: 'Protocol test', actuation: 'Actuation', enabledState: 'enabled', disabledState: 'disabled',
     noTools: 'No HARS tools are available for this profile.', askPrompt: 'Ask a question about the current HARS-LAB observer data. HARS AI will use only the tools enabled by the selected profile.',
-    you: 'You', observedCalls: 'Observed MCP calls ({count})', failed: 'failed', read: 'read',
+    you: 'You', observedCalls: 'Observed MCP calls ({count})', failed: 'failed', read: 'read', readOnlyBadge: 'READ ONLY',
     saving: 'Saving…', saved: 'Saved', saveFailed: 'Could not save HARS AI settings', checkSuccess: 'HARS-LAB observer checked',
     checkFailed: 'HARS-LAB check failed', chatError: 'HARS AI error', noModel: 'No model configured — set one up in AI first',
     localModel: 'On this phone', toolHealth: 'HARS-LAB health', toolStatus: 'HARS-LAB status',
@@ -7491,7 +7491,7 @@ const HARS_AI_COPY = {
     nodeRecords: '{count} registros de NODE no estado do monitor', noNodeList: 'As rotas de saúde e estado responderam, mas não retornaram uma lista de NODEs.',
     protocolTest: 'Teste de protocolo', actuation: 'Atuação', enabledState: 'ativado', disabledState: 'desativado',
     noTools: 'Nenhuma ferramenta HARS está disponível neste perfil.', askPrompt: 'Faça uma pergunta sobre os dados atuais do observador HARS-LAB. O HARS AI usará somente as ferramentas permitidas pelo perfil.',
-    you: 'Você', observedCalls: 'Chamadas MCP observadas ({count})', failed: 'falhou', read: 'leitura',
+    you: 'Você', observedCalls: 'Chamadas MCP observadas ({count})', failed: 'falhou', read: 'leitura', readOnlyBadge: 'SOMENTE LEITURA',
     saving: 'Salvando…', saved: 'Salvo', saveFailed: 'Não foi possível salvar as configurações do HARS AI', checkSuccess: 'Observador HARS-LAB verificado',
     checkFailed: 'Falha ao verificar o HARS-LAB', chatError: 'Erro do HARS AI', noModel: 'Nenhum modelo configurado — configure um primeiro em AI',
     localModel: 'Neste telefone', toolHealth: 'Saúde do HARS-LAB', toolStatus: 'Estado do HARS-LAB',
@@ -7519,7 +7519,7 @@ const HARS_AI_COPY = {
     nodeRecords: '{count} سجلات NODE في لقطة المراقب', noNodeList: 'استجابت نقاط الصحة والحالة، لكنها لم تُرجع قائمة NODE.',
     protocolTest: 'اختبار البروتوكول', actuation: 'التشغيل', enabledState: 'مفعّل', disabledState: 'معطّل',
     noTools: 'لا توجد أدوات HARS متاحة لهذا الوضع.', askPrompt: 'اسأل عن بيانات مراقب HARS-LAB الحالية. سيستخدم HARS AI الأدوات المسموح بها في الوضع المحدد فقط.',
-    you: 'أنت', observedCalls: 'استدعاءات MCP المرصودة ({count})', failed: 'فشل', read: 'قراءة',
+    you: 'أنت', observedCalls: 'استدعاءات MCP المرصودة ({count})', failed: 'فشل', read: 'قراءة', readOnlyBadge: 'للقراءة فقط',
     saving: 'جارٍ الحفظ…', saved: 'تم الحفظ', saveFailed: 'تعذر حفظ إعدادات HARS AI', checkSuccess: 'تم فحص مراقب HARS-LAB',
     checkFailed: 'فشل فحص HARS-LAB', chatError: 'خطأ HARS AI', noModel: 'لم يتم إعداد نموذج — أعد إعداده أولاً في AI',
     localModel: 'على هذا الهاتف', toolHealth: 'سلامة HARS-LAB', toolStatus: 'حالة HARS-LAB',
@@ -7561,7 +7561,7 @@ function drawHarsAiStatus() {
   setHTML($('#harsAiStatus'), `
     <div class="card pad stack"><div class="row"><b class="grow">Fedora HARS-LAB</b><span class="badge ${s.configured ? 'starting' : ''}">${esc(state)}</span></div>
       <div class="mono">${s.host ? esc(s.host) + ':' + esc(s.port) : esc(harsAiText('noHost'))}</div>
-      <div class="hint">${c?.ok ? esc(harsAiText('lastCheck', {time: new Date(c.checkedAt).toLocaleString(harsAiLocale)})) : esc(harsAiText('configure'))}</div></div>
+      <div class="hint">${c?.ok ? esc(harsAiText('lastCheck', {time: new Date(c.checkedAt).toLocaleString(harsAiLocale, {numberingSystem: 'latn'})})) : esc(harsAiText('configure'))}</div></div>
     <div class="card pad stack"><div class="row"><b class="grow">${esc(harsAiText('observedSource'))}</b><span class="badge plain">${esc(source)}</span></div>
       <div class="hint">${c?.ok ? esc(nodes ? harsAiText('nodeRecords', {count: nodes.length}) : harsAiText('noNodeList')) : esc(harsAiText('sourceHint'))}</div>
       ${c?.ok ? `<div class="chips"><span class="chip">${esc(harsAiText('protocolTest'))}: ${c.health.protocol_test_enabled ? esc(harsAiText('enabledState')) : esc(harsAiText('disabledState'))}</span><span class="chip">${esc(harsAiText('actuation'))}: ${c.health.actuation_enabled ? esc(harsAiText('enabledState')) : esc(harsAiText('disabledState'))}</span></div>` : ''}</div>`);
@@ -7570,7 +7570,7 @@ function drawHarsAiTools() {
   const tools = harsAiPage.s?.tools || [];
   const labels = {hars_lab_health: 'toolHealth', hars_lab_status: 'toolStatus', hars_lab_events: 'toolEvents',
     hars_lab_protocol_status: 'toolProtocolStatus', hars_lab_protocol_events: 'toolProtocolEvents', hars_lab_transport_comparison: 'toolTransport'};
-  setHTML($('#harsAiTools'), tools.map(t => `<div class="card pad"><div class="row"><b class="grow">${esc(harsAiText(labels[t.name] || 'toolsTitle'))}</b><span class="badge plain">${esc('READ ONLY')}</span></div><div class="hint mono">${esc(t.name)}</div></div>`).join('')
+  setHTML($('#harsAiTools'), tools.map(t => `<div class="card pad"><div class="row"><b class="grow">${esc(harsAiText(labels[t.name] || 'toolsTitle'))}</b><span class="badge plain">${esc(harsAiText('readOnlyBadge'))}</span></div><div class="hint mono">${esc(t.name)}</div></div>`).join('')
     || `<div class="card pad hint">${esc(harsAiText('noTools'))}</div>`);
 }
 function drawHarsAiChat() {
