@@ -155,10 +155,10 @@ object HarsLabCore {
                     throw IllegalArgumentException("HARS-LAB status response has an unexpected format")
                 }
             }
-            EVENTS_PATH, PROTOCOL_EVENTS_PATH -> if (json.optJSONArray("events") == null) {
+            path == EVENTS_PATH || path == PROTOCOL_EVENTS_PATH -> if (json.optJSONArray("events") == null) {
                 throw IllegalArgumentException("HARS-LAB events response has an unexpected format")
             }
-            PROTOCOL_STATUS_PATH -> {
+            path == PROTOCOL_STATUS_PATH -> {
                 if (!json.has("enabled") || json.opt("enabled") !is Boolean) {
                     throw IllegalArgumentException("HARS-LAB protocol status response has an unexpected format")
                 }
