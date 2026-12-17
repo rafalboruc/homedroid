@@ -19,6 +19,8 @@ import java.util.UUID
  * directly transmits CAN/Wi-Fi or owns a duplicate HARS tool implementation.
  */
 class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp) {
+    init { mcp.attachHarsAi(this) }
+
     private val prefs = ctx.getSharedPreferences("hars_ai", Context.MODE_PRIVATE)
     private val secrets = SecretStore(prefs)
     private val auditFile = File(Paths(ctx).logs, "hars-ai-audit.jsonl")
@@ -218,7 +220,7 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
                 messages, tools,
                 complete = { msgs ->
                     val hasToolResult = (0 until msgs.length()).any { msgs.optJSONObject(it)?.optString("role") == "tool" }
-                    val choice = if ((requiredNodes.isNotEmpty() || diagnosticRequested) && !hasToolResult) "required" else "auto"
+                    val choice = if ((requiredNodes.isNotEmpty() || diagnosticRequested || requiresLiveHarsTool) && !hasToolResult) "required" else "auto"
                     ai.complete(target, JSONObject().put("messages", msgs).put("tools", McpCore.openAiTools(tools))
                         .put("tool_choice", choice).put("stream", false).put("max_tokens", 700).put("temperature", 0.2))
                 },
@@ -361,7 +363,7 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
 
     private fun observe(path: String): Response {
         val host = prefs.getString("host", "").orEmpty()
-        if (host.isBlank()) return Response.error(409, "Configure the HARS-LAB private IPv4 address first")
+        if (host.isBlank()) return Response.error(409, "Configure the HARS-LAB host (IP address or DNS name) first")
         return try {
             Response.json(JSONObject(readHarsLab(host, prefs.getInt("port", HarsLabCore.DEFAULT_PORT), path)))
         } catch (e: Exception) {
@@ -388,7 +390,7 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
         val tools = mutableListOf<McpCore.Tool>()
         if (harsEnabled) {
             host = prefs.getString("host", "").orEmpty()
-            if (host.isBlank()) return Response.error(409, "Configure the HARS-LAB private IPv4 address or turn off HARS commands")
+            if (host.isBlank()) return Response.error(409, "Configure the HARS-LAB host (IP address or DNS name) or turn off HARS commands")
             port = prefs.getInt("port", HarsLabCore.DEFAULT_PORT)
             token = secrets.get("android_ai_token").orEmpty()
             if (token.isBlank()) return Response.error(409, "Configure the HARS-LAB Android AI token or turn off HARS commands")
@@ -437,6 +439,10 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
         val diagnosticRequested = harsEnabled &&
             Regex("(test|przetest|diagnostyk|sprawdź|sprawdz|uruchom|choink)", RegexOption.IGNORE_CASE).containsMatchIn(message) &&
             (requiredNodes.isNotEmpty() || Regex("(FEDORA|wszystk|all|choink)", RegexOption.IGNORE_CASE).containsMatchIn(message))
+        // Questions about live HARS state must use the live Fedora catalogue, not a conversational guess.
+        val requiresLiveHarsTool = harsEnabled && tools.any { !it.name.startsWith("android_") } &&
+            Regex("(hars|node|sortownik|zasyp|status|stan|odczyt|pomiar|tof|can|wifi|sprawdź|sprawdz|test|diagnostyk|narzędzi|narzedzi)",
+                RegexOption.IGNORE_CASE).containsMatchIn(message)
         val out = try {
             McpCore.agent(
                 messages, tools,
@@ -487,6 +493,36 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
             .put("pending", mcp.pendingAgentActions()))
     }
 
+    /** Current Fedora-owned catalogue exposed through the authenticated HomeDroid MCP gateway. */
+    fun externalMcpTools(): List<McpCore.Tool> {
+        if (!prefs.getBoolean("hars_tools_enabled", true)) return emptyList()
+        val host = prefs.getString("host", "").orEmpty()
+        if (host.isBlank()) throw McpCore.ToolError("Configure the HARS-LAB host (IP address or DNS name) or turn off HARS commands")
+        val token = secrets.get("android_ai_token").orEmpty()
+        if (token.isBlank()) throw McpCore.ToolError("Configure the HARS-LAB Android AI token before exposing HARS tools")
+        return try {
+            fetchFedoraTools(host, prefs.getInt("port", HarsLabCore.DEFAULT_PORT), token, androidDeviceId())
+        } catch (e: Exception) {
+            throw McpCore.ToolError(e.message ?: "Could not load Fedora HARS tool catalogue")
+        }
+    }
+
+    /** Re-check the current Fedora catalogue before forwarding an MCP invocation. */
+    fun runExternalMcpTool(name: String, args: JSONObject, client: String): String {
+        if (!prefs.getBoolean("hars_tools_enabled", true)) throw McpCore.ToolError("HARS commands are disabled in HARS AI settings")
+        val host = prefs.getString("host", "").orEmpty()
+        if (host.isBlank()) throw McpCore.ToolError("Configure the HARS-LAB host (IP address or DNS name)")
+        val token = secrets.get("android_ai_token").orEmpty()
+        if (token.isBlank()) throw McpCore.ToolError("Configure the HARS-LAB Android AI token")
+        val port = prefs.getInt("port", HarsLabCore.DEFAULT_PORT)
+        val deviceId = androidDeviceId()
+        val current = try { fetchFedoraTools(host, port, token, deviceId) }
+            catch (e: Exception) { throw McpCore.ToolError(e.message ?: "Could not refresh Fedora HARS tool catalogue") }
+        val tool = current.firstOrNull { it.name == name }
+            ?: throw McpCore.ToolError("HARS tool is no longer present in Fedora's current catalogue: $name")
+        McpCore.validate(tool.schema, args)?.let { throw McpCore.ToolError(it) }
+        return callFedoraTool(host, port, token, deviceId, tool, args, "MCP:$client")
+    }
     private fun readHarsLab(host: String, port: Int, path: String): String {
         val target = try { HarsLabCore.endpoint(host, port, path) }
         catch (e: IllegalArgumentException) { throw McpCore.ToolError(e.message ?: "Invalid HARS-LAB address") }
