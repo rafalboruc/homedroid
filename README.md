@@ -7,7 +7,7 @@
 
 # Homedroid: turn an old Android phone into a home server
 
-> **Development fork:** This repository is `rafalboruc/homedroid`, a development fork of [the upstream Homedroid project](https://github.com/sudiptacmd/homedroid) with additional HARS integration and fork-specific changes. It does **not** publish independent APK or Desktop releases. The release badge and upstream download page refer to Sudipta Goswami’s upstream project; those binaries do not include this fork’s changes.
+> **Development fork:** This repository is `rafalboruc/homedroid`, a development fork of [the upstream Homedroid project](https://github.com/sudiptacmd/homedroid) with additional HARS integration and fork-specific changes. No independent APK or Desktop release is currently published from this fork. The repository has tag-based release workflows, but the release badge and upstream download page refer to Sudipta Goswami’s upstream project; those binaries do not include this fork’s changes.
 
 [![Upstream release](https://img.shields.io/github/v/release/sudiptacmd/homedroid?include_prereleases&label=upstream%20release&color=2ea043)](https://github.com/sudiptacmd/homedroid/releases)
 [![Fork build](https://img.shields.io/github/actions/workflow/status/rafalboruc/homedroid/build.yml?branch=main&label=fork%20build)](https://github.com/rafalboruc/homedroid/actions/workflows/build.yml)
@@ -114,12 +114,12 @@ release.
 
 ## Download
 
-This development fork does not publish its own APKs, checksums or Homedroid Desktop packages. Do not use an upstream APK as a build of this fork: upstream binaries are produced from a different repository revision and do not contain this fork's HARS integration or other fork-specific changes.
+This fork currently has no published APKs, checksums or Homedroid Desktop packages of its own. Do not use an upstream APK as a build of this fork: upstream binaries are produced from a different repository revision and do not contain this fork's HARS integration or other fork-specific changes.
 
 For the upstream project's published Android and Desktop releases, visit the
 [upstream Homedroid releases page](https://github.com/sudiptacmd/homedroid/releases).
 Those releases are maintained by Sudipta Goswami and are separate from this development fork.
-This repository's build workflow checks the fork's source; it is not a release-download channel.
+The fork has tag-based APK and Desktop release workflows, but no independent release is currently published. The Build workflow checks the fork's source; it is not itself a release-download channel.
 
 ## Getting started
 
