@@ -234,4 +234,29 @@ class HarsLabCoreTest {
         catalog.put("execution_side", "FEDORA").put("actuation_enabled", true)
         assertTrue(runCatching { HarsLabCore.parseToolCatalog(catalog) }.exceptionOrNull() is IllegalArgumentException)
     }
+
+    private fun taskTool(name: String, requiresWritePermission: Boolean) = McpCore.Tool(
+        name, name, "Test tool", JSONObject().put("type", "object"),
+        write = false, readOnlyHint = !requiresWritePermission, destructiveHint = false,
+        requiresWritePermission = requiresWritePermission,
+    )
+
+    @Test fun queuedTaskCatalogueHidesDiagnosticToolsWithoutAllowChanges() {
+        val observer = taskTool("get_node_status", false)
+        val diagnostic = taskTool("run_diagnostic", true)
+        assertEquals(listOf("get_node_status"), HarsLabCore.taskTools(listOf(observer, diagnostic), false).map { it.name })
+        assertEquals(listOf("get_node_status", "run_diagnostic"),
+            HarsLabCore.taskTools(listOf(observer, diagnostic), true).map { it.name })
+    }
+
+    @Test fun queuedTaskRechecksAllowChangesImmediatelyBeforeExecution() {
+        val observer = taskTool("get_node_status", false)
+        val diagnostic = taskTool("run_diagnostic_sequence", true)
+        assertNull(HarsLabCore.requireTaskToolPermission(observer, false))
+        assertNull(HarsLabCore.requireTaskToolPermission(diagnostic, true))
+        val denied = runCatching { HarsLabCore.requireTaskToolPermission(diagnostic, false) }.exceptionOrNull()
+        assertTrue(denied is McpCore.ToolError)
+        assertEquals("Diagnostic network traffic is disabled in MCP settings", denied?.message)
+    }
+
 }
