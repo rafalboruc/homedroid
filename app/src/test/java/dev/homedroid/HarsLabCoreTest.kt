@@ -250,6 +250,34 @@ class HarsLabCoreTest {
         assertFalse("ALL consumes the single-read allowance for ZASYP", aggregate.claim("get_node_status", "ZASYP"))
     }
 
+    @Test fun diagnosticsRequireExplicitTestOrDiagnosticIntentAndTarget() {
+        assertTrue(HarsLabCore.diagnosticRequested("Przetestuj ZASYP"))
+        assertTrue(HarsLabCore.diagnosticRequested("Uruchom diagnostykę SORTOWNIK"))
+        assertTrue(HarsLabCore.diagnosticRequested("Run diagnostic on FEDORA"))
+        assertTrue(HarsLabCore.diagnosticRequested("Wykonaj test wszystkich NODE"))
+
+        assertFalse(HarsLabCore.diagnosticRequested("Sprawdź status ZASYP"))
+        assertFalse(HarsLabCore.diagnosticRequested("Sprawdź ZASYP"))
+        assertFalse(HarsLabCore.diagnosticRequested("Uruchom ZASYP"))
+        assertFalse(HarsLabCore.diagnosticRequested("Pokaż diagnostykę bez wskazania celu"))
+    }
+
+    @Test fun diagnosticExecutionGateRejectsImplicitRequestsButLeavesObservationsAlone() {
+        assertNull(runCatching {
+            HarsLabCore.requireExplicitDiagnosticRequest("get_node_status", "Sprawdź status ZASYP")
+        }.exceptionOrNull())
+
+        val implicit = runCatching {
+            HarsLabCore.requireExplicitDiagnosticRequest("run_diagnostic", "Sprawdź status ZASYP")
+        }.exceptionOrNull()
+        assertTrue(implicit is McpCore.ToolError)
+
+        val explicit = runCatching {
+            HarsLabCore.requireExplicitDiagnosticRequest("run_diagnostic_sequence", "Przetestuj ZASYP")
+        }.exceptionOrNull()
+        assertNull(explicit)
+    }
+
     private fun taskTool(name: String, requiresWritePermission: Boolean) = McpCore.Tool(
         name, name, "Test tool", JSONObject().put("type", "object"),
         write = false, readOnlyHint = !requiresWritePermission, destructiveHint = false,
