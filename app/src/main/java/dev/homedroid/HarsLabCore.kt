@@ -141,8 +141,12 @@ object HarsLabCore {
             require(name.matches(Regex("[A-Za-z0-9_]{1,64}")) && names.add(name)) { "Fedora tool name is invalid or duplicated" }
             require(description.isNotBlank() && schema != null && schema.optString("type") == "object") { "Fedora tool definition is incomplete: $name" }
             require(sideEffects in setOf("none", "diagnostic_network_traffic_only")) { "Fedora tool has unsupported side effects: $name" }
+            // A diagnostic that generates network traffic is not read-only. Keep it in the
+            // published catalogue, mark it as a write-class action, and let the MCP gateway
+            // enforce the user's explicit allow-write setting before execution.
+            val hasSideEffects = sideEffects != "none"
             result.add(McpCore.Tool(name, name.replace('_', ' '), description, JSONObject(schema.toString()),
-                write = false, readOnlyHint = sideEffects == "none"))
+                write = hasSideEffects, readOnlyHint = !hasSideEffects, destructiveHint = false))
         }
         return result
     }
