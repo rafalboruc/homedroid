@@ -1,9 +1,45 @@
 # HomeDroid Router — audyt istniejącej architektury
 
-Data audytu: 2026-12-13  
-Audytowany kod: `rafalboruc/homedroid`, `feature/homedroid-improvements`  
-Punkt bazowy: commit `a4d4959cdf2d701c310434436f9e61492b7e8bcd`  
+Data audytu bazowego: 2026-12-13  
+Audytowany kod w audycie bazowym: `rafalboruc/homedroid`, branch `feature/homedroid-improvements`  
+Punkt bazowy audytu: commit `a4d4959cdf2d701c310434436f9e61492b7e8bcd`  
 Zakres: Android manifest, dashboard API, NetworkTools, NetworkCore, NetworkDiscovery, Device, Metrics, Firewall, WifiRepeater, ProxyServer, RepeaterCore, DnsConfig, Ddns, Tailscale, ModuleConnectionCore, SettingsActivity oraz testy rdzeni sieciowych.
+
+> **Status dokumentu:** sekcje 1–12 poniżej zachowują audyt historyczny z 13.12.2026 i snapshot urządzenia z 14.12.2026. Nie opisują już kompletnego stanu bieżącego `main`. Aktualizacja stanu implementacji znajduje się w sekcji 13; historyczne obserwacje i ograniczenia pozostają kontekstem, a nie aktualnym audytem wszystkich plików.
+
+## 13. Weryfikacja implementacji na `main` — 2026-12-18
+
+Zakres tej aktualizacji jest celowo ograniczony do aktualnych plików `RouterCore.kt` i `RouterInterfaceManager.kt` oraz modelu testowanego w `RouterCoreTest.kt`. Nie jest to ponowny pełny audyt wszystkich usług sieciowych wymienionych w sekcji 2.
+
+### 13.1 Co jest już zaimplementowane
+
+- `RouterCore.API_VERSION = 1` i niezależny od Android Framework model domenowy.
+- Osobne modele `PhysicalSource`, `AndroidNetwork` i `KernelInterface`; powiązania przechowują identyfikatory opcjonalne, strefę i poziom pewności.
+- `RouterInterfaceManager.snapshot()` jest adapterem obserwacyjnym: odczytuje dostępne obiekty `ConnectivityManager` (sieci, capabilities, `LinkProperties`), interfejsy `java.net.NetworkInterface`, adresy, trasy, DNS oraz — gdy platforma udostępnia API — liczniki interfejsów.
+- Model uwzględnia metadane sprzętu komórkowego i Wi-Fi, subskrypcje bez utrwalania identyfikatorów subskrypcji/SIM, inventory tetheringu oraz stan uprawnienia lokalnej sieci.
+- Powiązanie Android Network ↔ netdev jest tworzone na podstawie jawnej nazwy interfejsu. Interfejsy tetheringu mogą zostać oznaczone jako `DOWNLINK`; brak dowodu mapowania pozostaje `UNKNOWN`. Kod nie wyprowadza SIM z nazwy `rmnet*` ani roli WAN z nazwy interfejsu.
+- Dostępność jest raportowana osobno dla operacji. Bieżący adapter oznacza `routes.apply`, `firewall.rules.apply`, `nat.configure` i `forwarding.configure` jako niedostępne; nie wykonuje tych zmian.
+
+### 13.2 Granice obecnej implementacji
+
+- Jest to warstwa inventory/obserwacji, a nie działający silnik routingu, NAT, failover ani firewall pakietowego.
+- `Zone.UPLINK` nie jest automatycznie przypisywane na podstawie samego transportu komórkowego lub aktywności sieci. Nieznane relacje pozostają nieznane.
+- Tethering inventory zależy od publicznego API i wersji Androida; brak danych lub timeout nie może być interpretowany jako brak fizycznego interfejsu.
+- Odczyty telephony/subscription i części danych Wi-Fi zależą od wersji platformy, funkcji urządzenia i uprawnień. `UNKNOWN`/`UNAVAILABLE` jest prawidłowym wynikiem.
+- Model możliwości adaptera nie oznacza, że operacja jest dostępna na danym urządzeniu. W szczególności nie należy prezentować kontrolek zapisu, dopóki adapter wykonujący i weryfikujący operację nie istnieje.
+- Ta aktualizacja nie potwierdza wdrożenia wspólnego Event Service, routingu między WAN/LAN, sterowania SIM, USB NAS ani zarządzania klientami hotspotu.
+
+### 13.3 Testy i pliki będące punktem odniesienia
+
+- `app/src/main/java/dev/homedroid/RouterCore.kt`
+- `app/src/main/java/dev/homedroid/RouterInterfaceManager.kt`
+- `app/src/test/java/dev/homedroid/RouterCoreTest.kt`
+
+`RouterCoreTest.kt` sprawdza m.in. rozdzielenie modeli źródła fizycznego/sieci/netdev, rozdzielenie logicznych modemów i aktywnych subskrypcji, wartości nieznane, integralność powiązań oraz raportowanie dostępności per operacja. Sama obecność testów modelu nie zastępuje testów na docelowym urządzeniu Android ani weryfikacji zachowania OEM.
+
+### 13.4 Aktualny wniosek
+
+Pierwszy etap read-only RouterCore/Interface Manager jest obecny w `main`. Następny audyt powinien weryfikować jego zachowanie na docelowym telefonie i kompletność ekspozycji w dashboardzie/API. Aktywne sterowanie trasami, NAT, forwardingiem i firewall pozostaje poza zakresem obecnego adaptera.
 
 ## 1. Wniosek wykonawczy
 
