@@ -271,10 +271,22 @@ class Mcp(
         "list_deployments" -> call("GET", "/api/deploys")
         "redeploy" -> call("POST", "/api/deploys/${a.getString("id")}/redeploy").let { "Redeploying ${a.getString("id")}; check list_deployments for progress" }
         "list_files" -> {
-            val root = a.optString("root")
-            if (root.isEmpty()) call("GET", "/api/files")
-            else if (McpCore.hiddenPath(root, a.optString("path"))) throw McpCore.ToolError("That path is hidden from assistants")
-            else McpCore.filterListing(root, call("GET", "/api/files/$root", mapOf("path" to a.optString("path"))))
+            val rootId = a.optString("root")
+            if (rootId.isEmpty()) call("GET", "/api/files")
+            else {
+                val root = files.roots().firstOrNull { it.id == rootId }
+                    ?: throw McpCore.ToolError("No location $rootId; see list_files")
+                val path = a.optString("path")
+                val resolved = files.resolve(root, path, follow = true)
+                    ?: throw McpCore.ToolError("That path is outside ${root.label}")
+                val resolvedPath = resolved.relativeTo(root.dir.canonicalFile).path
+                // A visible symlink can point to a hidden directory inside the same root.
+                // Check both the requested alias and the canonical target before listing it.
+                if (McpCore.hiddenPath(rootId, path, resolvedPath)) {
+                    throw McpCore.ToolError("That path is hidden from assistants")
+                }
+                McpCore.filterListing(rootId, call("GET", "/api/files/$rootId", mapOf("path" to path)))
+            }
         }
         "read_text_file" -> readText(a.getString("root"), a.getString("path"), a.optInt("maxBytes", 65536))
         "wake_on_lan" -> wake(a.getString("device"))
@@ -297,7 +309,7 @@ class Mcp(
         val f = files.resolve(root, path, follow = true) ?: throw McpCore.ToolError("That path is outside ${root.label}")
         if (!f.isFile) throw McpCore.ToolError("No file $path")
         // Dot-files in the SSH home hold keys and shell history; also checked after links are followed.
-        if (McpCore.hiddenPath(root.id, path) || McpCore.hiddenPath(root.id, f.relativeTo(root.dir.canonicalFile).path))
+        if (McpCore.hiddenPath(root.id, path, f.relativeTo(root.dir.canonicalFile).path))
             throw McpCore.ToolError("That file is hidden from assistants")
         val bytes = f.inputStream().use { input ->
             val buf = ByteArray(minOf(max.toLong(), f.length()).toInt())
