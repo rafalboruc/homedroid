@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       mcp_url:
-        description: "Full MCP endpoint URL reachable from the hars-imedia runner; enter the current host or IP. No default is assumed."
+        description: "Full MCP endpoint URL reachable from the hars-imedia runner; host must be allowlisted in MCP_ALLOWED_HOSTS."
         required: true
         type: string
 
@@ -24,6 +24,7 @@ jobs:
         env:
           MCP_URL: ${{ inputs.mcp_url }}
           MCP_TOKEN: ${{ secrets.HOMEDROID_MCP_TOKEN }}
+          MCP_ALLOWED_HOSTS: ${{ vars.MCP_ALLOWED_HOSTS }}
           REPORT_DIR: artifacts/hars-acceptance
         run: |
           set -euo pipefail
@@ -32,7 +33,12 @@ jobs:
             echo "::error::HOMEDROID_MCP_TOKEN secret is missing"
             exit 1
           fi
-          python3 -m py_compile tools/hars_mcp_acceptance.py
+          if [[ -z "${MCP_ALLOWED_HOSTS}" ]]; then
+            echo "::error::Repository variable MCP_ALLOWED_HOSTS is missing"
+            exit 1
+          fi
+          python3 -m py_compile tools/hars_mcp_acceptance.py tests/test_hars_mcp_acceptance.py
+          python3 -m unittest discover -s tests -p 'test_hars_mcp_acceptance.py' -v
           python3 tools/hars_mcp_acceptance.py
 
       - name: Upload JSON and Markdown acceptance reports
