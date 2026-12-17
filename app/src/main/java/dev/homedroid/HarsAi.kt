@@ -495,22 +495,52 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
             .put("pending", mcp.pendingAgentActions()))
     }
 
+    @Volatile private var externalCatalogError: String? = null
+    @Volatile private var externalCatalogCount: Int = 0
+    @Volatile private var externalCatalogCheckedAt: Long = 0L
+
+    private fun gatewayStatusTool(): McpCore.Tool = McpCore.Tool(
+        "hars_gateway_status",
+        "HARS MCP gateway status",
+        "Reports whether the Android HARS gateway can reach Fedora and load its current tool catalogue. Read-only diagnostic.",
+        JSONObject().put("type", "object").put("properties", JSONObject())
+            .put("additionalProperties", false),
+        write = false,
+    )
+
     /** Current Fedora-owned catalogue exposed through the authenticated HomeDroid MCP gateway. */
     fun externalMcpTools(): List<McpCore.Tool> {
         if (!prefs.getBoolean("hars_tools_enabled", true)) return emptyList()
         val host = prefs.getString("host", "").orEmpty()
-        if (host.isBlank()) throw McpCore.ToolError("Configure the HARS-LAB host (IP address or DNS name) or turn off HARS commands")
         val token = secrets.get("android_ai_token").orEmpty()
-        if (token.isBlank()) throw McpCore.ToolError("Configure the HARS-LAB Android AI token before exposing HARS tools")
         return try {
-            fetchFedoraTools(host, prefs.getInt("port", HarsLabCore.DEFAULT_PORT), token, androidDeviceId())
+            if (host.isBlank()) throw McpCore.ToolError("HARS-LAB host is not configured")
+            if (token.isBlank()) throw McpCore.ToolError("HARS-LAB Android AI token is not configured")
+            val tools = fetchFedoraTools(host, prefs.getInt("port", HarsLabCore.DEFAULT_PORT), token, androidDeviceId())
+            externalCatalogError = null
+            externalCatalogCount = tools.size
+            externalCatalogCheckedAt = System.currentTimeMillis()
+            tools + gatewayStatusTool()
         } catch (e: Exception) {
-            throw McpCore.ToolError(e.message ?: "Could not load Fedora HARS tool catalogue")
+            externalCatalogError = (e.message ?: e.javaClass.simpleName).take(300)
+            externalCatalogCheckedAt = System.currentTimeMillis()
+            listOf(gatewayStatusTool())
         }
     }
 
+    private fun externalGatewayStatus(): String = JSONObject()
+        .put("enabled", prefs.getBoolean("hars_tools_enabled", true))
+        .put("hostConfigured", prefs.getString("host", "").orEmpty().isNotBlank())
+        .put("port", prefs.getInt("port", HarsLabCore.DEFAULT_PORT))
+        .put("catalogSource", "FEDORA")
+        .put("catalogTools", externalCatalogCount)
+        .put("lastCheckedAt", externalCatalogCheckedAt)
+        .put("lastError", externalCatalogError ?: JSONObject.NULL)
+        .toString()
+
     /** Re-check the current Fedora catalogue before forwarding an MCP invocation. */
     fun runExternalMcpTool(name: String, args: JSONObject, client: String): String {
+        if (name == "hars_gateway_status") return externalGatewayStatus()
         if (!prefs.getBoolean("hars_tools_enabled", true)) throw McpCore.ToolError("HARS commands are disabled in HARS AI settings")
         val host = prefs.getString("host", "").orEmpty()
         if (host.isBlank()) throw McpCore.ToolError("Configure the HARS-LAB host (IP address or DNS name)")
