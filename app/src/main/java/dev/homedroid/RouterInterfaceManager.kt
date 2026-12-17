@@ -268,7 +268,9 @@ class RouterInterfaceManager(context: Context) {
             }.getOrNull()
         } else null
 
-        val activeDataSubId = if (hasPhoneStatePermission()) {
+        val activeDataSubId = if (
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && hasPhoneStatePermission()
+        ) {
             runCatching { SubscriptionManager.getActiveDataSubscriptionId() }
                 .getOrDefault(SubscriptionManager.INVALID_SUBSCRIPTION_ID)
         } else SubscriptionManager.INVALID_SUBSCRIPTION_ID
@@ -541,7 +543,10 @@ class RouterInterfaceManager(context: Context) {
                                         band = bandName,
                                         mode = modeName,
                                         frequencyMhz = channel.frequencyMhz,
-                                        channelWidthCode = channel.channelWidth,
+                                        // WifiAvailableChannel.getChannelWidth() was added in API 36.
+                                        channelWidthCode = if (Build.VERSION.SDK_INT >= 36) {
+                                            channel.channelWidth
+                                        } else null,
                                     )
                                 )
                             }
