@@ -130,6 +130,26 @@ Panel WWW jest interfejsem administracyjnym do bramy, więc nie może być wysta
 
 Otwórz `index.html` obok tego pliku. Zawiera wyłącznie przykładowe dane i lokalne przełączanie zakładek; nie zmienia ustawień Androida ani reguł sieciowych.
 
+## USB, urządzenia zewnętrzne i usługi plikowe
+
+Zakres Routera obejmuje również **USB & Device Management** oraz **Storage & File Services**: wykrywanie urządzeń USB, pendrive'ów i dysków, rozpoznawanie trybu host/peripheral, inwentaryzację woluminów, integrację z istniejącym File Managerem i usługami transferu, a docelowo także telefon jako NAS oraz hub przesyłania plików do klientów sieciowych.
+
+Nie budujemy drugiego File Managera ani kolejnego serwera plików. Router ma integrować istniejące elementy HomeDroid (Storage, FileBrowser, SSH/SFTP, FileX/WebDAV, Direct Share, Cluster i moduły NAS), pokazywać ich stan i możliwości oraz orkiestrację udostępniać przez wspólny silnik. Tryby MTP/PTP, USB Mass Storage i USB networking są odrębnymi scenariuszami; nie zakładamy, że każdy telefon/NAS je obsługuje.
+
+Szczegółowy zakres, model danych, ograniczenia Androida, bezpieczeństwo i kolejność audytu opisuje [USB-DEVICE-STORAGE-FILE-SERVICES.md](USB-DEVICE-STORAGE-FILE-SERVICES.md). Najpierw read-only audit, potem capability matrix i testy na fizycznych urządzeniach — bez atrap kontrolek i bez operacji na nośnikach bez jawnej zgody.
+
+## Telephony Identifiers & Modem Mapping
+
+Wymagania i wstępna macierz dostępu do IMEI, IMSI, ICCID, numeru telefonu, subskrypcji i danych UICC opisane są w [TELEPHONY-IDENTIFIERS-AUDIT.md](TELEPHONY-IDENTIFIERS-AUDIT.md). Dokument rozdziela publiczne API, uprawnienia specjalne i ograniczenia aplikacji zwykłej. Na tym etapie nie dodajemy uprawnień ani kodu — najpierw test runtime bez ujawniania samych identyfikatorów.
+
+## SIM Inventory & SIM History
+
+Router rozdziela bieżący inwentarz fizycznych slotów, kart/UICC i aktywnych subskrypcji od historii wcześniej obserwowanych kart. Rekord bez aktualnego przypisania do slotu nie jest usuwany, ale nie wolno zgadywać jego poprzedniego slotu. `LAST_KNOWN_SLOT` wymaga wcześniejszej, potwierdzonej obserwacji zapisanej przez HomeDroid; w przeciwnym razie rekord pozostaje nieprzypisany. Szczegółowy model, statusy, lokalna historia, prywatność i plan audytu opisuje [SIM-INVENTORY-HISTORY.md](SIM-INVENTORY-HISTORY.md).
+
+## Android 17 / API 37
+
+Audyt wpływu Android 17 na dostęp do LAN, mDNS/SSDP, Wi-Fi i tethering znajduje się w `ANDROID-17-API37-AUDIT.md`. Dokument rozdziela obecny tryb `targetSdk=36` od migracji do `targetSdk=37`.
+
 ## 12. Doprecyzowanie architektury: Android jako centralny router
 
 Nadrzędny model produktu: **Android jest centralnym węzłem sieciowym HomeDroid**. Nie jest wyłącznie hostem aplikacji ani panelem do ustawień systemowych. HomeDroid Router ma inwentaryzować, monitorować i — w granicach potwierdzonych uprawnień — zarządzać przepływem ruchu przez telefon.
@@ -166,4 +186,3 @@ Root nie gwarantuje automatycznie kontroli nad modemem/basebandem, HAL, SELinux,
 ### Zasada projektowa
 
 Najpierw szeroki audyt źródeł danych i możliwości Androida, potem korelacja Android Network ↔ netdev ↔ źródło fizyczne, następnie ocena poziomu uprawnień i realnych operacji. Dopiero po tym powstają kontrolki. Interfejs ma pokazywać osobno stan sprzętu, stan sieci, stan routingu i poziom kontroli; nigdy nie udawać funkcji niedostępnej na danym urządzeniu.
-
