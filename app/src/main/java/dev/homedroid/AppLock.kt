@@ -90,8 +90,8 @@ object AppLock {
 
     /** Whether this phone has a fingerprint or face enrolled that the app can use. */
     fun biometricAvailable(ctx: Context): Boolean {
-        // The platform biometric APIs are available from Android 9 (API 28).
-        if (Build.VERSION.SDK_INT < 28) return false
+        // android.hardware.biometrics.BiometricManager was added in API 29.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return false
         val manager = ctx.getSystemService("biometric") as? BiometricManager ?: return false
         return if (Build.VERSION.SDK_INT >= 30) {
             manager.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK) == BiometricManager.BIOMETRIC_SUCCESS
