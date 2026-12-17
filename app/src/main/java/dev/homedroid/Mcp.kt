@@ -100,22 +100,21 @@ class Mcp(
     private fun server(client: String) = McpCore.Server(
         version(),
         tools = {
-            // Publish the full HomeDroid catalogue. Write tools are discoverable, but calls remain
-            // blocked below until the user explicitly enables "allow write" in MCP settings.
-            val core = McpCore.catalogueTools()
-            val coreNames = core.mapTo(HashSet()) { it.name }
-            val hars = runCatching { harsAiBridge?.externalMcpTools().orEmpty() }.getOrDefault(emptyList()).filterNot { it.name in coreNames }
-            core + hars
+            if (harsAiBridge?.androidSystemToolsEnabled() == true) McpCore.catalogueTools() else emptyList()
         },
         run = { tool, args ->
+            if (harsAiBridge?.androidSystemToolsEnabled() != true) {
+                throw McpCore.ToolError("Android system commands are disabled in HARS AI settings")
+            }
+            if (McpCore.TOOLS.none { it.name == tool.name }) {
+                throw McpCore.ToolError("Unknown HomeDroid system tool ${tool.name}")
+            }
             if (tool.requiresWritePermission && !cfg.mcpAllowWrite) {
                 val reason = "Write actions are disabled in MCP settings"
                 record(client, "mcp", tool.name, args, reason)
                 throw McpCore.ToolError(reason)
             }
-            if (McpCore.TOOLS.any { it.name == tool.name }) runTool(tool, args, client, "mcp")
-            else harsAiBridge?.runExternalMcpTool(tool.name, args, client)
-                ?: throw McpCore.ToolError("HARS AI bridge is not available")
+            runTool(tool, args, client, "mcp")
         },
         rejected = { name, args, why -> record(client, "mcp", name, args, why) },
     )
@@ -167,6 +166,9 @@ class Mcp(
             seg == listOf("agent", "pending") && r.method == "GET" ->
                 Response.json(JSONObject().put("pending", JSONArray().apply { pendingList().forEach { put(it.json()) } }))
             seg == listOf("agent", "approve") && r.method == "POST" -> {
+                if (harsAiBridge?.androidSystemToolsEnabled() != true) {
+                    return Response.error(403, "Android system commands are disabled in HARS AI settings")
+                }
                 val p = takePending(body.optString("id")) ?: return Response.error(404, "That action is gone; ask the agent again")
                 try {
                     Response.json(JSONObject().put("ok", true).put("id", p.id).put("name", p.tool.name)
@@ -187,14 +189,20 @@ class Mcp(
     private fun settings(): JSONObject {
         val port = cfg.dashboardPort
         val hosts = Device(ctx).ips.map { if (':' in it) "[$it]" else it }
+        val systemToolsEnabled = harsAiBridge?.androidSystemToolsEnabled() == true
         return JSONObject()
             .put("enabled", cfg.mcpEnabled)
             .put("allowWrite", cfg.mcpAllowWrite)
+            .put("androidToolsEnabled", systemToolsEnabled)
             .put("versions", JSONArray(McpCore.VERSIONS))
             .put("urls", JSONArray(hosts.map { "http://$it:$port/mcp" }))
             .put("sseUrls", JSONArray(hosts.map { "http://$it:$port/mcp/sse" }))
             .put("tailscaleUrl", if (cfg.tailscaleEnabled && cfg.tailscaleServe != "off") "https://${cfg.tailscaleHostname}.<your-tailnet>.ts.net/mcp" else JSONObject.NULL)
-            .put("tools", JSONArray().apply { McpCore.TOOLS.forEach { put(JSONObject().put("name", it.name).put("title", it.title).put("write", it.write)) } })
+            .put("tools", JSONArray().apply {
+                if (systemToolsEnabled) McpCore.catalogueTools().forEach {
+                    put(JSONObject().put("name", it.name).put("title", it.title).put("write", it.write))
+                }
+            })
     }
 
     // --- tools ------------------------------------------------------------------------------
@@ -363,7 +371,11 @@ class Mcp(
         val target = try { ai.target(model) } catch (e: IllegalArgumentException) {
             return Response.error(404, e.message ?: "Unknown model")
         } catch (e: IllegalStateException) { return Response.error(503, e.message ?: "The model isn't available") }
-        val messages = JSONArray().put(JSONObject().put("role", "system").put("content", AGENT_PROMPT))
+        val systemToolsEnabled = harsAiBridge?.androidSystemToolsEnabled() == true
+        val tools = if (systemToolsEnabled) McpCore.tools(cfg.mcpAllowWrite) else emptyList()
+        val systemPrompt = AGENT_PROMPT + if (systemToolsEnabled) "" else
+            " Android system commands are disabled in HARS AI settings; do not claim live phone access or call tools."
+        val messages = JSONArray().put(JSONObject().put("role", "system").put("content", systemPrompt))
         body.optJSONArray("history")?.let { h ->
             for (i in maxOf(0, h.length() - 20) until h.length()) {
                 val m = h.optJSONObject(i) ?: continue
@@ -373,15 +385,26 @@ class Mcp(
             }
         }
         messages.put(JSONObject().put("role", "user").put("content", message))
-        val tools = McpCore.tools(cfg.mcpAllowWrite)
         val out = try {
             McpCore.agent(messages, tools,
                 complete = { msgs ->
-                    ai.complete(target, JSONObject().put("messages", msgs).put("tools", McpCore.openAiTools(tools))
-                        .put("tool_choice", "auto").put("stream", false).put("max_tokens", 800).put("temperature", 0.2))
+                    val request = JSONObject().put("messages", msgs)
+                        .put("stream", false).put("max_tokens", 800).put("temperature", 0.2)
+                    if (tools.isNotEmpty()) request.put("tools", McpCore.openAiTools(tools)).put("tool_choice", "auto")
+                    ai.complete(target, request)
                 },
-                execute = { tool, args -> runTool(tool, args, remote, "agent") },
-                queue = { tool, args -> addPending(tool, args) },
+                execute = { tool, args ->
+                    if (harsAiBridge?.androidSystemToolsEnabled() != true) {
+                        throw McpCore.ToolError("Android system commands are disabled in HARS AI settings")
+                    }
+                    runTool(tool, args, remote, "agent")
+                },
+                queue = { tool, args ->
+                    if (harsAiBridge?.androidSystemToolsEnabled() != true) {
+                        throw McpCore.ToolError("Android system commands are disabled in HARS AI settings")
+                    }
+                    addPending(tool, args)
+                },
             )
         } catch (e: Exception) {
             return Response.error(502, e.message ?: "The model failed")
