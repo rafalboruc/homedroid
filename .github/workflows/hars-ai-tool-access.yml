@@ -4,10 +4,7 @@ name: HARS AI tool access
 on:
   push:
     branches:
-      - feature/hars-ai-dual-tool-access
-      - feature/mcp-publish-full-tool-catalog
-      - feature/mcp-system-tools-only-policy
-      - feature/hars-ai-chat-operations-log
+      - main
     paths:
       - ".github/workflows/hars-ai-tool-access.yml"
       - "app/src/main/java/dev/homedroid/HarsAi.kt"
@@ -17,9 +14,7 @@ on:
       - "app/src/test/**"
   pull_request:
     branches:
-      - feature/homedroid-ai-hars-node-1.3.0
-      - feature/hars-ai-dual-tool-access
-      - feature/mcp-publish-full-tool-catalog
+      - main
     paths:
       - ".github/workflows/hars-ai-tool-access.yml"
       - "app/src/main/java/dev/homedroid/HarsAi.kt"
