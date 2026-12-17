@@ -1,6 +1,6 @@
 # HomeDroid Router — centrum dowodzenia siecią
 
-> Status: koncepcja architektury i UX. Dokument nie opisuje jeszcze działającego router engine ani nie deklaruje możliwości, których nie potwierdzono na docelowym urządzeniu.
+> Status: docelowa architektura i UX, nie opis kompletnego Router Engine. Na `main` istnieje już pierwszy read-only etap `RouterCore` / `RouterInterfaceManager`; nie oznacza to jeszcze routingu, NAT, failover ani sterowania firewall. Aktualny, ograniczony stan implementacji i jego ograniczenia opisuje [sekcja 13 audytu](AUDIT.md#13-weryfikacja-implementacji-na-main--2026-12-18).
 
 ## Cel produktu
 
