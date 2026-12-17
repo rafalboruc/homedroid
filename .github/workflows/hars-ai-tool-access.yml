@@ -79,8 +79,8 @@ jobs:
               "HARS host accepts IP and DNS addresses": "fun isValidHost(host: String)" in Path("app/src/main/java/dev/homedroid/HarsLabCore.kt").read_text(),
               "HARS status requests force a tool call": "requiresLiveHarsTool" in hars and '|| requiresLiveHarsTool' in hars,
               "Complete HomeDroid catalogue is available to MCP": "fun catalogueTools(): List<Tool> = TOOLS" in core and "val core = McpCore.catalogueTools()" in mcp,
-              "MCP enforces allowWrite when a write tool is called": "if (tool.write && !cfg.mcpAllowWrite)" in mcp,
-              "HARS side-effect tools are classified as gated writes": "write = hasSideEffects" in Path("app/src/main/java/dev/homedroid/HarsLabCore.kt").read_text() and "destructiveHint = false" in Path("app/src/main/java/dev/homedroid/HarsLabCore.kt").read_text(),
+              "MCP enforces allowWrite when a write tool is called": "if (tool.requiresWritePermission && !cfg.mcpAllowWrite)" in mcp,
+              "HARS side-effect tools are classified as gated writes": "requiresWritePermission = hasSideEffects" in Path("app/src/main/java/dev/homedroid/HarsLabCore.kt").read_text() and "destructiveHint = false" in Path("app/src/main/java/dev/homedroid/HarsLabCore.kt").read_text(),
           }
 
           for label, passed in checks.items():
