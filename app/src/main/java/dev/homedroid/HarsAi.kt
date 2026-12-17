@@ -335,9 +335,15 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
         .put("toolCatalogSource", "FEDORA")
         .put("tools", JSONArray())
 
+    /** Shared policy switch for the HomeDroid MCP server and its dashboard agent. */
+    fun androidSystemToolsEnabled(): Boolean = prefs.getBoolean("android_tools_enabled", false)
+
     private fun saveSettings(body: JSONObject): Response {
-        val host = body.optString("host").trim()
-        val port = body.optInt("port", HarsLabCore.DEFAULT_PORT)
+        // Toggle-only updates must preserve the configured Fedora endpoint.
+        val host = if (body.has("host")) body.optString("host").trim()
+            else prefs.getString("host", "").orEmpty()
+        val port = if (body.has("port")) body.optInt("port", HarsLabCore.DEFAULT_PORT)
+            else prefs.getInt("port", HarsLabCore.DEFAULT_PORT)
         val token = body.optString("token").trim()
         val clearToken = body.optBoolean("clearToken")
         for (key in listOf("harsToolsEnabled", "androidToolsEnabled")) {
@@ -350,10 +356,12 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
             try { HarsLabCore.endpoint(host, port, HarsLabCore.STATUS_PATH) }
             catch (e: IllegalArgumentException) { return Response.error(400, e.message ?: "Invalid HARS-LAB address") }
         } else if (port !in 1..65535) return Response.error(400, "HARS-LAB port must be between 1 and 65535")
-        val editor = prefs.edit().putString("host", host).putInt("port", port)
+        val editor = prefs.edit()
+        if (body.has("host")) editor.putString("host", host)
+        if (body.has("port")) editor.putInt("port", port)
         if (body.has("harsToolsEnabled")) editor.putBoolean("hars_tools_enabled", body.getBoolean("harsToolsEnabled"))
         if (body.has("androidToolsEnabled")) editor.putBoolean("android_tools_enabled", body.getBoolean("androidToolsEnabled"))
-        editor.apply()
+        check(editor.commit()) { "Could not persist HARS AI settings" }
         when {
             clearToken -> secrets.remove("android_ai_token")
             token.isNotEmpty() -> secrets.put("android_ai_token", token)
@@ -375,7 +383,7 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
         val message = body.optString("message").trim()
         if (message.isEmpty() || message.length > 8000) return Response.error(400, "Write a message (up to 8000 characters)")
         val harsEnabled = prefs.getBoolean("hars_tools_enabled", true)
-        val androidEnabled = prefs.getBoolean("android_tools_enabled", false)
+        val androidEnabled = androidSystemToolsEnabled()
         val models = ai.models()
         val model = body.optString("model").ifEmpty { if (models.length() > 0) models.getJSONObject(0).getString("id") else "" }
         if (model.isEmpty()) return Response.error(409, "Set up a model in AI first: one on this phone or a cloud service")
@@ -458,6 +466,9 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
                 },
                 execute = { tool, args ->
                     if (tool.name.startsWith("android_")) {
+                        if (!androidSystemToolsEnabled()) {
+                            throw McpCore.ToolError("Android system commands are disabled in HARS AI settings")
+                        }
                         mcp.runHarsAgentTool(tool, args, remote)
                     } else {
                         val requested = args.optString("node").ifBlank { args.optString("participant") }.uppercase()
@@ -486,8 +497,12 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
                     }
                 },
                 queue = { tool, args ->
-                    if (tool.name.startsWith("android_")) mcp.queueHarsAgentTool(tool, args)
-                    else throw McpCore.ToolError("HARS AI does not queue physical actions; run only named diagnostics through Fedora's constrained test engine")
+                    if (tool.name.startsWith("android_")) {
+                        if (!androidSystemToolsEnabled()) {
+                            throw McpCore.ToolError("Android system commands are disabled in HARS AI settings")
+                        }
+                        mcp.queueHarsAgentTool(tool, args)
+                    } else throw McpCore.ToolError("HARS AI does not queue physical actions; run only named diagnostics through Fedora's constrained test engine")
                 },
             )
         } catch (e: Exception) {
