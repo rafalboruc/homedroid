@@ -14,10 +14,9 @@ import java.util.UUID
  * HARS-only assistant surface. Fedora owns the HARS tool catalog, schemas, validation and execution;
  * Android fetches that catalog and acts only as the local-model tool client.
  *
- * Observation tools read fixed HARS-LAB paths with GET. A single constrained diagnostic MCP
- * tools may POST named tests or bounded sequences to Fedora's diagnostic engine; Android never constructs raw
- * HARS LINK frames or directly transmits CAN/Wi-Fi. Fedora enforces the test policy and currently
- * exposes no physical actuator control. Heartbeat and text-task endpoints remain separate.
+ * The model receives only the current tool definitions published by Fedora. Android forwards each
+ * signed invocation; Fedora validates and executes it. Android never constructs raw HARS LINK frames,
+ * directly transmits CAN/Wi-Fi or owns a duplicate HARS tool implementation.
  */
 class HarsAi(private val ctx: Context, private val ai: Ai) {
     private val prefs = ctx.getSharedPreferences("hars_ai", Context.MODE_PRIVATE)
@@ -171,7 +170,7 @@ class HarsAi(private val ctx: Context, private val ai: Ai) {
 
     /**
      * Claims one text-only MONITOR task and answers with the already-running local model.
-     * It never falls back to a cloud provider; only the read-only NODE tools are exposed.
+     * It never falls back to a cloud provider; only the authenticated Fedora allowlist is exposed.
      */
     private fun pollAndroidAiTask() {
         val host = prefs.getString("host", "").orEmpty()
