@@ -149,3 +149,40 @@ Router rozdziela bieżący inwentarz fizycznych slotów, kart/UICC i aktywnych s
 ## Android 17 / API 37
 
 Audyt wpływu Android 17 na dostęp do LAN, mDNS/SSDP, Wi-Fi i tethering znajduje się w `ANDROID-17-API37-AUDIT.md`. Dokument rozdziela obecny tryb `targetSdk=36` od migracji do `targetSdk=37`.
+
+## 12. Doprecyzowanie architektury: Android jako centralny router
+
+Nadrzędny model produktu: **Android jest centralnym węzłem sieciowym HomeDroid**. Nie jest wyłącznie hostem aplikacji ani panelem do ustawień systemowych. HomeDroid Router ma inwentaryzować, monitorować i — w granicach potwierdzonych uprawnień — zarządzać przepływem ruchu przez telefon.
+
+### Dwa modemy LTE jako wejścia WAN
+
+- Docelowo dwa logiczne tory/modemy LTE są traktowane jako niezależne źródła WAN: `CELLULAR_1` i `CELLULAR_2`.
+- Fizyczny slot SIM, karta/subskrypcja, modem/phoneId, obiekt Android `Network` i kernelowy netdev są osobnymi obiektami. Powiązanie między nimi musi wynikać z obserwacji, a nie z numeru `subId` lub nazwy `rmnet*`.
+- Router ma wykrywać stan każdej kieszeni/slotu SIM (m.in. ABSENT, LOADED/READY), stan subskrypcji, rejestrację sieci, dostępność transmisji danych oraz rzeczywisty interfejs.
+- Brak karty SIM w slocie nie oznacza awarii modemu. Analogicznie obecność rekordu subskrypcji w bazie nie oznacza, że karta jest obecna lub aktywna.
+- Priorytet WAN, wybór aktywnego źródła, failover i ewentualne rozdzielanie ruchu są funkcjami docelowymi, ale tylko wtedy, gdy potwierdzą je API, firmware, kernel i uprawnienia urządzenia. Nie zakładamy automatycznie agregacji/przyspieszania dwóch łączy.
+
+### Interfejsy wyjściowe i przekazywanie ruchu
+
+HomeDroid ma docelowo zarządzać udostępnianiem łączności z WAN przez dostępne interfejsy:
+- **Wi-Fi** — hotspot/AP, tethering i obsługa klientów;
+- **Bluetooth** — tethering/PAN, jeśli wspiera go urządzenie i system;
+- **USB** — USB tethering/network gadget (np. RNDIS/NCM, zależnie od urządzenia), a niezależnie od tego USB host/peripheral i wykrywanie podłączonych urządzeń.
+
+USB obejmuje również scenariusze urządzeń pamięci masowej i telefonów: wykrywanie pendrive'ów/dysków, dostęp do udostępnionych zasobów i transfer plików. Docelowo telefon może działać jako magazyn/NAS lub pośrednik plikowy dla innych urządzeń, o ile pozwolą na to tryb USB, sterowniki, system plików i uprawnienia. Funkcje te są odrębne od routingu IP i nie mogą być prezentowane jako jego część.
+
+### Płaszczyzna sterowania i docelowy root
+
+Android pozostaje centralnym systemem wykonawczym. RouterCore zarządza topologią HOST/WAN/LAN, politykami, wyborem uplinku, forwardingiem i zdarzeniami. WWW na komputerze jest głównym stanowiskiem administracyjnym, a aplikacja Android pozostaje równoległym, bezpośrednim panelem.
+
+Docelowym środowiskiem pełnej kontroli jest urządzenie z rootem lub odpowiednią integracją systemową. Rozwój jest etapowy:
+1. audyt i monitoring read-only bez roota;
+2. operacje dostępne przez publiczne API Androida i jawne zgody użytkownika;
+3. integracje uprzywilejowane/systemowe;
+4. adapter ROOT dla operacji potwierdzonych na konkretnym urządzeniu.
+
+Root nie gwarantuje automatycznie kontroli nad modemem/basebandem, HAL, SELinux, tetheringiem ani sterownikami. Capabilities są wykrywane per operacja, a nie deklarowane globalnym przełącznikiem `root=true`.
+
+### Zasada projektowa
+
+Najpierw szeroki audyt źródeł danych i możliwości Androida, potem korelacja Android Network ↔ netdev ↔ źródło fizyczne, następnie ocena poziomu uprawnień i realnych operacji. Dopiero po tym powstają kontrolki. Interfejs ma pokazywać osobno stan sprzętu, stan sieci, stan routingu i poziom kontroli; nigdy nie udawać funkcji niedostępnej na danym urządzeniu.
