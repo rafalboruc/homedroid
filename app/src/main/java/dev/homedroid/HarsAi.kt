@@ -205,14 +205,25 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
             val requiredNodes = setOf("SORTOWNIK", "ZASYP").filter { node ->
                 Regex("\\b$node\\b", RegexOption.IGNORE_CASE).containsMatchIn(prompt)
             }.toSet()
-            val diagnosticRequested = Regex("(test|przetest|diagnostyk|sprawdź|sprawdz|uruchom|choink)",
-                RegexOption.IGNORE_CASE).containsMatchIn(prompt) &&
+            val allowDiagnosticTools = mcp.agentWriteAllowed()
+            val diagnosticRequested = allowDiagnosticTools &&
+                Regex("(test|przetest|diagnostyk|sprawdź|sprawdz|uruchom|choink)",
+                    RegexOption.IGNORE_CASE).containsMatchIn(prompt) &&
                 (requiredNodes.isNotEmpty() || Regex("(FEDORA|wszystk|all|choink)", RegexOption.IGNORE_CASE).containsMatchIn(prompt))
-            val tools = fetchFedoraTools(host, prefs.getInt("port", HarsLabCore.DEFAULT_PORT), token, deviceId)
+            val tools = HarsLabCore.taskTools(
+                fetchFedoraTools(host, prefs.getInt("port", HarsLabCore.DEFAULT_PORT), token, deviceId),
+                allowDiagnosticTools,
+            )
             val successfulNodeReads = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+            val diagnosticPolicy = if (allowDiagnosticTools) {
+                "Diagnostics may be run only when explicitly requested; they generate constrained CAN/Wi-Fi network traffic."
+            } else {
+                "Diagnostics are disabled because MCP Allow changes is off. Never call run_diagnostic or run_diagnostic_sequence; use read-only observation tools only."
+            }
             val messages = JSONArray()
                 .put(JSONObject().put("role", "system").put("content", AGENT_PROMPT +
-                    " You are answering a queued HARS task. The tool catalog and execution are owned by Fedora; use get_node_status/get_node_reading for observations and run_diagnostic/run_diagnostic_sequence for tests. " +
+                    " You are answering a queued HARS task. The tool catalog and execution are owned by Fedora; use get_node_status/get_node_reading for observations. " +
+                    diagnosticPolicy + " " +
                     "When the task names SORTOWNIK or ZASYP, use that exact NODE name; never substitute another NODE. " +
                     "If the task asks about FEDORA, do not present a NODE as FEDORA."))
                 .put(JSONObject().put("role", "user").put("content", prompt))
@@ -241,6 +252,8 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
                                 "Task names ${requiredNodes.joinToString()} but sequence target $targetNode is not allowed")
                         }
                     }
+                    // The setting can change after the catalogue is fetched; enforce it again at execution time.
+                    HarsLabCore.requireTaskToolPermission(tool, mcp.agentWriteAllowed())
                     val result = callFedoraTool(host, prefs.getInt("port", HarsLabCore.DEFAULT_PORT), token, deviceId, tool, args, "ANDROID_AI_TASK")
                     if (tool.name in setOf("get_node_status", "get_node_reading")) successfulNodeReads.add(requested)
                     if (tool.name == "run_diagnostic") {
