@@ -163,7 +163,26 @@ jobs:
           by_name = {item.get("name"): item for item in tools}
           print("MCP tools/list returned", len(tools), "tools")
           for name in sorted(by_name):
-              print("TOOL:", name)
+              annotations = by_name[name].get("annotations", {})
+              access = "write-gated" if annotations.get("readOnlyHint") is False else "read-only"
+              print("TOOL:", name, access)
+
+          # Discover all write-capable APIs without invoking them.
+          for name in ("restart_service", "redeploy", "wake_on_lan"):
+              item = by_name.get(name)
+              if item is None:
+                  raise RuntimeError("Missing discoverable HomeDroid write tool: " + name)
+              annotations = item.get("annotations", {})
+              if annotations.get("readOnlyHint") is not False or annotations.get("destructiveHint") is not True:
+                  raise RuntimeError("HomeDroid write tool has incorrect annotations: " + name)
+          for name in ("run_diagnostic", "run_diagnostic_sequence"):
+              item = by_name.get(name)
+              if item is None:
+                  raise RuntimeError("Missing discoverable HARS diagnostic tool: " + name)
+              annotations = item.get("annotations", {})
+              if annotations.get("readOnlyHint") is not False:
+                  raise RuntimeError("HARS diagnostic tool must be marked non-read-only: " + name)
+          print("PASS: all HomeDroid and HARS write/side-effect tools are discoverable; none were invoked.")
 
           for name in ("get_status", "list_services", "network_info"):
               if name not in by_name:
