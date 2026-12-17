@@ -134,6 +134,27 @@ object HarsLabCore {
         }
     }
 
+    /**
+     * Enforces at most one live observation call per NODE in one HARS AI request.
+     * A failed attempt still consumes the allowance: the model must report the failure,
+     * not retry through a second observation endpoint or tool.
+     */
+    class NodeObservationGuard {
+        private val attemptedNodes = HashSet<String>()
+
+        @Synchronized fun claim(toolName: String, node: String): Boolean {
+            if (toolName != "get_node_status" && toolName != "get_node_reading") return true
+            val normalized = node.trim().uppercase()
+            val targets = when (normalized) {
+                "ALL" -> setOf("SORTOWNIK", "ZASYP")
+                else -> if (HarsLabCore.isNode(normalized)) setOf(normalized) else return false
+            }
+            if (targets.any { it in attemptedNodes }) return false
+            attemptedNodes.addAll(targets)
+            return true
+        }
+    }
+
     /** Convert the authenticated Fedora catalog into the Android model's function definitions. */
     fun parseToolCatalog(json: JSONObject): List<McpCore.Tool> {
         require(json.optBoolean("ok")) { "Fedora did not return an AI tool catalog" }

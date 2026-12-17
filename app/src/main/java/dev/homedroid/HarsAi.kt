@@ -215,6 +215,7 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
                 allowDiagnosticTools,
             )
             val successfulNodeReads = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+            val observationGuard = HarsLabCore.NodeObservationGuard()
             val diagnosticPolicy = if (allowDiagnosticTools) {
                 "Diagnostics may be run only when explicitly requested; they generate constrained CAN/Wi-Fi network traffic."
             } else {
@@ -225,6 +226,7 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
                     " You are answering a queued HARS task. The tool catalog and execution are owned by Fedora; use get_node_status/get_node_reading for observations. " +
                     diagnosticPolicy + " " +
                     "When the task names SORTOWNIK or ZASYP, use that exact NODE name; never substitute another NODE. " +
+                    "Make at most one observation tool call total per NODE in this task. Never retry a NODE with the same or another observation tool after a result or error; report unavailable instead. " +
                     "If the task asks about FEDORA, do not present a NODE as FEDORA."))
                 .put(JSONObject().put("role", "user").put("content", prompt))
             answer = McpCore.agent(
@@ -240,6 +242,9 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
                     if (requiredNodes.isNotEmpty() && tool.name !in setOf("list_nodes", "get_diagnostic_catalog", "run_diagnostic_sequence") &&
                         requested != "ALL" && requested !in requiredNodes) {
                         throw McpCore.ToolError("Task names ${requiredNodes.joinToString()} but requested NODE was $requested")
+                    }
+                    if (!observationGuard.claim(tool.name, requested)) {
+                        throw McpCore.ToolError("Only one observation call is allowed for NODE $requested in this task; report the first result or error without retrying")
                     }
                     if (tool.name == "run_diagnostic_sequence" && requiredNodes.isNotEmpty()) {
                         val steps = args.optJSONArray("steps")
@@ -434,6 +439,7 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
             if (harsEnabled) append(
                 "HARS-LAB owns HARS tool names, schemas, validation and execution. There is no preloaded HARS snapshot; do not ask for a full status JSON. " +
                 "For one NODE use get_node_status or exactly one get_node_reading; for a test use run_diagnostic; for an ordered test suite use run_diagnostic_sequence. " +
+                "Make at most one observation tool call total per NODE in this request. Never retry a NODE with the same or another observation tool after a result or error; report unavailable instead. " +
                 "Use the narrowest Fedora tool, do not invent values, and state clearly when a requested reading is unavailable. " +
                 "For diagnostics use only the explicitly requested diagnostic tool; never construct raw CAN/Wi-Fi frames or send HARS LINK commands directly. " +
                 "Relay PASS, FAIL, TIMEOUT, PARTIAL, BLOCKED or UNEXPECTED_ACK honestly. Distinguish MOCK from LIVE and observed packets from physical actuation. "
@@ -467,6 +473,7 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
         val requiresLiveHarsTool = harsEnabled && tools.any { !it.name.startsWith("android_") } &&
             Regex("(hars|node|sortownik|zasyp|status|stan|odczyt|pomiar|tof|can|wifi|sprawdź|sprawdz|test|diagnostyk|narzędzi|narzedzi)",
                 RegexOption.IGNORE_CASE).containsMatchIn(message)
+        val observationGuard = HarsLabCore.NodeObservationGuard()
         val out = try {
             McpCore.agent(
                 messages, tools,
@@ -493,6 +500,9 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
                             requested != "ALL" && requested !in requiredNodes) {
                             throw McpCore.ToolError("User explicitly requested " + requiredNodes.joinToString() +
                                 "; tool target " + requested + " is not allowed")
+                        }
+                        if (!observationGuard.claim(tool.name, requested)) {
+                            throw McpCore.ToolError("Only one observation call is allowed for NODE $requested in a single HARS AI request; report the first result or error without retrying")
                         }
                         if (tool.name == "run_diagnostic_sequence" && requiredNodes.isNotEmpty()) {
                             val steps = args.optJSONArray("steps")
