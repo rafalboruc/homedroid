@@ -102,7 +102,7 @@ class Mcp(
         tools = {
             val core = McpCore.tools(cfg.mcpAllowWrite)
             val coreNames = core.mapTo(HashSet()) { it.name }
-            val hars = harsAiBridge?.externalMcpTools().orEmpty().filterNot { it.name in coreNames }
+            val hars = runCatching { harsAiBridge?.externalMcpTools().orEmpty() }.getOrDefault(emptyList()).filterNot { it.name in coreNames }
             core + hars
         },
         run = { tool, args ->
