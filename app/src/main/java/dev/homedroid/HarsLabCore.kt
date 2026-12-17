@@ -65,28 +65,28 @@ object HarsLabCore {
 
     /** Constrained diagnostic POST; separate from the GET-only observation allowlist. */
     fun diagnosticEndpoint(host: String, port: Int): String {
-        require(isPrivateIpv4(host)) { "Use a private IPv4 address for the HARS-LAB host" }
+        require(isValidHost(host)) { "Enter a valid HARS-LAB IP address or DNS hostname" }
         require(port in 1..65535) { "HARS-LAB port must be between 1 and 65535" }
         return "http://${urlHost(host)}:$port/api/diagnostics/run"
     }
 
     /** Bounded multi-step diagnostic POST; separate from the GET-only observation allowlist. */
     fun diagnosticSequenceEndpoint(host: String, port: Int): String {
-        require(isPrivateIpv4(host)) { "Use a private IPv4 address for the HARS-LAB host" }
+        require(isValidHost(host)) { "Enter a valid HARS-LAB IP address or DNS hostname" }
         require(port in 1..65535) { "HARS-LAB port must be between 1 and 65535" }
         return "http://${urlHost(host)}:$port/api/diagnostics/sequence"
     }
 
     /** Separate POST endpoint; never add it to the AI observer's GET-only allowlist. */
     fun heartbeatEndpoint(host: String, port: Int): String {
-        require(isPrivateIpv4(host)) { "Use a private IPv4 address for the HARS-LAB host" }
+        require(isValidHost(host)) { "Enter a valid HARS-LAB IP address or DNS hostname" }
         require(port in 1..65535) { "HARS-LAB port must be between 1 and 65535" }
         return "http://${urlHost(host)}:$port$ANDROID_AI_HEARTBEAT_PATH"
     }
 
 
     fun taskEndpoint(host: String, port: Int, path: String): String {
-        require(isPrivateIpv4(host)) { "Use a private IPv4 address for the HARS-LAB host" }
+        require(isValidHost(host)) { "Enter a valid HARS-LAB IP address or DNS hostname" }
         require(port in 1..65535) { "HARS-LAB port must be between 1 and 65535" }
         require(path in setOf(ANDROID_AI_TASK_CLAIM_PATH, ANDROID_AI_TASK_RESULT_PATH)) {
             "Unsupported HARS-LAB Android AI task endpoint"
@@ -95,12 +95,12 @@ object HarsLabCore {
     }
 
     fun toolEndpoint(host: String, port: Int, path: String): String {
-        require(isPrivateIpv4(host)) { "Use a private IPv4 address for the HARS-LAB host" }
+        require(isValidHost(host)) { "Enter a valid HARS-LAB IP address or DNS hostname" }
         require(port in 1..65535) { "HARS-LAB port must be between 1 and 65535" }
         require(path in setOf(ANDROID_AI_TOOL_CATALOG_PATH, ANDROID_AI_TOOL_CALL_PATH)) {
             "Unsupported HARS-LAB Android AI tool endpoint"
         }
-        return "http://$host:$port$path"
+        return "http://${urlHost(host)}:$port$path"
     }
 
     /** Canonical JSON matching Python json.dumps(sort_keys=true, separators=(',', ':'), ensure_ascii=false). */
