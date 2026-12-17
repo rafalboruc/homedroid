@@ -108,8 +108,10 @@ class Mcp(
             core + hars
         },
         run = { tool, args ->
-            if (tool.write && !cfg.mcpAllowWrite) {
-                throw McpCore.ToolError("Write actions are disabled in MCP settings")
+            if (tool.requiresWritePermission && !cfg.mcpAllowWrite) {
+                val reason = "Write actions are disabled in MCP settings"
+                record(client, "mcp", tool.name, args, reason)
+                throw McpCore.ToolError(reason)
             }
             if (McpCore.TOOLS.any { it.name == tool.name }) runTool(tool, args, client, "mcp")
             else harsAiBridge?.runExternalMcpTool(tool.name, args, client)
