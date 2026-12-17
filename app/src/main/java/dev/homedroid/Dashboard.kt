@@ -173,20 +173,19 @@ class Dashboard(private val ctx: Context) {
     }
 
     /**
-     * The single-page UI, gzipped once and revalidated by ETag: it only changes when the app
-     * is updated, so browsers usually get a 304 instead of the page.
+     * The dashboard is bundled with the app. Do not let browsers or embedded WebViews reuse an
+     * old HTML document after an APK update: a stale document can keep running against a newer
+     * API and fail before the login/dashboard is drawn. Always send the current asset; compression
+     * is still negotiated normally to keep the response small.
      */
     private fun page(r: Request): Response {
-        val etag = "\"${ctx.packageManager.getPackageInfo(ctx.packageName, 0).lastUpdateTime}\""
-        val headers = SECURITY_HEADERS + mapOf("ETag" to etag, "Cache-Control" to "no-cache", "Vary" to "Accept-Encoding")
-        if (r.headers["if-none-match"] == etag) return Response(304, ByteArray(0), "text/html; charset=utf-8", headers)
+        val headers = SECURITY_HEADERS + mapOf("Cache-Control" to "no-store", "Vary" to "Accept-Encoding")
         val gzip = r.headers["accept-encoding"].orEmpty().contains("gzip")
         return Response(
             200, if (gzip) pageGzip else pageRaw, "text/html; charset=utf-8",
             if (gzip) headers + ("Content-Encoding" to "gzip") else headers,
         )
     }
-
     /** Third-party files (xterm.js), gzipped once; the page asks for them with a version, so cache them long. */
     private val vendorCache = java.util.concurrent.ConcurrentHashMap<String, ByteArray>()
 
