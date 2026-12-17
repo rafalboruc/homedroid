@@ -1,40 +1,68 @@
-# HomeDroid HARS-LAB observer
+# HomeDroid HARS-LAB observer and Fedora tool bridge
 
-## Implemented first integration slice
+Status: **the initial observer slice is implemented and has since been extended by the HARS AI Fedora tool bridge.** This note records the observer boundary and its current constraints; it is not a complete HARS-LAB server or NODE firmware specification.
 
-The HomeDroid MCP/AI agent exposes two read-only tools:
+Last reviewed: 2026-12-18  
+Current HomeDroid architecture and permission model: [HARS AI architecture and implementation status](homedroid-ai-hars-node.md).  
+HARS-LAB server and NODE firmware: [separate repository](https://github.com/rafalboruc/HARS-LAB); verify its deployed revision independently.
 
-- `hars_lab_status(host, port=8080)` — GET `/api/status`;
-- `hars_lab_events(host, port=8080)` — GET `/api/events`.
+## 1. Read-only observer surface
 
-The host must be an explicitly supplied private IPv4 address (RFC1918 or Tailscale CGNAT range). The client accepts only the two fixed paths, does not follow redirects, uses short timeouts, and caps response size. Calls pass through the existing MCP audit path. No new dependency or Android permission is required.
+HomeDroid's `HarsLabCore` constrains GET observation requests to fixed paths and validates the response shape. The current allowlist includes:
 
-The monitor's existing `source` / `source_mode` field is authoritative for interpreting observations:
+- `GET /api/status`
+- `GET /api/events`
+- `GET /api/protocol/status`
+- `GET /api/protocol/events`
+- `GET /api/nodes`
+- `GET /api/nodes/{SORTOWNIK|ZASYP}`
+- allowlisted reading paths under `/api/nodes/{node}/readings/{reading}`
+
+The Android client limits response bodies to 128 KiB, rejects redirects, uses bounded connection/read timeouts, and does not turn a tool argument into an arbitrary URL or path. The HARS AI architecture document is the source of truth for the current tool catalogue and execution boundary.
+
+The configured monitor host may be an IP address or DNS/local hostname reachable from the phone. The client validates host syntax and port and constrains endpoint paths; it does not guarantee that a configured destination is private or trusted. Configure only a trusted HARS-LAB endpoint and protect the Fedora service with an appropriate network boundary.
+
+## 2. Fedora-owned HARS AI tool gateway
+
+The current HARS AI integration goes beyond the original two status/event tools:
+
+- Android fetches the current HARS tool catalogue from Fedora through the authenticated `POST /api/android-ai/tools/catalog` endpoint.
+- Android forwards signed tool calls to `POST /api/android-ai/tools/call`; Fedora remains authoritative for schemas, validation, policy and execution.
+- Android heartbeat and queued-task exchange use separate authenticated Android AI endpoints.
+- The catalogue is bounded and validated on Android. Unsupported side-effect classes are rejected; diagnostic tools that can generate network traffic require the explicit user permission and a final execution-time permission check.
+- `NodeObservationGuard` permits at most one `get_node_status` or `get_node_reading` attempt per NODE in one HARS AI request. A failed attempt consumes that allowance; `ALL` consumes both NODE allowances atomically.
+
+These authenticated POST routes are not part of the GET-only observer allowlist. The diagnostic POST endpoints `/api/diagnostics/run` and `/api/diagnostics/sequence` are also separate from passive observation and must never be treated as ordinary reads.
+
+Authentication of the Android AI gateway must not be assumed to secure every other route exposed by the Fedora monitor. Verify the authentication and firewall behavior of the deployed HARS-LAB service independently; do not expose an unauthenticated observer service to an untrusted LAN or the public Internet.
+
+## 3. Interpreting observations
+
+The monitor's `source` / `source_mode` field is authoritative:
 
 - `MOCK`: demonstration data; never describe it as real NODE traffic.
-- `LIVE`: the Fedora monitor is observing live host traffic. Inspect the individual CAN/Wi-Fi state before claiming a transport is active.
+- `LIVE`: the Fedora monitor is observing live host traffic. Inspect individual CAN/Wi-Fi state and freshness before claiming a transport is active.
 - `LIVE_UNAVAILABLE`: live capture is not available.
 
-## Fedora monitor setup
+A host counter or an event snapshot alone does not prove that a particular NODE is currently reachable. Report stale, missing or unavailable readings as such; do not infer a live NODE state from old observations.
 
-The HARS-LAB monitor currently binds to loopback by default. To make it reachable from the phone, it must be deliberately bound to a trusted interface, for example:
+## 4. Deliberate limitations
 
-```bash
-cd HARS-LAB/lab/web
-python3 server.py --host 0.0.0.0 --source socketcan --interface can0
-```
+- The Android app does not impersonate a HARS NODE, invent an eFuse-derived 48-bit NODE identity, or construct/transmit raw HARS LINK frames directly.
+- Any diagnostic network traffic is requested through Fedora's published, bounded tool interface and is subject to the user's diagnostic permission. It is not a passive read.
+- Physical actuator control, GPIO control and firmware updates are not established by this HomeDroid implementation.
+- A GET event snapshot is not a correlated diagnostic-run stream. A shared `runId`, normalized cross-device event contract and live Protocol Testbench mirroring must not be described as implemented without separate evidence.
 
-For passive UDP observation, add `--wifi-port 4210` and, only when known, `--sortownik-ip` / `--zasyp-ip`. This remains passive: it does not transmit HARS packets. The monitor has no authentication today. Do not expose it to an untrusted LAN or the public Internet; use a trusted network boundary / firewall. The HomeDroid client refuses public IP targets but that is not a substitute for securing the Fedora service.
+The NODE LINK command path and firmware authorization are owned by HARS-LAB. Do not infer that a Fedora tool being present means arbitrary remote COMMAND or actuator execution is available.
 
-## Deliberate limitations
+## 5. Fedora monitor setup
 
-This is an observer integration, not yet a test runner:
+Use the current setup instructions and command-line options in the [HARS-LAB repository](https://github.com/rafalboruc/HARS-LAB). Older notes that refer to a particular checkout path or server invocation may no longer match the deployed tree.
 
-- it does not create a `runId`, start/cancel a test, or fabricate events;
-- it does not send UDP HELLO, Identity Card requests, HLNK PING, COMMAND or any other packet;
-- it does not control NODE outputs;
-- it does not claim that a NODE is reachable from a monitor's host counters alone.
+Prefer a trusted Wi-Fi segment and an explicit firewall rule for the phone-to-Fedora connection. The fact that HomeDroid constrains paths and validates the configured host does not replace authentication or network isolation on the server.
 
-The current NODE LINK implementation uses UDP port 4210 for discovery and operational envelopes, and requires a valid peer identity/route before operational unicast. The documented LINK v1 command path is fail-closed: remote COMMAND is rejected because the trust verifier is unset and no safe executor is registered. An Android phone also cannot truthfully invent an eFuse-derived 48-bit NODE hardware identity for the HLNK source field. Therefore direct Android-to-NODE PING/COMMAND is not enabled by this slice.
+## 6. Verification boundary
 
-The next safe step is to add an authenticated run-control/event-correlation API to HARS-LAB and a Fedora-side HARS adapter that owns a real host identity, uses the current protocol implementation, and publishes observed TX/RX/PONG results. HomeDroid can then orchestrate that adapter without impersonating a NODE or bypassing firmware authorization.
+For HomeDroid changes affecting this integration, follow the branch-local verification instructions in [HARS AI architecture](homedroid-ai-hars-node.md): Node tests, Android unit tests, lint, APK build and production APK verification. Runtime acceptance against the deployed Fedora service and real NODEs is a separate step; Android tests and an APK build do not establish that the server or firmware is current.
+
+Keep HomeDroid and HARS-LAB changes in their respective repositories and review them independently.
