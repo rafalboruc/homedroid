@@ -1,3 +1,4 @@
+# Contract checks include the full MCP inventory; write tools are discoverable but permission-gated.
 name: HARS AI tool access
 
 on:
