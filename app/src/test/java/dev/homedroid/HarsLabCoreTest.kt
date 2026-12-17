@@ -18,10 +18,18 @@ class HarsLabCoreTest {
         assertTrue(HarsLabCore.isPrivateIpv4("100.100.10.2"))
     }
 
-    @Test fun rejectsPublicMalformedAndNonIpv4Addresses() {
-        listOf("8.8.8.8", "127.0.0.1", "169.254.1.1", "192.168.1", "192.168.1.999",
-            "192.168.01.2", "example.com", "0.0.0.0", "224.0.0.1").forEach {
-            assertFalse(it, HarsLabCore.isPrivateIpv4(it))
+    @Test fun acceptsAnyReachableIpv4Ipv6AndDnsHost() {
+        listOf("8.8.8.8", "10.149.172.92", "192.168.1.10", "100.100.10.2",
+            "hars-thinkpad", "hars.example.net", "fd00::10", "2001:db8::10", "[fd00::10]").forEach {
+            assertTrue(it, HarsLabCore.isValidHost(it))
+        }
+    }
+
+    @Test fun rejectsMalformedHostsAndUrlInjection() {
+        listOf("", "192.168.1", "192.168.1.999", "192.168.01.2", "bad host",
+            "http://10.0.0.1", "10.0.0.1/path", "example.com?x=1", "user@host", "bad..name",
+            "999.1.1.1", "not:ipv6:address").forEach {
+            assertFalse(it, HarsLabCore.isValidHost(it))
         }
     }
 
@@ -71,15 +79,15 @@ class HarsLabCoreTest {
         assertEquals("http://10.149.172.73:8080/api/android-ai/heartbeat",
             HarsLabCore.heartbeatEndpoint("10.149.172.73", 8080))
         assertFalse(HarsLabCore.isReadOnlyPath(HarsLabCore.ANDROID_AI_HEARTBEAT_PATH))
-        assertTrue(runCatching { HarsLabCore.heartbeatEndpoint("8.8.8.8", 8080) }.exceptionOrNull() is IllegalArgumentException)
+        assertEquals("http://8.8.8.8:8080/api/android-ai/heartbeat",
+            HarsLabCore.heartbeatEndpoint("8.8.8.8", 8080))
     }
 
     @Test fun createsPrivateDiagnosticSequenceEndpointOutsideReadOnlyAllowlist() {
         assertEquals("http://10.149.172.73:8080/api/diagnostics/sequence",
             HarsLabCore.diagnosticSequenceEndpoint("10.149.172.73", 8080))
-        assertTrue(runCatching {
-            HarsLabCore.diagnosticSequenceEndpoint("8.8.8.8", 8080)
-        }.exceptionOrNull() is IllegalArgumentException)
+        assertEquals("http://8.8.8.8:8080/api/diagnostics/sequence",
+            HarsLabCore.diagnosticSequenceEndpoint("8.8.8.8", 8080))
         assertTrue(runCatching {
             HarsLabCore.endpoint("10.149.172.73", 8080, "/api/diagnostics/sequence")
         }.exceptionOrNull() is IllegalArgumentException)
@@ -123,6 +131,8 @@ class HarsLabCoreTest {
             HarsLabCore.taskEndpoint("10.149.172.73", 8080, HarsLabCore.ANDROID_AI_TASK_CLAIM_PATH))
         assertEquals("http://10.149.172.73:8080/api/android-ai/tasks/result",
             HarsLabCore.taskEndpoint("10.149.172.73", 8080, HarsLabCore.ANDROID_AI_TASK_RESULT_PATH))
+        assertEquals("http://hars-thinkpad:8080/api/android-ai/tasks/claim",
+            HarsLabCore.taskEndpoint("hars-thinkpad", 8080, HarsLabCore.ANDROID_AI_TASK_CLAIM_PATH))
         assertTrue(runCatching { HarsLabCore.taskEndpoint("10.149.172.73", 8080, "/api/protocol/send") }
             .exceptionOrNull() is IllegalArgumentException)
         assertTrue(runCatching { HarsLabCore.androidAiTaskSignature(token, "TASK_CLAIM", 1L,
@@ -158,7 +168,12 @@ class HarsLabCoreTest {
             HarsLabCore.endpoint("192.168.4.2", 8080, HarsLabCore.STATUS_PATH))
         assertEquals("http://100.100.10.2:8081/api/events",
             HarsLabCore.endpoint("100.100.10.2", 8081, HarsLabCore.EVENTS_PATH))
-        assertTrue(runCatching { HarsLabCore.endpoint("8.8.8.8", 8080, HarsLabCore.STATUS_PATH) }.exceptionOrNull() is IllegalArgumentException)
+        assertEquals("http://8.8.8.8:8080/api/status",
+            HarsLabCore.endpoint("8.8.8.8", 8080, HarsLabCore.STATUS_PATH))
+        assertEquals("http://[fd00::10]:8080/api/status",
+            HarsLabCore.endpoint("fd00::10", 8080, HarsLabCore.STATUS_PATH))
+        assertEquals("http://hars-thinkpad:8080/api/status",
+            HarsLabCore.endpoint("hars-thinkpad", 8080, HarsLabCore.STATUS_PATH))
         assertTrue(runCatching { HarsLabCore.endpoint("192.168.1.2", 0, HarsLabCore.STATUS_PATH) }.exceptionOrNull() is IllegalArgumentException)
         assertEquals("http://192.168.4.2:8080/api/protocol/status",
             HarsLabCore.endpoint("192.168.4.2", 8080, HarsLabCore.PROTOCOL_STATUS_PATH))
@@ -172,8 +187,10 @@ class HarsLabCoreTest {
             HarsLabCore.toolEndpoint("10.149.172.73", 8080, HarsLabCore.ANDROID_AI_TOOL_CATALOG_PATH))
         assertEquals("http://10.149.172.73:8080/api/android-ai/tools/call",
             HarsLabCore.toolEndpoint("10.149.172.73", 8080, HarsLabCore.ANDROID_AI_TOOL_CALL_PATH))
-        assertTrue(runCatching { HarsLabCore.toolEndpoint("8.8.8.8", 8080, HarsLabCore.ANDROID_AI_TOOL_CALL_PATH) }
-            .exceptionOrNull() is IllegalArgumentException)
+        assertEquals("http://8.8.8.8:8080/api/android-ai/tools/call",
+            HarsLabCore.toolEndpoint("8.8.8.8", 8080, HarsLabCore.ANDROID_AI_TOOL_CALL_PATH))
+        assertEquals("http://[fd00::10]:8080/api/android-ai/tools/call",
+            HarsLabCore.toolEndpoint("fd00::10", 8080, HarsLabCore.ANDROID_AI_TOOL_CALL_PATH))
         assertTrue(runCatching { HarsLabCore.toolEndpoint("10.149.172.73", 8080, "/api/protocol/send") }
             .exceptionOrNull() is IllegalArgumentException)
     }
