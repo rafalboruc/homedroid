@@ -18,7 +18,7 @@ import java.util.UUID
  * signed invocation; Fedora validates and executes it. Android never constructs raw HARS LINK frames,
  * directly transmits CAN/Wi-Fi or owns a duplicate HARS tool implementation.
  */
-class HarsAi(private val ctx: Context, private val ai: Ai) {
+class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp) {
     private val prefs = ctx.getSharedPreferences("hars_ai", Context.MODE_PRIVATE)
     private val secrets = SecretStore(prefs)
     private val auditFile = File(Paths(ctx).logs, "hars-ai-audit.jsonl")
@@ -327,6 +327,9 @@ class HarsAi(private val ctx: Context, private val ai: Ai) {
         .put("port", prefs.getInt("port", HarsLabCore.DEFAULT_PORT))
         .put("configured", prefs.getString("host", "").orEmpty().isNotBlank())
         .put("heartbeatConfigured", secrets.get("android_ai_token").orEmpty().isNotBlank())
+        .put("harsToolsEnabled", prefs.getBoolean("hars_tools_enabled", true))
+        .put("androidToolsEnabled", prefs.getBoolean("android_tools_enabled", false))
+        .put("androidWriteAllowed", mcp.agentWriteAllowed())
         .put("toolCatalogSource", "FEDORA")
         .put("tools", JSONArray())
 
@@ -335,6 +338,9 @@ class HarsAi(private val ctx: Context, private val ai: Ai) {
         val port = body.optInt("port", HarsLabCore.DEFAULT_PORT)
         val token = body.optString("token").trim()
         val clearToken = body.optBoolean("clearToken")
+        for (key in listOf("harsToolsEnabled", "androidToolsEnabled")) {
+            if (body.has(key) && body.opt(key) !is Boolean) return Response.error(400, "$key must be true or false")
+        }
         if (token.isNotEmpty() && (token.length !in 32..256 || token.any { it.isISOControl() })) {
             return Response.error(400, "HARS-LAB token must contain 32–256 printable characters")
         }
@@ -342,7 +348,10 @@ class HarsAi(private val ctx: Context, private val ai: Ai) {
             try { HarsLabCore.endpoint(host, port, HarsLabCore.STATUS_PATH) }
             catch (e: IllegalArgumentException) { return Response.error(400, e.message ?: "Invalid HARS-LAB address") }
         } else if (port !in 1..65535) return Response.error(400, "HARS-LAB port must be between 1 and 65535")
-        prefs.edit().putString("host", host).putInt("port", port).apply()
+        val editor = prefs.edit().putString("host", host).putInt("port", port)
+        if (body.has("harsToolsEnabled")) editor.putBoolean("hars_tools_enabled", body.getBoolean("harsToolsEnabled"))
+        if (body.has("androidToolsEnabled")) editor.putBoolean("android_tools_enabled", body.getBoolean("androidToolsEnabled"))
+        editor.apply()
         when {
             clearToken -> secrets.remove("android_ai_token")
             token.isNotEmpty() -> secrets.put("android_ai_token", token)
@@ -363,9 +372,8 @@ class HarsAi(private val ctx: Context, private val ai: Ai) {
     private fun agent(body: JSONObject, remote: String): Response {
         val message = body.optString("message").trim()
         if (message.isEmpty() || message.length > 8000) return Response.error(400, "Write a message (up to 8000 characters)")
-        val host = prefs.getString("host", "").orEmpty()
-        if (host.isBlank()) return Response.error(409, "Configure the HARS-LAB private IPv4 address first")
-        val port = prefs.getInt("port", HarsLabCore.DEFAULT_PORT)
+        val harsEnabled = prefs.getBoolean("hars_tools_enabled", true)
+        val androidEnabled = prefs.getBoolean("android_tools_enabled", false)
         val models = ai.models()
         val model = body.optString("model").ifEmpty { if (models.length() > 0) models.getJSONObject(0).getString("id") else "" }
         if (model.isEmpty()) return Response.error(409, "Set up a model in AI first: one on this phone or a cloud service")
@@ -373,16 +381,43 @@ class HarsAi(private val ctx: Context, private val ai: Ai) {
         catch (e: IllegalArgumentException) { return Response.error(404, e.message ?: "Unknown model") }
         catch (e: IllegalStateException) { return Response.error(503, e.message ?: "The model isn't available") }
 
-        val token = secrets.get("android_ai_token").orEmpty()
-        if (token.isBlank()) return Response.error(409, "Configure the HARS-LAB Android AI token before using Fedora tools")
-        val deviceId = androidDeviceId()
-        val tools = try {
-            sendAndroidHeartbeatIfConfigured()
-            fetchFedoraTools(host, port, token, deviceId)
-        } catch (e: Exception) {
-            return Response.error(502, e.message ?: "Could not load Fedora AI tool catalog")
+        var host = ""
+        var port = HarsLabCore.DEFAULT_PORT
+        var token = ""
+        var deviceId = ""
+        val tools = mutableListOf<McpCore.Tool>()
+        if (harsEnabled) {
+            host = prefs.getString("host", "").orEmpty()
+            if (host.isBlank()) return Response.error(409, "Configure the HARS-LAB private IPv4 address or turn off HARS commands")
+            port = prefs.getInt("port", HarsLabCore.DEFAULT_PORT)
+            token = secrets.get("android_ai_token").orEmpty()
+            if (token.isBlank()) return Response.error(409, "Configure the HARS-LAB Android AI token or turn off HARS commands")
+            deviceId = androidDeviceId()
+            try {
+                sendAndroidHeartbeatIfConfigured()
+                tools.addAll(fetchFedoraTools(host, port, token, deviceId))
+            } catch (e: Exception) {
+                return Response.error(502, e.message ?: "Could not load Fedora AI tool catalog")
+            }
         }
-        val messages = JSONArray().put(JSONObject().put("role", "system").put("content", AGENT_PROMPT))
+        if (androidEnabled) tools.addAll(mcp.agentTools())
+
+        val prompt = buildString {
+            append("You are HARS AI, an engineering assistant for the HARS system and its Android host. ")
+            append("Use only tools present in the supplied catalogue; never invent tool names or values. ")
+            if (harsEnabled) append(
+                "HARS-LAB owns HARS tool names, schemas, validation and execution. For NODE state use the narrowest Fedora tool. " +
+                "For diagnostics use only the explicitly requested diagnostic tool; never construct raw CAN/Wi-Fi frames or send HARS LINK commands directly. " +
+                "Relay PASS, FAIL, TIMEOUT, PARTIAL, BLOCKED or UNEXPECTED_ACK honestly. Distinguish MOCK from LIVE and observed packets from physical actuation. "
+            )
+            if (androidEnabled) append(
+                "Android system tools are prefixed android_. Use them for questions about the HomeDroid phone, its services, modules, files or network. " +
+                "Android state-changing tools, when offered, are queued for user approval; never claim they ran before approval. "
+            )
+            append("Tool names are technical identifiers: underscores separate ordinary words. Do not invent tool names or claim a tool ran without its returned result.")
+            if (!harsEnabled && !androidEnabled) append(" No external tools are enabled; answer conversationally without claiming live system access.")
+        }
+        val messages = JSONArray().put(JSONObject().put("role", "system").put("content", prompt))
         body.optJSONArray("history")?.let { history ->
             val historyTurns = if (target.local) 4 else 20
             val historyChars = if (target.local) 1000 else 4000
@@ -394,11 +429,11 @@ class HarsAi(private val ctx: Context, private val ai: Ai) {
             }
         }
         messages.put(JSONObject().put("role", "user").put("content", message))
-        val requiredNodes = setOf("SORTOWNIK", "ZASYP").filter { node ->
+        val requiredNodes = if (harsEnabled) setOf("SORTOWNIK", "ZASYP").filter { node ->
             Regex("\\b$node\\b", RegexOption.IGNORE_CASE).containsMatchIn(message)
-        }.toSet()
-        val diagnosticRequested = Regex("(test|przetest|diagnostyk|sprawdź|sprawdz|uruchom|choink)",
-            RegexOption.IGNORE_CASE).containsMatchIn(message) &&
+        }.toSet() else emptySet()
+        val diagnosticRequested = harsEnabled &&
+            Regex("(test|przetest|diagnostyk|sprawdź|sprawdz|uruchom|choink)", RegexOption.IGNORE_CASE).containsMatchIn(message) &&
             (requiredNodes.isNotEmpty() || Regex("(FEDORA|wszystk|all|choink)", RegexOption.IGNORE_CASE).containsMatchIn(message))
         val out = try {
             McpCore.agent(
@@ -406,33 +441,39 @@ class HarsAi(private val ctx: Context, private val ai: Ai) {
                 complete = { msgs ->
                     val hasToolResult = (0 until msgs.length()).any { msgs.optJSONObject(it)?.optString("role") == "tool" }
                     val choice = if ((requiredNodes.isNotEmpty() || diagnosticRequested) && !hasToolResult) "required" else "auto"
-                    ai.complete(target, JSONObject().put("messages", msgs).put("tools", McpCore.openAiTools(tools))
-                        .put("tool_choice", choice).put("stream", false).put("max_tokens", 1000).put("temperature", 0.2))
+                    val request = JSONObject().put("messages", msgs).put("stream", false)
+                        .put("max_tokens", 1000).put("temperature", 0.2)
+                    if (tools.isNotEmpty()) request.put("tools", McpCore.openAiTools(tools)).put("tool_choice", choice)
+                    ai.complete(target, request)
                 },
                 execute = { tool, args ->
-                    val requested = args.optString("node").ifBlank { args.optString("participant") }.uppercase()
-                    if (requiredNodes.isNotEmpty() &&
-                        tool.name !in setOf("list_nodes", "get_diagnostic_catalog", "run_diagnostic_sequence") &&
-                        requested != "ALL" && requested !in requiredNodes) {
-                        throw McpCore.ToolError(
-                            "User explicitly requested " + requiredNodes.joinToString() +
+                    if (tool.name.startsWith("android_")) {
+                        mcp.runHarsAgentTool(tool, args, remote)
+                    } else {
+                        val requested = args.optString("node").ifBlank { args.optString("participant") }.uppercase()
+                        if (requiredNodes.isNotEmpty() &&
+                            tool.name !in setOf("list_nodes", "get_diagnostic_catalog", "run_diagnostic_sequence") &&
+                            requested != "ALL" && requested !in requiredNodes) {
+                            throw McpCore.ToolError("User explicitly requested " + requiredNodes.joinToString() +
                                 "; tool target " + requested + " is not allowed")
-                    }
-                    if (tool.name == "run_diagnostic_sequence" && requiredNodes.isNotEmpty()) {
-                        val steps = args.optJSONArray("steps")
-                            ?: throw McpCore.ToolError("Diagnostic sequence is missing steps")
-                        for (i in 0 until steps.length()) {
-                            val requested = steps.optJSONObject(i)?.optString("participant").orEmpty().uppercase()
-                            val allowed = if (requested == "ALL") requiredNodes.size > 1
-                                else requested in requiredNodes
-                            if (!allowed) throw McpCore.ToolError(
-                                "User explicitly requested " + requiredNodes.joinToString() +
-                                    "; sequence target " + requested + " is not allowed")
                         }
+                        if (tool.name == "run_diagnostic_sequence" && requiredNodes.isNotEmpty()) {
+                            val steps = args.optJSONArray("steps")
+                                ?: throw McpCore.ToolError("Diagnostic sequence is missing steps")
+                            for (i in 0 until steps.length()) {
+                                val stepTarget = steps.optJSONObject(i)?.optString("participant").orEmpty().uppercase()
+                                val allowed = if (stepTarget == "ALL") requiredNodes.size > 1 else stepTarget in requiredNodes
+                                if (!allowed) throw McpCore.ToolError("User explicitly requested " + requiredNodes.joinToString() +
+                                    "; sequence target " + stepTarget + " is not allowed")
+                            }
+                        }
+                        callFedoraTool(host, port, token, deviceId, tool, args, remote)
                     }
-                    callFedoraTool(host, port, token, deviceId, tool, args, remote)
                 },
-                queue = { _, _ -> throw McpCore.ToolError("HARS AI does not queue physical actions; run only named diagnostics through Fedora's constrained test engine") },
+                queue = { tool, args ->
+                    if (tool.name.startsWith("android_")) mcp.queueHarsAgentTool(tool, args)
+                    else throw McpCore.ToolError("HARS AI does not queue physical actions; run only named diagnostics through Fedora's constrained test engine")
+                },
             )
         } catch (e: Exception) {
             return Response.error(502, e.message ?: "The model failed")
@@ -440,7 +481,8 @@ class HarsAi(private val ctx: Context, private val ai: Ai) {
         if (out.optString("reply").isBlank()) {
             return Response.error(502, "The selected model returned an empty HARS AI answer. Check the AI model status and local model log.")
         }
-        return Response.json(out.put("model", target.id).put("where", if (target.local) "local" else "cloud"))
+        return Response.json(out.put("model", target.id).put("where", if (target.local) "local" else "cloud")
+            .put("pending", mcp.pendingAgentActions()))
     }
 
     private fun readHarsLab(host: String, port: Int, path: String): String {
@@ -528,15 +570,7 @@ class HarsAi(private val ctx: Context, private val ai: Ai) {
 
     companion object {
         private const val AGENT_PROMPT =
-            "You are HARS AI, an observer and engineering assistant for the HARS system. " +
-            "There is no preloaded HARS snapshot. Never ask the app to load a full status JSON. " +
-            "For any question about current NODE state or telemetry, use the narrowest tool from the Fedora-provided catalogue. " +
-            "Fedora owns every HARS tool name, schema, validation rule and execution; Android only discovers and calls those tools. " +
-            "For one NODE, use get_node_status or exactly one get_node_reading call; for a test use run_diagnostic; for an ordered test suite use run_diagnostic_sequence. " +
-            "Do not invent values and state clearly when a requested sensor value is unavailable. Do not claim completion without returned Fedora results. " +
-            "Relay PASS, FAIL, TIMEOUT, PARTIAL, BLOCKED or UNEXPECTED_ACK honestly. HALL, limit-switch and actuator tests may be unavailable; never claim physical movement or sensor verification unless the returned result proves it. " +
-            "Never construct raw CAN/Wi-Fi frames or send HARS LINK commands directly from Android. " +
-            "Tool names are technical identifiers: every underscore character (_) is a word separator equivalent to a space. Read and interpret each underscore-separated segment as an ordinary word; select only a tool present in the supplied catalogue and never invent a tool name. " +
-            "Distinguish MOCK simulated data from LIVE host-observed traffic and distinguish observed packets from physical actuation."
+            "You are HARS AI, an engineering assistant for the HARS system and its Android host. " +
+            "Use only tools present in the supplied catalogue. Never invent tool names, values or claim an action ran without its returned result."
     }
 }
