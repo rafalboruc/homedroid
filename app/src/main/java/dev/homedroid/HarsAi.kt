@@ -573,6 +573,11 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
         val tool = current.firstOrNull { it.name == name }
             ?: throw McpCore.ToolError("HARS tool is no longer present in Fedora's current catalogue: $name")
         McpCore.validate(tool.schema, args)?.let { throw McpCore.ToolError(it) }
+        if (tool.requiresWritePermission && !mcp.agentWriteAllowed()) {
+            val reason = "Write actions are disabled in MCP settings"
+            record("MCP:$client", tool.name, false, reason, args, null)
+            throw McpCore.ToolError(reason)
+        }
         return callFedoraTool(host, port, token, deviceId, tool, args, "MCP:$client")
     }
     private fun readHarsLab(host: String, port: Int, path: String): String {
