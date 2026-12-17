@@ -112,10 +112,17 @@ with the same `Authorization` header; the stream tells them where to post messag
 | `redeploy` | Pulls and rebuilds a deployment (`id`) | yes |
 | `wake_on_lan` | Wakes a saved device (`device`: its name or id) | yes |
 
-Tools that change things are only offered after you turn on **Allow write** in the MCP
-settings. Files are limited to the file browser's locations, with the same rules: nothing
-outside a location, including through `..` or symlinks. Note that this includes the SSH home
-folder and, if you granted storage access, the phone's storage.
+The complete catalogue is always visible to MCP clients, including tools that can change
+things. Tools marked **yes** are refused at execution time until you turn on **Allow write**
+in MCP settings. This lets clients discover the full API without granting permission to run
+write operations. HARS tools are also listed from Fedora's live catalogue; HARS operations
+that generate diagnostic network traffic are marked non-read-only and use the same
+**Allow write** execution gate. Fedora remains responsible for HARS validation and execution,
+and actuator control remains separately disabled by the HARS-LAB safety guard.
+
+Files are limited to the file browser's locations, with the same rules: nothing outside a
+location, including through `..` or symlinks. Note that this includes the SSH home folder
+and, if you granted storage access, the phone's storage.
 
 ## Security
 
