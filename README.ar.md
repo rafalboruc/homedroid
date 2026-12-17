@@ -9,15 +9,15 @@
 
 # Homedroid: حوّل هاتفك القديم إلى خادم منزلي
 
-[![Release](https://img.shields.io/github/v/release/sudiptacmd/homedroid?include_prereleases&label=release&color=2ea043)](https://github.com/sudiptacmd/homedroid/releases)
-[![Build](https://img.shields.io/github/actions/workflow/status/sudiptacmd/homedroid/build.yml?branch=main)](https://github.com/sudiptacmd/homedroid/actions/workflows/build.yml)
+[![Upstream release](https://img.shields.io/github/v/release/sudiptacmd/homedroid?include_prereleases&label=upstream%20release&color=2ea043)](https://github.com/sudiptacmd/homedroid/releases)
+[![Fork build](https://img.shields.io/github/actions/workflow/status/rafalboruc/homedroid/build.yml?branch=main&label=fork%20build)](https://github.com/rafalboruc/homedroid/actions/workflows/build.yml)
 [![GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-3ddc84)](LICENSE)
 ![Android 8+](https://img.shields.io/badge/Android-8%2B-3ddc84)
 ![No root](https://img.shields.io/badge/root-not%20needed-00e5ff)
 
 **[العربية](README.ar.md) | [English](README.md) | [繁體中文（台灣）](README.zh-TW.md)**
 
-**[الموقع الإلكتروني](https://homedroid.seltiv.com/)** **·** **[شروحات الفيديو](https://homedroid.seltiv.com/guides/)** **·** **[تنزيل 1.1.0](https://github.com/sudiptacmd/homedroid/releases/tag/v1.1.0)** **·** **[التطبيق المرافق للحاسوب](#homedroid-desktop)** **·** **[إرسال ملاحظات](https://github.com/sudiptacmd/homedroid/issues/new/choose)**
+**[الموقع الإلكتروني](https://homedroid.seltiv.com/)** **·** **[شروحات الفيديو](https://homedroid.seltiv.com/guides/)** **·** **[إصدارات المشروع الأصلي](https://github.com/sudiptacmd/homedroid/releases)** **·** **[التطبيق المرافق للحاسوب](#homedroid-desktop)** **·** **[إرسال ملاحظات](https://github.com/sudiptacmd/homedroid/issues/new/choose)**
 
 ما زال الهاتف الموجود في درجك يحتوي على معالج وكاميرا وWi-Fi ومساحة تخزين. ويمكنه أن يفعل أكثر من مجرد الاحتفاظ بشحنة ضعيفة. **يحوّل Homedroid هاتف أندرويد قديمًا إلى خادم منزلي تستضيفه بنفسك**:
 Jellyfin، ووحدة تخزين شبكية NAS لأقراص USB وبطاقات microSD، ونسخ احتياطي للصور، وتطبيقات ويب، وذكاء اصطناعي محلي، وأتمتة منزلية. ثبّت ملف APK واحدًا، وشغّل الخادم، وافتح لوحة الويب. **من دون صلاحيات الجذر أو Termux.**
