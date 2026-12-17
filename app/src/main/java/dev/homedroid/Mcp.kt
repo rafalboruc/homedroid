@@ -46,6 +46,12 @@ class Mcp(
     private val sessions = ConcurrentHashMap<String, Session>()
     private val pending = LinkedHashMap<String, Pending>()
     private val rnd = SecureRandom()
+    @Volatile private var harsAiBridge: HarsAi? = null
+
+    /** Wired by Dashboard after both MCP and HARS AI instances are constructed. */
+    fun attachHarsAi(bridge: HarsAi) {
+        harsAiBridge = bridge
+    }
 
     private class Session(val token: String) {
         val queue = LinkedBlockingQueue<String>(64)
@@ -93,8 +99,17 @@ class Mcp(
 
     private fun server(client: String) = McpCore.Server(
         version(),
-        tools = { McpCore.tools(cfg.mcpAllowWrite) },
-        run = { tool, args -> runTool(tool, args, client, "mcp") },
+        tools = {
+            val core = McpCore.tools(cfg.mcpAllowWrite)
+            val coreNames = core.mapTo(HashSet()) { it.name }
+            val hars = harsAiBridge?.externalMcpTools().orEmpty().filterNot { it.name in coreNames }
+            core + hars
+        },
+        run = { tool, args ->
+            if (McpCore.TOOLS.any { it.name == tool.name }) runTool(tool, args, client, "mcp")
+            else harsAiBridge?.runExternalMcpTool(tool.name, args, client)
+                ?: throw McpCore.ToolError("HARS AI bridge is not available")
+        },
         rejected = { name, args, why -> record(client, "mcp", name, args, why) },
     )
 
