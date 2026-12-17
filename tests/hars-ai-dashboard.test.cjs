@@ -23,12 +23,15 @@ test('HARS AI has its own visible dashboard tab and page', () => {
   }
 });
 
-test('HARS AI owns its config, audit and read-only tool catalogue but shares the AI agent loop', () => {
+test('HARS AI uses the authenticated Fedora-owned tool catalogue and shares the AI agent loop', () => {
   assert.match(ai, /getSharedPreferences\("hars_ai"/);
   assert.ok(ai.includes("hars-ai-audit.jsonl"));
   assert.match(ai, /McpCore\.agent\(/);
   assert.match(ai, /McpCore\.openAiTools\(tools\)/);
-  assert.match(ai, /HARS AI currently exposes read-only tools only/);
+  assert.match(ai, /Fedora owns the HARS tool catalog/);
+  assert.match(ai, /fetchFedoraTools\(/);
+  assert.match(ai, /callFedoraTool\(/);
+  assert.match(ai, /toolCatalogSource\", \"FEDORA/);
   assert.match(ai, /requestMethod = "GET"/);
   assert.match(ai, /requestMethod = "POST"/);
   assert.match(ai, /heartbeatEndpoint/);
@@ -43,10 +46,16 @@ test('HARS AI owns its config, audit and read-only tool catalogue but shares the
   assert.match(lab, /PROTOCOL_EVENTS_PATH = "\/api\/protocol\/events"/);
   assert.match(lab, /fun heartbeatEndpoint\(/);
   assert.match(lab, /fun androidAiSignature\(/);
+  assert.match(lab, /ANDROID_AI_TOOL_CATALOG_PATH/);
+  assert.match(lab, /ANDROID_AI_TOOL_CALL_PATH/);
+  assert.match(lab, /fun androidAiToolSignature\(/);
+  assert.match(lab, /fun parseToolCatalog\(/);
 });
 
 test('HARS-LAB endpoints are allowlisted and HomeDroid MCP stays HARS-free', () => {
-  assert.match(lab, /fun isReadOnlyPath\(path: String\): Boolean = path in setOf\(STATUS_PATH, EVENTS_PATH, PROTOCOL_STATUS_PATH, PROTOCOL_EVENTS_PATH\)/);
+  assert.match(lab, /fun isReadOnlyPath\(path: String\): Boolean =[\s\S]*NODES_PATH/);
+  assert.doesNotMatch(lab, /fun isReadOnlyPath\(path: String\): Boolean =[\s\S]*ANDROID_AI_TOOL_(CATALOG|CALL)_PATH/);
+  assert.match(lab, /fun toolEndpoint\(/);
   assert.doesNotMatch(mcp, /Tool\("hars_/);
   assert.doesNotMatch(server, /"hars_lab_(status|events)"/);
   assert.match(mcp, /fun agent\(/);
