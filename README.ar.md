@@ -17,7 +17,7 @@
 
 **[العربية](README.ar.md) | [English](README.md) | [繁體中文（台灣）](README.zh-TW.md)**
 
-**[الموقع الإلكتروني](https://homedroid.seltiv.com/)** **·** **[شروحات الفيديو](https://homedroid.seltiv.com/guides/)** **·** **[تنزيل 1.1.0](https://github.com/sudiptacmd/homedroid/releases/tag/v1.1.0)** **·** **[التطبيق المرافق للحاسوب](#homedroid-desktop)** **·** **[إرسال ملاحظات](https://github.com/sudiptacmd/homedroid/issues/new/choose)**
+**[الموقع الإلكتروني](https://homedroid.seltiv.com/)** **·** **[شروحات الفيديو](https://homedroid.seltiv.com/guides/)** **·** **[إصدارات المشروع الأصلي](https://github.com/sudiptacmd/homedroid/releases)** **·** **[التطبيق المرافق للحاسوب](#homedroid-desktop)** **·** **[إرسال ملاحظات](https://github.com/sudiptacmd/homedroid/issues/new/choose)**
 
 ما زال الهاتف الموجود في درجك يحتوي على معالج وكاميرا وWi-Fi ومساحة تخزين. ويمكنه أن يفعل أكثر من مجرد الاحتفاظ بشحنة ضعيفة. **يحوّل Homedroid هاتف أندرويد قديمًا إلى خادم منزلي تستضيفه بنفسك**:
 Jellyfin، ووحدة تخزين شبكية NAS لأقراص USB وبطاقات microSD، ونسخ احتياطي للصور، وتطبيقات ويب، وذكاء اصطناعي محلي، وأتمتة منزلية. ثبّت ملف APK واحدًا، وشغّل الخادم، وافتح لوحة الويب. **من دون صلاحيات الجذر أو Termux.**
