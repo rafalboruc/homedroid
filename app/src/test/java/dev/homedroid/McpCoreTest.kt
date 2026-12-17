@@ -139,6 +139,28 @@ class McpCoreTest {
         assertEquals(4, (2 until second.length()).count { second.getJSONObject(it).getString("role") == "tool" })
     }
 
+    @Test fun agentResolvesUnderscoresAndSpacesButDoesNotGuessSimilarNames() {
+        val answers = ArrayDeque(listOf(
+            completion(null, "get status" to "{}", "GET__STATUS" to "{}", "get stats" to "{}"),
+            completion("done"),
+        ))
+        val executed = mutableListOf<String>()
+        val out = McpCore.agent(JSONArray(), McpCore.TOOLS,
+            complete = { answers.removeFirst() },
+            execute = { tool, _ -> executed += tool.name; "ok:${tool.name}" },
+            queue = { _, _ -> "unexpected" })
+
+        assertEquals("done", out.getString("reply"))
+        assertEquals(listOf("get_status", "get_status"), executed)
+
+        val calls = out.getJSONArray("toolCalls")
+        assertEquals("get_status", calls.getJSONObject(0).getString("name"))
+        assertEquals("get status", calls.getJSONObject(0).getString("requested_name"))
+        assertEquals("get_status", calls.getJSONObject(1).getString("name"))
+        assertEquals("GET__STATUS", calls.getJSONObject(1).getString("requested_name"))
+        assertTrue(calls.getJSONObject(2).getString("error").contains("unambiguous"))
+    }
+
     @Test fun agentStopsAfterMaxRounds() {
         var n = 0
         val out = McpCore.agent(JSONArray(), McpCore.TOOLS, complete = { n++; completion(null, "get_status" to "{}") },
