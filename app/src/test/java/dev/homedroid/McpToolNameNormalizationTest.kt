@@ -72,7 +72,6 @@ class McpToolNameNormalizationTest {
         val tool = harsStatusTool()
         val completion = JSONObject().put("choices", JSONArray().put(
             JSONObject().put("message", JSONObject()
-                .put("role", "assistant")
                 .put("tool_calls", JSONArray().put(
                     JSONObject().put("id", "call-compact").put("type", "function")
                         .put("function", JSONObject()
@@ -98,18 +97,23 @@ class McpToolNameNormalizationTest {
         assertEquals("harsgetnodestatus", call.getString("requested_name"))
         assertEquals("status for ZASYP", call.getString("result"))
     }
+
     @Test
     fun ambiguousNormalizedNameIsRejectedInsteadOfChoosingArbitrarily() {
         val tools = listOf(harsStatusTool(), harsStatusTool("HARS_get_node_status"))
-        val completion = JSONObject().put("choices", JSONArray().put(
-            JSONObject().put("message", JSONObject()
-                .put("tool_calls", JSONArray().put(
-                    JSONObject().put("id", "call-ambiguous").put("type", "function")
-                        .put("function", JSONObject()
-                            .put("name", "hars get node status")
-                            .put("arguments", """{"node":"SORTOWNIK"}"""))
-                ))
-        ))
+        val ambiguousFunction = JSONObject()
+            .put("name", "hars get node status")
+            .put("arguments", """{"node":"SORTOWNIK"}""")
+        val ambiguousToolCall = JSONObject()
+            .put("id", "call-ambiguous")
+            .put("type", "function")
+            .put("function", ambiguousFunction)
+        val assistantMessage = JSONObject()
+            .put("tool_calls", JSONArray().put(ambiguousToolCall))
+        val completionMessage = JSONObject().put("message", assistantMessage)
+        val completion = JSONObject()
+            .put("choices", JSONArray().put(completionMessage))
+
         var executed = false
         val result = McpCore.agent(
             messages = JSONArray(),
