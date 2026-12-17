@@ -69,6 +69,8 @@ jobs:
               "MCP catalogue includes network tool": 'Tool("network_info"' in core,
               "MCP attaches the HARS AI bridge": "attachHarsAi(this)" in hars and "fun attachHarsAi(bridge: HarsAi)" in mcp,
               "MCP exposes Fedora catalogue dynamically": "externalMcpTools()" in mcp and "runExternalMcpTool(tool.name" in mcp,
+              "HARS catalogue failures remain observable": "externalCatalogError" in hars and "hars_gateway_status" in hars,
+              "HARS gateway diagnostic is callable through MCP": "if (name == \"hars_gateway_status\")" in hars and "externalGatewayStatus()" in hars,
               "HARS bridge revalidates the live Fedora catalogue": "HARS tool is no longer present in Fedora's current catalogue" in hars,
               "HARS host accepts IP and DNS addresses": "fun isValidHost(host: String)" in Path("app/src/main/java/dev/homedroid/HarsLabCore.kt").read_text(),
               "HARS status requests force a tool call": "requiresLiveHarsTool" in hars and '|| requiresLiveHarsTool' in hars,
