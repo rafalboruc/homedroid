@@ -1,7 +1,7 @@
 # Changelog
 
-What changed in each Homedroid release, newest first. Each release also has fuller notes in
-[`docs/releases`](docs/releases) and on the [releases page](https://github.com/sudiptacmd/homedroid/releases).
+This file records the upstream Homedroid release history, newest first; it does not enumerate fork-specific HARS or other development changes. Each upstream release also has fuller notes in
+[`docs/releases`](docs/releases) and on the [upstream releases page](https://github.com/sudiptacmd/homedroid/releases). For changes specific to `rafalboruc/homedroid`, use this fork's [commit history](https://github.com/rafalboruc/homedroid/commits/main) and [pull requests](https://github.com/rafalboruc/homedroid/pulls).
 
 ## 1.3.0
 
