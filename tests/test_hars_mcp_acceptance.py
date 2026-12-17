@@ -111,6 +111,19 @@ class RedirectProtectionTests(unittest.TestCase):
             "request failed: [REDACTED]",
         )
 
+    def test_report_values_are_recursively_redacted(self):
+        source = {
+            "message": "echo unit-test-token",
+            "nested": [{"authorization": "Bearer unit-test-token"}],
+        }
+        self.assertEqual(
+            runner.redact_value(source, "unit-test-token"),
+            {
+                "message": "echo [REDACTED]",
+                "nested": [{"authorization": "Bearer [REDACTED]"}],
+            },
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
