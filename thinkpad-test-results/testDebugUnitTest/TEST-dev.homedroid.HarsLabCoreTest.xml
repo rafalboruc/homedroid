@@ -1,9 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="dev.homedroid.HarsLabCoreTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-16T00:43:33.261Z" hostname="hars-thinkpad" time="0.006">
-  <properties/>
-  <testcase name="rejectsPublicMalformedAndNonIpv4Addresses" classname="dev.homedroid.HarsLabCoreTest" time="0.001"/>
-  <testcase name="acceptsPrivateLanAndTailscaleIpv4Addresses" classname="dev.homedroid.HarsLabCoreTest" time="0.001"/>
-  <testcase name="endpointAllowsOnlyReadOnlyMonitorPaths" classname="dev.homedroid.HarsLabCoreTest" time="0.003"/>
-  <system-out><![CDATA[]]></system-out>
-  <system-err><![CDATA[]]></system-err>
-</testsuite>
