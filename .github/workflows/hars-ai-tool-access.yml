@@ -17,6 +17,7 @@ on:
     branches:
       - feature/homedroid-ai-hars-node-1.3.0
       - feature/hars-ai-dual-tool-access
+      - feature/mcp-system-tools-only-policy
     paths:
       - ".github/workflows/hars-ai-tool-access.yml"
       - "app/src/main/java/dev/homedroid/HarsAi.kt"
@@ -73,13 +74,17 @@ jobs:
               "MCP catalogue includes services tool": 'Tool("list_services"' in core,
               "MCP catalogue includes network tool": 'Tool("network_info"' in core,
               "MCP attaches the HARS AI bridge": "attachHarsAi(this)" in hars and "fun attachHarsAi(bridge: HarsAi)" in mcp,
-              "MCP exposes Fedora catalogue dynamically": "externalMcpTools()" in mcp and "runExternalMcpTool(tool.name" in mcp,
-              "HARS catalogue failures remain observable": "externalCatalogError" in hars and "hars_gateway_status" in hars,
-              "HARS gateway diagnostic is callable through MCP": "if (name == \"hars_gateway_status\")" in hars and "externalGatewayStatus()" in hars,
+              "HomeDroid MCP exposes only system tools when Android switch is enabled": "if (harsAiBridge?.androidSystemToolsEnabled() == true) McpCore.catalogueTools() else emptyList()" in mcp,
+              "HomeDroid MCP does not forward Fedora HARS tools": "externalMcpTools()" not in mcp and "runExternalMcpTool" not in mcp,
+              "HomeDroid MCP rechecks Android switch before execution": "harsAiBridge?.androidSystemToolsEnabled() != true" in mcp,
+              "HARS AI retains Fedora-owned tool routing": "fetchFedoraTools(host, port, token, deviceId)" in hars and "callFedoraTool(host, port, token, deviceId, tool, args, remote)" in hars,
               "HARS bridge revalidates the live Fedora catalogue": "HARS tool is no longer present in Fedora's current catalogue" in hars,
               "HARS host accepts IP and DNS addresses": "fun isValidHost(host: String)" in Path("app/src/main/java/dev/homedroid/HarsLabCore.kt").read_text(),
               "HARS status requests force a tool call": "requiresLiveHarsTool" in hars and '|| requiresLiveHarsTool' in hars,
-              "Complete HomeDroid catalogue is available to MCP": "fun catalogueTools(): List<Tool> = TOOLS" in core and "val core = McpCore.catalogueTools()" in mcp,
+              "Complete HomeDroid catalogue is gated by Android system switch": "fun catalogueTools(): List<Tool> = TOOLS" in core and "if (systemToolsEnabled) McpCore.catalogueTools().forEach" in mcp,
+              "MCP dashboard agent is gated by Android system switch": "val tools = if (systemToolsEnabled) McpCore.tools(cfg.mcpAllowWrite) else emptyList()" in mcp,
+              "MCP pending approvals recheck Android system switch": "Android system commands are disabled in HARS AI settings" in mcp,
+              "Android toggle-only settings preserve Fedora host and port": 'if (body.has("host")) body.optString("host").trim()' in hars and 'else prefs.getString("host", "").orEmpty()' in hars and 'if (body.has("port")) editor.putInt("port", port)' in hars and "check(editor.commit())" in hars,
               "MCP enforces allowWrite when a write tool is called": "if (tool.requiresWritePermission && !cfg.mcpAllowWrite)" in mcp,
               "HARS side-effect tools are classified as gated writes": "requiresWritePermission = hasSideEffects" in Path("app/src/main/java/dev/homedroid/HarsLabCore.kt").read_text() and "destructiveHint = false" in Path("app/src/main/java/dev/homedroid/HarsLabCore.kt").read_text(),
           }
