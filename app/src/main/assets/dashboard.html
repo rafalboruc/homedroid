@@ -9410,6 +9410,17 @@ Object.assign(ACT, {
 registerPage('mcp', renderMcp, 0);
 // ---- HARS AI ---------------------------------------------------------------------------
 const harsx = {settings: null, models: [], model: stored('harsAiModel') || '', msgs: [], audit: [], pending: [], busy: false, status: null, events: null};
+function harsStamp(value) {
+  const time = Number(value);
+  return Number.isFinite(time) && time > 0
+    ? new Date(time).toLocaleString('pl-PL', {day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit'})
+    : '';
+}
+function harsDuration(value) {
+  const ms = Number(value);
+  if (!Number.isFinite(ms) || ms < 0) return '';
+  return ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(2)} s`;
+}
 const harsAiModelOptions = () => {
   const groups = {};
   harsx.models.forEach(m => (groups[m.local ? 'On this phone' : 'Cloud · ' + m.label] ||= []).push(m));
@@ -9425,11 +9436,24 @@ function drawHarsAiModels() {
 function drawHarsAiChat() {
   const log = $('#harsAiLog'), atEnd = log.scrollTop + log.clientHeight >= log.scrollHeight - 40;
   log.innerHTML = harsx.msgs.map(m => {
-    if (m.role === 'user') return `<div class="ai-msg user">${md(m.content)}</div>`;
-    if (m.error) return `<div class="ai-msg assistant error">${esc(m.error)}</div>`;
-    if (m.note) return `<div class="ai-msg assistant note">${esc(m.note)}</div>`;
-    const calls = (m.toolCalls || []).map(t => { const status = t.error ? 'Failed' : t.pending ? 'Waiting for approval' : t.rejected ? 'Rejected' : t.settled ? 'Approved' : 'Ran'; const tone = t.error ? 'failed' : t.pending ? 'starting' : 'running'; return `<details class="step"><summary><span class="mono">${esc(t.name)}</span><span class="badge ${tone}">${status}</span></summary>${t.result != null ? `<pre>${esc(String(t.result))}</pre>` : ''}${t.pending ? '<div class="hint">This Android action is waiting in the approval queue below.</div>' : ''}${t.error ? `<pre>${esc(t.error)}</pre>` : ''}</details>`; }).join('');
-    return `<div class="ai-msg assistant">${calls ? `<div class="steps">${calls}</div>` : ''}${m.content ? md(m.content) : m.thinking ? '<span class="spinner"></span>' : '<i class="muted">(no reply)</i>'}${m.model ? `<div class="meta">${m.where === 'local' ? 'On this phone' : m.where === 'cloud' ? 'Cloud' : ''} · ${esc(m.model)}</div>` : ''}</div>`;
+    if (m.role === 'user') return `<div class="ai-msg user">${md(m.content)}${m.sentAt ? `<div class="meta">Wysłano: ${esc(harsStamp(m.sentAt))}</div>` : ''}</div>`;
+    if (m.error) return `<div class="ai-msg assistant error">${esc(m.error)}${m.receivedAt ? `<div class="meta">Odpowiedź błędu: ${esc(harsStamp(m.receivedAt))}${m.sentAt ? ` · od wysłania: ${esc(harsDuration(m.receivedAt - m.sentAt))}` : ''}</div>` : ''}</div>`;
+    if (m.note) return `<div class="ai-msg assistant note">${esc(m.note)}${m.at ? `<div class="meta">${esc(harsStamp(m.at))}</div>` : ''}</div>`;
+    const calls = (m.toolCalls || []).map(t => {
+      const status = t.error ? 'Failed' : t.pending ? 'Waiting for approval' : t.rejected ? 'Rejected' : t.settled ? 'Approved' : 'Ran';
+      const tone = t.error ? 'failed' : t.pending ? 'starting' : 'running';
+      const timing = t.startedAt ? `<div class="meta">Start: ${esc(harsStamp(t.startedAt))}${t.completedAt ? ` · Koniec: ${esc(harsStamp(t.completedAt))}` : ''}${t.durationMs != null ? ` · ${esc(harsDuration(t.durationMs))}` : ''}</div>` : '';
+      return `<details class="step"><summary><span class="mono">${esc(t.name)}</span><span class="badge ${tone}">${status}</span></summary>${timing}${t.result != null ? `<pre>${esc(String(t.result))}</pre>` : ''}${t.pending ? '<div class="hint">This Android action is waiting in the approval queue below.</div>' : ''}${t.error ? `<pre>${esc(t.error)}</pre>` : ''}</details>`;
+    }).join('');
+    const timing = [
+      m.sentAt ? `Wysłano: ${harsStamp(m.sentAt)}` : '',
+      m.receivedAt ? `Przyjęto: ${harsStamp(m.receivedAt)}` : '',
+      m.startedAt ? `AI start: ${harsStamp(m.startedAt)}` : '',
+      m.completedAt ? `Zakończono: ${harsStamp(m.completedAt)}` : '',
+      m.clientReceivedAt ? `Odebrano: ${harsStamp(m.clientReceivedAt)}` : '',
+      m.durationMs != null ? `Łącznie: ${harsDuration(m.durationMs)}` : ''
+    ].filter(Boolean).join(' · ');
+    return `<div class="ai-msg assistant">${calls ? `<div class="steps">${calls}</div>` : ''}${m.content ? md(m.content) : m.thinking ? '<span class="spinner"></span>' : '<i class="muted">(no reply)</i>'}${m.model ? `<div class="meta">${m.where === 'local' ? 'On this phone' : m.where === 'cloud' ? 'Cloud' : ''} · ${esc(m.model)}</div>` : ''}${timing ? `<div class="meta">${esc(timing)}</div>` : ''}</div>`;
   }).join('') || `<div class="empty">${icon('sparkle')}<div>Ask HARS AI about HARS-LAB or this phone. It can use only the tool groups enabled above.</div></div>`;
   if (atEnd) log.scrollTop = log.scrollHeight;
   drawHarsAiModels(); $('#harsAiSend').disabled = harsx.busy;
@@ -9477,15 +9501,23 @@ async function harsAiRead(path, target) {
 }
 async function harsAiAsk(text) {
   if (harsx.busy || !text.trim()) return;
+  const sentAt = Date.now();
   const history = agentHistory(harsx.msgs);
-  harsx.msgs.push({role: 'user', content: text.trim()});
-  const reply = {role: 'assistant', content: '', thinking: true, toolCalls: []}; harsx.msgs.push(reply);
+  harsx.msgs.push({role: 'user', content: text.trim(), sentAt});
+  const reply = {role: 'assistant', content: '', thinking: true, toolCalls: [], sentAt}; harsx.msgs.push(reply);
   harsx.busy = true; drawHarsAiChat();
   try {
-    const r = await api('hars-ai/agent', {method: 'POST', body: {message: text.trim(), history, ...(harsx.model ? {model: harsx.model} : {})}});
-    Object.assign(reply, {content: r.reply, toolCalls: r.toolCalls || [], model: r.model, where: r.where, thinking: false});
+    const r = await api('hars-ai/agent', {method: 'POST', body: {message: text.trim(), history, sentAt, ...(harsx.model ? {model: harsx.model} : {})}});
+    Object.assign(reply, {
+      content: r.reply, toolCalls: r.toolCalls || [], model: r.model, where: r.where, thinking: false,
+      sentAt: r.sentAt || sentAt, receivedAt: r.receivedAt, startedAt: r.startedAt,
+      completedAt: r.completedAt, durationMs: r.durationMs, clientReceivedAt: Date.now()
+    });
     harsx.pending = r.pending || harsx.pending;
-  } catch (e) { harsx.msgs.pop(); harsx.msgs.push({role: 'assistant', error: e.message}); }
+  } catch (e) {
+    harsx.msgs.pop();
+    harsx.msgs.push({role: 'assistant', error: e.message, sentAt, receivedAt: Date.now()});
+  }
   harsx.busy = false; drawHarsAiChat(); drawHarsAiPending();
   await Promise.all([
     api('hars-ai/audit?limit=60').then(a => {harsx.audit = a.entries || []; drawHarsAiAudit();}).catch(() => {}),
