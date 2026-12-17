@@ -146,7 +146,8 @@ object HarsLabCore {
             // enforce the user's explicit allow-write setting before execution.
             val hasSideEffects = sideEffects != "none"
             result.add(McpCore.Tool(name, name.replace('_', ' '), description, JSONObject(schema.toString()),
-                write = hasSideEffects, readOnlyHint = !hasSideEffects, destructiveHint = false))
+                write = false, readOnlyHint = !hasSideEffects, destructiveHint = false,
+                requiresWritePermission = hasSideEffects))
         }
         return result
     }
