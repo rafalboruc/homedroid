@@ -145,8 +145,13 @@ object HarsLabCore {
         @Synchronized fun claim(toolName: String, node: String): Boolean {
             if (toolName != "get_node_status" && toolName != "get_node_reading") return true
             val normalized = node.trim().uppercase()
-            if (normalized.isEmpty()) return false
-            return attemptedNodes.add(normalized)
+            val targets = when (normalized) {
+                "ALL" -> setOf("SORTOWNIK", "ZASYP")
+                else -> if (isNode(normalized)) setOf(normalized) else return false
+            }
+            if (targets.any { it in attemptedNodes }) return false
+            attemptedNodes.addAll(targets)
+            return true
         }
     }
 
