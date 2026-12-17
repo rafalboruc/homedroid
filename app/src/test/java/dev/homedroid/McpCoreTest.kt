@@ -63,6 +63,32 @@ class McpCoreTest {
         assertEquals(1, rejected.size)
     }
 
+    @Test fun completeCatalogueListsWriteToolsButTheExecutionGateCanRefuseThem() {
+        var invoked = false
+        val s = McpCore.Server("1.0", { McpCore.catalogueTools() }, { tool, _ ->
+            if (tool.write) throw McpCore.ToolError("Write actions are disabled in MCP settings")
+            invoked = true
+            "ok"
+        })
+        val listed = send(s, req(1, "tools/list")).getJSONObject("result").getJSONArray("tools")
+        val byName = (0 until listed.length()).associate { i ->
+            val tool = listed.getJSONObject(i)
+            tool.getString("name") to tool
+        }
+        assertEquals(McpCore.TOOLS.size, byName.size)
+        for (name in listOf("restart_service", "redeploy", "wake_on_lan")) {
+            val annotations = byName.getValue(name).getJSONObject("annotations")
+            assertFalse("$name must be marked non-read-only", annotations.getBoolean("readOnlyHint"))
+            assertTrue("$name must be marked destructive", annotations.getBoolean("destructiveHint"))
+        }
+        val refused = send(s, req(2, "tools/call", JSONObject().put("name", "restart_service")
+            .put("arguments", JSONObject().put("name", "sshd"))))
+        assertTrue(refused.getJSONObject("result").getBoolean("isError"))
+        assertEquals("Write actions are disabled in MCP settings",
+            refused.getJSONObject("result").getJSONArray("content").getJSONObject(0).getString("text"))
+        assertFalse(invoked)
+    }
+
     @Test fun toolCallsValidateArgumentsAndReportToolErrors() {
         val s = server()
         val ok = send(s, req(1, "tools/call", JSONObject().put("name", "get_status")))
