@@ -23,13 +23,13 @@ jobs:
       - name: Run read-only HomeDroid and HARS acceptance tests
         shell: bash
         env:
-          MCP_URL: \${{ inputs.mcp_url }}
-          MCP_TOKEN: \${{ secrets.HOMEDROID_MCP_TOKEN }}
+          MCP_URL: ${{ inputs.mcp_url }}
+          MCP_TOKEN: ${{ secrets.HOMEDROID_MCP_TOKEN }}
           REPORT_DIR: artifacts/hars-acceptance
         run: |
           set -euo pipefail
           command -v python3 >/dev/null
-          if [[ -z "\${MCP_TOKEN}" ]]; then
+          if [[ -z "${MCP_TOKEN}" ]]; then
             echo "::error::HOMEDROID_MCP_TOKEN secret is missing"
             exit 1
           fi
@@ -39,7 +39,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: homedroid-hars-acceptance-\${{ github.run_number }}
+          name: homedroid-hars-acceptance-${{ github.run_number }}
           path: artifacts/hars-acceptance/
           if-no-files-found: warn
           retention-days: 30
