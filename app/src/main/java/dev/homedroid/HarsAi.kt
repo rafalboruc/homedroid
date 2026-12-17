@@ -477,7 +477,12 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
                                     "; sequence target " + stepTarget + " is not allowed")
                             }
                         }
-                        callFedoraTool(host, port, token, deviceId, tool, args, remote)
+                        if (tool.requiresWritePermission && !mcp.agentWriteAllowed()) {
+                        val reason = "Write actions are disabled in MCP settings"
+                        record(remote, tool.name, false, reason, args, null)
+                        throw McpCore.ToolError(reason)
+                    }
+                    callFedoraTool(host, port, token, deviceId, tool, args, remote)
                     }
                 },
                 queue = { tool, args ->
@@ -524,7 +529,7 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
             val tools = fetchFedoraTools(host, prefs.getInt("port", HarsLabCore.DEFAULT_PORT), token, androidDeviceId())
             externalCatalogError = null
             externalCatalogCount = tools.size
-            externalCatalogWriteCount = tools.count { it.write }
+            externalCatalogWriteCount = tools.count { it.requiresWritePermission }
             externalCatalogCheckedAt = System.currentTimeMillis()
             tools + gatewayStatusTool()
         } catch (e: Exception) {
