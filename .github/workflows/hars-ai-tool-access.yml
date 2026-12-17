@@ -1,0 +1,77 @@
+name: HARS AI tool access
+
+on:
+  pull_request:
+    branches:
+      - feature/homedroid-ai-hars-node-1.3.0
+    paths:
+      - ".github/workflows/hars-ai-tool-access.yml"
+      - "app/src/main/java/dev/homedroid/HarsAi.kt"
+      - "app/src/main/java/dev/homedroid/Mcp.kt"
+      - "app/src/main/java/dev/homedroid/McpCore.kt"
+      - "app/src/test/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hars-ai-tool-access-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tool-access-contract:
+    name: Verify HARS and Android tool visibility
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout PR
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - name: Verify tool access boundaries
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          hars = Path("app/src/main/java/dev/homedroid/HarsAi.kt").read_text()
+          mcp = Path("app/src/main/java/dev/homedroid/Mcp.kt").read_text()
+          core = Path("app/src/main/java/dev/homedroid/McpCore.kt").read_text()
+
+          checks = {
+              "HARS tools default enabled": 'getBoolean("hars_tools_enabled", true)' in hars,
+              "Android tools default disabled": 'getBoolean("android_tools_enabled", false)' in hars,
+              "HARS catalogue loaded only when HARS switch is enabled": bool(re.search(r"if \(harsEnabled\)\s*\{[\s\S]{0,1800}fetchFedoraTools", hars)),
+              "Android catalogue added only when Android switch is enabled": "if (androidEnabled) tools.addAll(mcp.agentTools())" in hars,
+              "Android tools are namespaced": 'McpCore.Tool("android_${tool.name}"' in mcp,
+              "Android execution strips namespace before exact catalogue lookup": 'tool.name.removePrefix("android_")' in mcp,
+              "Android write actions use approval queue": "mcp.queueHarsAgentTool(tool, args)" in hars,
+              "Android read/write permission follows MCP setting": "if (original.write && !cfg.mcpAllowWrite)" in mcp and "if (!original.write || !cfg.mcpAllowWrite)" in mcp,
+              "MCP catalogue includes status tool": 'Tool("get_status"' in core,
+              "MCP catalogue includes services tool": 'Tool("list_services"' in core,
+              "MCP catalogue includes network tool": 'Tool("network_info"' in core,
+              "Write tools are filtered by allowWrite": "fun tools(allowWrite: Boolean) = TOOLS.filter { allowWrite || !it.write }" in core,
+          }
+
+          for label, passed in checks.items():
+              print(f'{"PASS" if passed else "FAIL"}: {label}')
+          failed = [label for label, passed in checks.items() if not passed]
+          if failed:
+              raise SystemExit(f"{len(failed)} tool-access contract check(s) failed")
+          print(f"All {len(checks)} tool-access contract checks passed.")
+          PY
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Run Android MCP and HARS AI unit tests
+        run: ./gradlew testDebugUnitTest --no-daemon
+
