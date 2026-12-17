@@ -220,6 +220,7 @@ class HarsLabCoreTest {
         assertEquals(listOf("get_node_status", "run_diagnostic"), tools.map { it.name })
         assertTrue(tools[0].json().getJSONObject("annotations").getBoolean("readOnlyHint"))
         assertFalse(tools[1].json().getJSONObject("annotations").getBoolean("readOnlyHint"))
+        assertTrue("network-side-effect diagnostics must be gated writes", tools[1].write)
         assertFalse(tools[1].json().getJSONObject("annotations").getBoolean("destructiveHint"))
     }
 
