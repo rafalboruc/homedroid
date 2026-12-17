@@ -76,6 +76,34 @@ class McpCoreTest {
         assertEquals(listOf("get_status", "get_service_logs"), ran)
     }
 
+    @Test fun serverPublishesAndExecutesAChangingExternalCatalogue() {
+        val external = mutableListOf<McpCore.Tool>()
+        val invoked = mutableListOf<String>()
+        val s = McpCore.Server("1.0",
+            tools = { McpCore.tools(false) + external },
+            run = { tool, args -> invoked += tool.name + ":" + args.optString("node"); "fedora-live-result" })
+        fun listed() = send(s, req(1, "tools/list")).getJSONObject("result").getJSONArray("tools")
+            .let { list -> (0 until list.length()).map { list.getJSONObject(it).getString("name") } }
+
+        assertFalse("get_node_status" in listed())
+        val schema = JSONObject().put("type", "object")
+            .put("properties", JSONObject().put("node", JSONObject().put("type", "string")))
+            .put("required", JSONArray().put("node")).put("additionalProperties", false)
+        external += McpCore.Tool("get_node_status", "Node status", "Live Fedora node status", schema)
+        assertTrue("get_node_status" in listed())
+
+        val called = send(s, req(2, "tools/call", JSONObject()
+            .put("name", "get_node_status").put("arguments", JSONObject().put("node", "SORTOWNIK"))))
+        assertFalse(called.getJSONObject("result").getBoolean("isError"))
+        assertEquals("fedora-live-result", called.getJSONObject("result").getJSONArray("content").getJSONObject(0).getString("text"))
+        assertEquals(listOf("get_node_status:SORTOWNIK"), invoked)
+
+        external.clear()
+        val stale = send(s, req(3, "tools/call", JSONObject()
+            .put("name", "get_node_status").put("arguments", JSONObject().put("node", "SORTOWNIK"))))
+        assertEquals(McpCore.INVALID_PARAMS, stale.getJSONObject("error").getInt("code"))
+    }
+
     @Test fun schemaValidation() {
         val logs = McpCore.TOOLS.first { it.name == "get_service_logs" }.schema
         assertNull(McpCore.validate(logs, JSONObject().put("name", "sshd").put("lines", 20)))
