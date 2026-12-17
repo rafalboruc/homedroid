@@ -16,9 +16,9 @@ jobs:
   diagnose:
     # Deliberately isolated from pull_request and push events.
     runs-on: [self-hosted, linux, x64, homedroid-mcp]
-    timeout-minutes: 3
+    timeout-minutes: 5
     steps:
-      - name: Check tools and MCP authentication
+      - name: Discover tools and inspect HARS read-only status
         shell: bash
         env:
           MCP_URL: ${{ inputs.mcp_url }}
@@ -36,6 +36,7 @@ jobs:
           trap 'rm -rf "$tmp"' EXIT
           headers="$tmp/headers"
           body="$tmp/body"
+          SESSION_ID=""
 
           post_mcp() {
             local payload="$1"
@@ -68,8 +69,8 @@ jobs:
             fi
           }
 
-          echo "Connecting to configured HomeDroid MCP endpoint..."
-          post_mcp '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"homedroid-lan-diagnostic","version":"1.0"}}}'
+          echo "Connecting to HomeDroid MCP..."
+          post_mcp '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"homedroid-hars-readonly-diagnostic","version":"1.1"}}}'
           init_json="$(response_json)"
           echo "$init_json" | jq -e '.result.protocolVersion' >/dev/null
           echo "MCP initialize: OK (protocol $(echo "$init_json" | jq -r '.result.protocolVersion'))"
@@ -78,21 +79,33 @@ jobs:
           post_mcp '{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}'
           tools_json="$(response_json)"
           echo "$tools_json" | jq -e '.result.tools' >/dev/null
-          echo "Available MCP tools:"
-          echo "$tools_json" | jq -r '.result.tools[].name'
 
-          if ! echo "$tools_json" | jq -e '.result.tools[] | select(.name == "get_status")' >/dev/null; then
-            echo "::error::The get_status tool is not exposed by this MCP server."
-            exit 1
-          fi
+          echo
+          echo "===== COMPLETE AVAILABLE MCP TOOL LIST (name + description + input schema) ====="
+          echo "$tools_json" | jq '.result.tools[] | {name, description, inputSchema}'
 
-          post_mcp '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"get_status","arguments":{}}}'
-          status_json="$(response_json)"
-          if echo "$status_json" | jq -e '.error or .result.isError == true' >/dev/null; then
-            echo "::error::get_status returned an MCP error."
-            echo "$status_json" | jq .
-            exit 1
-          fi
-          echo "get_status result:"
-          echo "$status_json" | jq '.result'
-          echo "HomeDroid MCP LAN diagnostic completed successfully."
+          echo
+          echo "===== HARS / HOMEDROID READ-ONLY STATUS ====="
+          # Only read-only tools are invoked. No restart, redeploy, wake-on-LAN,
+          # file writes, or other state-changing operations are performed.
+          for tool in get_status list_services list_modules list_deployments network_info; do
+            if ! echo "$tools_json" | jq -e --arg name "$tool" '.result.tools[] | select(.name == $name)' >/dev/null; then
+              echo "Tool not exposed: $tool"
+              continue
+            fi
+
+            echo
+            echo "--- $tool ---"
+            payload="$(jq -cn --arg name "$tool" '{jsonrpc:"2.0",id:10,method:"tools/call",params:{name:$name,arguments:{}}}')"
+            post_mcp "$payload"
+            result_json="$(response_json)"
+            if echo "$result_json" | jq -e '.error or .result.isError == true' >/dev/null; then
+              echo "READ-ONLY TOOL ERROR: $tool"
+              echo "$result_json" | jq .
+              continue
+            fi
+            echo "$result_json" | jq '.result'
+          done
+
+          echo
+          echo "HomeDroid MCP read-only HARS diagnostic completed."
