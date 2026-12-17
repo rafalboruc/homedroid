@@ -9409,7 +9409,12 @@ Object.assign(ACT, {
 });
 registerPage('mcp', renderMcp, 0);
 // ---- HARS AI ---------------------------------------------------------------------------
-const harsx = {settings: null, models: [], model: stored('harsAiModel') || '', msgs: [], audit: [], pending: [], busy: false, status: null, events: null};
+const harsx = {settings: null, models: [], model: stored('harsAiModel') || '', msgs: (() => {
+  try {
+    const saved = JSON.parse(stored('harsAiChatLog') || '[]');
+    return Array.isArray(saved) ? saved.slice(-100) : [];
+  } catch (_) { return []; }
+})(), audit: [], pending: [], busy: false, status: null, events: null};
 function harsStamp(value) {
   const time = Number(value);
   return Number.isFinite(time) && time > 0
@@ -9457,6 +9462,7 @@ function drawHarsAiChat() {
   }).join('') || `<div class="empty">${icon('sparkle')}<div>Ask HARS AI about HARS-LAB or this phone. It can use only the tool groups enabled above.</div></div>`;
   if (atEnd) log.scrollTop = log.scrollHeight;
   drawHarsAiModels(); $('#harsAiSend').disabled = harsx.busy;
+  try { store('harsAiChatLog', JSON.stringify(harsx.msgs.slice(-100))); } catch (_) {}
 }
 function drawHarsAiPending() {
   const box = $('#harsAiPending');
