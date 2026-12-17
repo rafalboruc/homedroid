@@ -497,6 +497,7 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
 
     @Volatile private var externalCatalogError: String? = null
     @Volatile private var externalCatalogCount: Int = 0
+    @Volatile private var externalCatalogWriteCount: Int = 0
     @Volatile private var externalCatalogCheckedAt: Long = 0L
 
     private fun gatewayStatusTool(): McpCore.Tool = McpCore.Tool(
@@ -510,7 +511,11 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
 
     /** Current Fedora-owned catalogue exposed through the authenticated HomeDroid MCP gateway. */
     fun externalMcpTools(): List<McpCore.Tool> {
-        if (!prefs.getBoolean("hars_tools_enabled", true)) return emptyList()
+        if (!prefs.getBoolean("hars_tools_enabled", true)) {
+            externalCatalogCount = 0
+            externalCatalogWriteCount = 0
+            return emptyList()
+        }
         val host = prefs.getString("host", "").orEmpty()
         val token = secrets.get("android_ai_token").orEmpty()
         return try {
@@ -519,10 +524,13 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
             val tools = fetchFedoraTools(host, prefs.getInt("port", HarsLabCore.DEFAULT_PORT), token, androidDeviceId())
             externalCatalogError = null
             externalCatalogCount = tools.size
+            externalCatalogWriteCount = tools.count { it.write }
             externalCatalogCheckedAt = System.currentTimeMillis()
             tools + gatewayStatusTool()
         } catch (e: Exception) {
             externalCatalogError = (e.message ?: e.javaClass.simpleName).take(300)
+            externalCatalogCount = 0
+            externalCatalogWriteCount = 0
             externalCatalogCheckedAt = System.currentTimeMillis()
             listOf(gatewayStatusTool())
         }
@@ -533,7 +541,14 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
         .put("hostConfigured", prefs.getString("host", "").orEmpty().isNotBlank())
         .put("port", prefs.getInt("port", HarsLabCore.DEFAULT_PORT))
         .put("catalogSource", "FEDORA")
+        // Keep catalogTools for existing clients; it has always counted Fedora/HARS tools only.
         .put("catalogTools", externalCatalogCount)
+        .put("harsCatalogTools", externalCatalogCount)
+        .put("harsWriteTools", externalCatalogWriteCount)
+        .put("homeDroidTools", McpCore.TOOLS.size)
+        .put("homeDroidWriteTools", McpCore.TOOLS.count { it.write })
+        .put("totalTools", McpCore.TOOLS.size + if (prefs.getBoolean("hars_tools_enabled", true)) externalCatalogCount + 1 else 0)
+        .put("totalWriteTools", McpCore.TOOLS.count { it.write } + externalCatalogWriteCount)
         .put("lastCheckedAt", externalCatalogCheckedAt)
         .put("lastError", externalCatalogError ?: JSONObject.NULL)
         .toString()
