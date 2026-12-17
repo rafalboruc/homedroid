@@ -10,7 +10,7 @@
 ![Android 8+](https://img.shields.io/badge/Android-8%2B-3ddc84)
 ![免 root](https://img.shields.io/badge/root-not%20needed-00e5ff)
 
-**[官方網站](https://homedroid.seltiv.com/) · [影片指南](https://homedroid.seltiv.com/guides/) · [下載 1.0.0](https://github.com/sudiptacmd/homedroid/releases/tag/v1.0.0) · [桌面伴侶程式](#homedroid-desktop) · [回報問題](https://github.com/sudiptacmd/homedroid/issues/new/choose)**
+**[官方網站](https://homedroid.seltiv.com/) · [影片指南](https://homedroid.seltiv.com/guides/) · [上游專案版本](https://github.com/sudiptacmd/homedroid/releases) · [桌面伴侶程式](#homedroid-desktop) · [回報問題](https://github.com/sudiptacmd/homedroid/issues/new/choose)**
 
 抽屜裡那支舊手機仍有處理器、相機、Wi-Fi 和儲存空間，不必只用來充電。**Homedroid 能把舊 Android 手機變成自架家用伺服器**：可執行 Jellyfin、USB 隨身碟與 microSD 卡的 NAS、相片備份、網站、區域 AI 和智慧家庭服務。安裝一個 APK、啟動伺服器，再從瀏覽器開啟控制台。**不需要 root 或 Termux。**
 
