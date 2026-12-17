@@ -146,4 +146,42 @@ class McpToolNameNormalizationTest {
                 .getString("error").contains("unambiguous"),
         )
     }
+
+    @Test
+    fun agentRecordsToolExecutionTimingOnlyWhenRequested() {
+        val tool = harsStatusTool()
+        val function = JSONObject()
+            .put("name", tool.name)
+            .put("arguments", """{"node":"SORTOWNIK"}""")
+        val toolCall = JSONObject()
+            .put("id", "call-timed")
+            .put("type", "function")
+            .put("function", function)
+        val completion = JSONObject().put(
+            "choices",
+            JSONArray().put(JSONObject().put(
+                "message",
+                JSONObject().put("role", "assistant")
+                    .put("content", JSONObject.NULL)
+                    .put("tool_calls", JSONArray().put(toolCall)),
+            )),
+        )
+
+        val result = McpCore.agent(
+            messages = JSONArray(),
+            tools = listOf(tool),
+            complete = { completion },
+            execute = { _, _ -> "SORTOWNIK ONLINE" },
+            queue = { _, _ -> error("Read-only HARS tool must not be queued") },
+            rounds = 1,
+            recordTiming = true,
+        )
+        val call = result.getJSONArray("toolCalls").getJSONObject(0)
+
+        assertTrue(call.has("startedAt"))
+        assertTrue(call.has("completedAt"))
+        assertTrue(call.has("durationMs"))
+        assertTrue(call.getLong("completedAt") >= call.getLong("startedAt"))
+        assertTrue(call.getLong("durationMs") >= 0L)
+    }
 }
