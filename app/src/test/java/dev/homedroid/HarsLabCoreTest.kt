@@ -252,8 +252,8 @@ class HarsLabCoreTest {
     @Test fun queuedTaskRechecksAllowChangesImmediatelyBeforeExecution() {
         val observer = taskTool("get_node_status", false)
         val diagnostic = taskTool("run_diagnostic_sequence", true)
-        assertNull(HarsLabCore.requireTaskToolPermission(observer, false))
-        assertNull(HarsLabCore.requireTaskToolPermission(diagnostic, true))
+        assertNull(runCatching { HarsLabCore.requireTaskToolPermission(observer, false) }.exceptionOrNull())
+        assertNull(runCatching { HarsLabCore.requireTaskToolPermission(diagnostic, true) }.exceptionOrNull())
         val denied = runCatching { HarsLabCore.requireTaskToolPermission(diagnostic, false) }.exceptionOrNull()
         assertTrue(denied is McpCore.ToolError)
         assertEquals("Diagnostic network traffic is disabled in MCP settings", denied?.message)
