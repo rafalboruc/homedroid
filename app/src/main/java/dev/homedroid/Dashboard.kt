@@ -42,7 +42,7 @@ class Dashboard(private val ctx: Context) {
     private val routines = Routines(ctx, ai)
     private val databases = Databases(paths, files, apps, deploys, alpine)
     private val mcp = Mcp(ctx, cfg, files, ai) { route(it) }
-    private val harsAi = HarsAi(ctx, ai)
+    private val harsAi = HarsAi(ctx, ai, mcp)
     private val firewall: Firewall = Firewall(ctx) { domains.apply() }
     private val domains: Domains = Domains(ctx, paths, deploys, apps) { firewall.rules }
     private val ddns = Ddns(ctx)
