@@ -20,6 +20,12 @@ on:
       - "app/src/main/java/dev/homedroid/McpCore.kt"
       - "app/src/test/**"
   workflow_dispatch:
+    inputs:
+      live_mcp:
+        description: "Run authenticated MCP calls against the HomeDroid phone from a runner on its LAN"
+        required: true
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -61,6 +67,11 @@ jobs:
               "MCP catalogue includes status tool": 'Tool("get_status"' in core,
               "MCP catalogue includes services tool": 'Tool("list_services"' in core,
               "MCP catalogue includes network tool": 'Tool("network_info"' in core,
+              "MCP attaches the HARS AI bridge": "attachHarsAi(this)" in hars and "fun attachHarsAi(bridge: HarsAi)" in mcp,
+              "MCP exposes Fedora catalogue dynamically": "externalMcpTools()" in mcp and "runExternalMcpTool(tool.name" in mcp,
+              "HARS bridge revalidates the live Fedora catalogue": "HARS tool is no longer present in Fedora's current catalogue" in hars,
+              "HARS host accepts IP and DNS addresses": "fun isValidHost(host: String)" in Path("app/src/main/java/dev/homedroid/HarsLabCore.kt").read_text(),
+              "HARS status requests force a tool call": "requiresLiveHarsTool" in hars and '|| requiresLiveHarsTool' in hars,
               "Write tools are filtered by allowWrite": "fun tools(allowWrite: Boolean) = TOOLS.filter { allowWrite || !it.write }" in core,
           }
 
@@ -84,3 +95,98 @@ jobs:
       - name: Run Android MCP and HARS AI unit tests
         run: ./gradlew testDebugUnitTest --no-daemon
 
+  live-mcp-integration:
+    name: Call HomeDroid MCP and live HARS tools
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.live_mcp }}
+    runs-on: [self-hosted, linux, hars-lan]
+    timeout-minutes: 5
+    env:
+      HOMEDROID_MCP_URL: ${{ secrets.HOMEDROID_MCP_URL }}
+      HOMEDROID_MCP_TOKEN: ${{ secrets.HOMEDROID_MCP_TOKEN }}
+    steps:
+      - name: Verify MCP credentials are configured
+        shell: bash
+        run: |
+          test -n "$HOMEDROID_MCP_URL" || { echo "Missing HOMEDROID_MCP_URL secret"; exit 1; }
+          test -n "$HOMEDROID_MCP_TOKEN" || { echo "Missing HOMEDROID_MCP_TOKEN secret"; exit 1; }
+      - name: Initialize MCP, list tools, and call read-only HARS status
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.request, urllib.error
+
+          url = os.environ["HOMEDROID_MCP_URL"]
+          token = os.environ["HOMEDROID_MCP_TOKEN"]
+          request_id = 0
+
+          def rpc(method, params=None, notification=False):
+              global request_id
+              payload = {"jsonrpc": "2.0", "method": method}
+              if not notification:
+                  request_id += 1
+                  payload["id"] = request_id
+              if params is not None:
+                  payload["params"] = params
+              req = urllib.request.Request(url, data=json.dumps(payload).encode(),
+                  headers={"Authorization": "Bearer " + token,
+                           "Content-Type": "application/json",
+                           "Accept": "application/json, text/event-stream",
+                           "MCP-Protocol-Version": "2025-06-18"}, method="POST")
+              try:
+                  with urllib.request.urlopen(req, timeout=30) as response:
+                      raw = response.read()
+              except urllib.error.HTTPError as error:
+                  raise RuntimeError("MCP HTTP " + str(error.code)) from None
+              if notification and not raw:
+                  return None
+              try:
+                  result = json.loads(raw.decode())
+              except Exception:
+                  raise RuntimeError("MCP returned a non-JSON response") from None
+              if "error" in result:
+                  raise RuntimeError("MCP " + method + " failed: " + result["error"].get("message", "unknown error"))
+              return result.get("result", {})
+
+          rpc("initialize", {"protocolVersion": "2025-06-18", "capabilities": {},
+                             "clientInfo": {"name": "homedroid-lan-ci", "version": "1.0"}})
+          rpc("notifications/initialized", notification=True)
+          catalogue = rpc("tools/list")
+          tools = catalogue.get("tools", [])
+          by_name = {item.get("name"): item for item in tools}
+          print("MCP tools/list returned", len(tools), "tools")
+          for name in sorted(by_name):
+              print("TOOL:", name)
+
+          for name in ("get_status", "list_services", "network_info"):
+              if name not in by_name:
+                  raise RuntimeError("Missing HomeDroid core MCP tool: " + name)
+              result = rpc("tools/call", {"name": name, "arguments": {}})
+              if result.get("isError"):
+                  raise RuntimeError(name + " returned an MCP tool error")
+              print("PASS: live HomeDroid " + name)
+
+          tool = by_name.get("get_node_status")
+          if tool is None:
+              raise RuntimeError("Fedora HARS catalogue did not expose get_node_status; verify HARS commands are enabled")
+          schema = tool.get("inputSchema", {})
+          properties = schema.get("properties", {})
+          args = {}
+          for key in schema.get("required", []):
+              if key in ("node", "participant"):
+                  args[key] = "SORTOWNIK"
+              elif key == "reading":
+                  args[key] = "status"
+              elif key in properties and "enum" in properties[key]:
+                  enum = properties[key]["enum"]
+                  args[key] = "SORTOWNIK" if "SORTOWNIK" in enum else enum[0]
+              else:
+                  raise RuntimeError("Cannot safely supply required argument for HARS tool: " + key)
+          result = rpc("tools/call", {"name": "get_node_status", "arguments": args})
+          if result.get("isError"):
+              raise RuntimeError("Fedora get_node_status returned an MCP tool error")
+          content = result.get("content", [])
+          if not content or not any(item.get("text", "").strip() for item in content if item.get("type") == "text"):
+              raise RuntimeError("Fedora get_node_status returned no readable result")
+          print("PASS: live Fedora get_node_status for SORTOWNIK")
+          print("HARS result received; response content is intentionally not dumped to logs.")
+          PY
