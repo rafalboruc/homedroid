@@ -164,14 +164,14 @@ object RouterCore {
         val band: String,
         val mode: String,
         val frequencyMhz: Int,
-        /** Raw WifiAvailableChannel channel-width enum value, retained without reinterpretation. */
-        val channelWidthCode: Int,
+        /** Raw WifiAvailableChannel channel-width enum value, or null when the platform API is unavailable. */
+        val channelWidthCode: Int?,
     ) {
         init {
             require(band in setOf("2.4GHz", "5GHz", "6GHz", "60GHz"))
             require(mode in setOf("STA", "SAP"))
             require(frequencyMhz > 0)
-            require(channelWidthCode >= 0)
+            require(channelWidthCode == null || channelWidthCode >= 0)
         }
     }
 
