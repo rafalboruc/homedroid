@@ -270,3 +270,88 @@ Wymagane: ochrona sesji, CSRF dla cookie-based web sessions, ograniczenie prób 
 7. Jedna operacja systemowa na raz, z testami urządzeniowymi, audytem i planem odzyskiwania.
 
 Ten dokument jest kontraktem projektowym. Nazwy i typy mogą zostać dopasowane do konwencji repozytorium podczas implementacji, ale semantyka bezpieczeństwa i rozdzielenie modeli powinny zostać zachowane.
+
+## 11. Model WAN, SIM, modemów i interfejsów udostępniania
+
+### 11.1 Rozdzielenie tożsamości
+
+RouterCore musi przechowywać osobne encje i relacje dla:
+- **SimSlot** — fizyczny slot/port, indeksowany przez platformę; stan karty, np. `ABSENT`, `LOADED`, `READY`, `UNKNOWN`;
+- **Subscription** — Android `subscriptionId`, operator i dozwolone metadane; subId nie jest indeksem slotu;
+- **ModemEndpoint** — logiczny modem/phoneId i możliwości raportowane przez platformę;
+- **PhysicalSource** — fizyczne źródło łączności, np. konkretna karta/modem;
+- **AndroidNetwork** — obiekt `android.net.Network`;
+- **KernelInterface** — netdev z dynamiczną nazwą;
+- **WanCandidate** — źródło potencjalnego uplinku wraz z oceną dostępności i walidacji.
+
+Powiązania między tymi encjami mają kardynalność i pewność jawnie opisane. Nie wolno wnioskować slotu z `subscriptionId`, modemu z nazwy `rmnet*` ani aktywnego Internetu z samego faktu obecności interfejsu.
+
+### 11.2 Minimalne modele
+
+**SimSlot**
+- `slotIndex: Int`
+- `state: ABSENT | LOADED | READY | PIN_REQUIRED | PUK_REQUIRED | ERROR | UNKNOWN`
+- `subscriptionIds: Set<SubscriptionId>`
+- `observedAt: Instant`
+- `source: DataSource`
+
+**ModemEndpoint**
+- `phoneId: Int`
+- `logicalModemId: String?`
+- `slotIndex: Int?`
+- `state: AVAILABLE | ENABLED | DISABLED | UNKNOWN`
+- `capabilities: Set<CapabilityId>`
+- `observedAt: Instant`
+
+**WanCandidate**
+- `sourceId: SourceId`
+- `networkId: NetworkId?`
+- `interfaceId: InterfaceId?`
+- `kind: CELLULAR | WIFI_UPSTREAM | USB_UPSTREAM | VPN | ETHERNET | OTHER`
+- `internetValidated: Boolean?`
+- `isDefault: Boolean?`
+- `priority: Int?`
+- `state: AVAILABLE | CONNECTED | VALIDATED | DEGRADED | LOST | UNKNOWN`
+- `mappingConfidence: CONFIRMED | PROBABLE | UNKNOWN`
+
+Identyfikatory ICCID/IMSI i pełne numery abonenta nie są wymagane w modelu. Jeśli platforma wymaga ich chwilowo do mapowania, pozostają w pamięci procesu, są maskowane w diagnostyce i nie trafiają do logów/eventów.
+
+### 11.3 Routing i forwarding
+
+Topologia ma wspierać wiele kandydatów WAN i wiele interfejsów DOWNLINK. Model rozdziela:
+- wybór aktywnego WAN;
+- priorytety i polityki wyboru;
+- failover;
+- policy routing / routing per klient lub klasa ruchu, jeśli system to umożliwia;
+- forwarding między WAN i DOWNLINK;
+- NAT oraz firewall pakietowy;
+- routing pomiędzy segmentami LAN.
+
+Nie zakładać agregacji dwóch łączy LTE ani jednoczesnego użycia obu modemów dla jednego przepływu. Multi-WAN może oznaczać wybór/failover lub rozdział różnych przepływów — dokładna semantyka zależy od modemu, Androida, kernela i adaptera. Każda funkcja ma osobną capability i test urządzeniowy.
+
+### 11.4 Downlink i transporty
+
+**DownlinkInterface** opisuje drogę udostępniania:
+- `transport: WIFI | BLUETOOTH | USB | ETHERNET | OTHER`;
+- `mode: AP_TETHERING | PAN_TETHERING | USB_TETHERING | GADGET | BRIDGE | PROXY | UNKNOWN`;
+- `state: AVAILABLE | ENABLED | CONNECTED | DISABLED | BLOCKED | UNKNOWN`;
+- `clientVisibility: FULL | PARTIAL | NONE | UNKNOWN`;
+- `capabilityIds: Set<CapabilityId>`.
+
+Proxy aplikacyjny nie jest równoważny IP forwarding/NAT. Klienci proxy muszą być oznaczeni jako ruch PROXY; forwarding klientów tetheringu jako FORWARDED, jeśli źródło danych pozwala je rozróżnić.
+
+### 11.5 USB — sieć i urządzenia danych
+
+USB jest jednocześnie możliwym transportem sieciowym i osobną magistralą urządzeń. RouterCore nie może scalać tych zastosowań.
+
+- **USB networking:** tethering/gadget (np. RNDIS/NCM, zależnie od urządzenia), upstream lub downstream; wymaga osobnego mapowania netdev i capabilities.
+- **USB host:** wykrywanie podłączonych urządzeń, pamięci masowych i innych telefonów; informacje o klasie urządzenia, stanie montowania i dostępie tylko w zakresie dozwolonym przez system.
+- **USB peripheral/device:** tryb, w którym telefon udostępnia funkcje urządzenia USB hostowi; dostępność funkcji zależy od kontrolera i konfiguracji OEM.
+- **File bridge / NAS:** opcjonalna usługa udostępniania i pośredniczenia w transferze plików. To osobny moduł Storage/File Service z autoryzacją, zakresem udostępnienia i audytem, nie funkcja Router NAT.
+
+### 11.6 Poziomy dostępu i zachowanie
+
+Capabilities sprawdzamy osobno dla każdej operacji i transportu. Przykładowo odczyt stanu SIM może być dostępny, podczas gdy wybór danych SIM, włączenie tetheringu, modyfikacja tras lub montowanie nośnika mogą wymagać innych uprawnień. Root jest docelowym środowiskiem szerszej kontroli, ale nie omija ograniczeń sprzętowych, firmware, HAL, SELinux ani usług systemowych.
+
+Każda operacja zmieniająca routing lub udostępnianie wymaga: preflight capabilities, walidacji topologii, jawnego planu, autoryzacji, wykonania przez adapter, ponownego odczytu stanu, zdarzenia audytowego i — gdy to możliwe — rollbacku.
+
