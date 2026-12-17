@@ -1833,7 +1833,7 @@ html[data-skin^="el-capitane"] * { scrollbar-width: thin; scrollbar-color: color
     </section>
 
     <section data-view="hars-ai" class="hidden">
-      <div class="page-head"><div class="grow"><h1>HARS AI</h1><div class="sub">A separate HARS assistant connected to HARS-LAB. It observes status and events only; it cannot start tests or send commands to NODE.</div></div><button class="btn ghost sm" data-act="harsAiRefresh">Refresh</button></div>
+      <div class="page-head"><div class="grow"><h1>HARS AI</h1><div class="sub">One assistant with independent access controls for HARS-LAB and Android system tools.</div></div><button class="btn ghost sm" data-act="harsAiRefresh">Refresh</button></div>
       <div class="card pad">
         <div class="job-head"><h2 class="grow" style="margin:0">HARS-LAB connection</h2><span class="badge plain">Read-only</span></div>
         <div class="grid" style="grid-template-columns:minmax(0,2fr) minmax(110px,1fr);margin-top:12px">
@@ -1844,13 +1844,26 @@ html[data-skin^="el-capitane"] * { scrollbar-width: thin; scrollbar-color: color
         <div class="row" style="flex-wrap:wrap"><button class="btn primary" data-act="harsAiSave">Save connection</button><button class="btn" data-act="harsAiClearToken">Clear heartbeat token</button><button class="btn" data-act="harsAiStatus">Read status</button><button class="btn" data-act="harsAiEvents">Read recent events</button><button class="btn" data-act="harsAiProtocolStatus">Read LINK status</button><button class="btn" data-act="harsAiProtocolEvents">Read LINK events</button><span id="harsAiConnection" class="hint grow" style="min-width:0;overflow-wrap:anywhere;word-break:break-word">Not configured</span></div>
         <div class="hint" style="margin-top:8px">Telemetry remains read-only. The heartbeat uses a signed HMAC-SHA256 POST every 5 seconds; the shared secret is encrypted in Android Keystore and is never sent over Wi-Fi. Configure the same secret on Fedora as HARS_ANDROID_AI_TOKEN. Status/events remain GET-only.</div>
       </div>
+      <div class="card pad" style="margin-top:16px">
+        <h2 style="margin-top:0">Agent tool access</h2>
+        <div class="row" style="align-items:center;padding:8px 0">
+          <div class="grow"><b>HARS commands</b><div class="hint">Tools published by HARS-LAB on Fedora, including its constrained diagnostic tools.</div></div>
+          <button type="button" class="switch" id="harsAiHarsTools" role="switch" aria-checked="true" aria-label="Allow HARS commands" data-act="harsAiToggleHars"></button>
+        </div>
+        <div class="row" style="align-items:center;padding:8px 0;border-top:1px solid var(--line)">
+          <div class="grow"><b>Android system commands</b><div class="hint">HomeDroid MCP tools for phone status, services, modules, files and network. State-changing commands require the MCP write permission and your approval.</div></div>
+          <button type="button" class="switch" id="harsAiAndroidTools" role="switch" aria-checked="false" aria-label="Allow Android system commands" data-act="harsAiToggleAndroid"></button>
+        </div>
+        <div class="hint" id="harsAiAccessHint">Android changes remain governed by the separate MCP permission.</div>
+      </div>
       <div class="grid" style="margin-top:16px">
         <div class="card pad"><div class="job-head"><h2 class="grow" style="margin:0">HARS-LAB status</h2></div><pre id="harsAiStatus" class="mono" style="white-space:pre-wrap;overflow-wrap:anywhere;margin-bottom:0">Not read yet.</pre></div>
         <div class="card pad"><div class="job-head"><h2 class="grow" style="margin:0">Recent events</h2></div><pre id="harsAiEvents" class="mono" style="white-space:pre-wrap;overflow-wrap:anywhere;margin-bottom:0">Not read yet.</pre></div>
         <div class="card pad"><div class="job-head"><h2 class="grow" style="margin:0">HARS LINK protocol status</h2></div><pre id="harsAiProtocolStatus" class="mono" style="white-space:pre-wrap;overflow-wrap:anywhere;margin-bottom:0">Not read yet.</pre></div>
         <div class="card pad"><div class="job-head"><h2 class="grow" style="margin:0">HARS LINK protocol events</h2></div><pre id="harsAiProtocolEvents" class="mono" style="white-space:pre-wrap;overflow-wrap:anywhere;margin-bottom:0">Not read yet.</pre></div>
       </div>
-      <h2>HARS assistant</h2>
+      <div id="harsAiPending"></div>
+      <h2>HARS AI assistant</h2>
       <div class="card ai-chat">
         <div class="job-head" style="flex-wrap:wrap"><select id="harsAiModel" aria-label="Model" style="width:auto;max-width:100%"></select><span class="hint grow">Uses the live HARS snapshot; cloud models can also use HARS read-only tools.</span><button class="btn ghost sm" data-act="harsAiNew">New chat</button></div>
         <div id="harsAiNoModel"></div>
@@ -9396,7 +9409,7 @@ Object.assign(ACT, {
 });
 registerPage('mcp', renderMcp, 0);
 // ---- HARS AI ---------------------------------------------------------------------------
-const harsx = {settings: null, models: [], model: stored('harsAiModel') || '', msgs: [], audit: [], busy: false, status: null, events: null};
+const harsx = {settings: null, models: [], model: stored('harsAiModel') || '', msgs: [], audit: [], pending: [], busy: false, status: null, events: null};
 const harsAiModelOptions = () => {
   const groups = {};
   harsx.models.forEach(m => (groups[m.local ? 'On this phone' : 'Cloud · ' + m.label] ||= []).push(m));
@@ -9415,24 +9428,41 @@ function drawHarsAiChat() {
     if (m.role === 'user') return `<div class="ai-msg user">${md(m.content)}</div>`;
     if (m.error) return `<div class="ai-msg assistant error">${esc(m.error)}</div>`;
     if (m.note) return `<div class="ai-msg assistant note">${esc(m.note)}</div>`;
-    const calls = (m.toolCalls || []).map(t => `<details class="step"><summary><span class="mono">${esc(t.name)}</span><span class="badge ${t.error ? 'failed' : 'running'}">${t.error ? 'Failed' : 'Read'}</span></summary>${t.result != null ? `<pre>${esc(String(t.result))}</pre>` : ''}${t.error ? `<pre>${esc(t.error)}</pre>` : ''}</details>`).join('');
+    const calls = (m.toolCalls || []).map(t => `<details class="step"><summary><span class="mono">${esc(t.name)}</span><span class="badge ${t.error ? 'failed' : t.pending ? 'starting' : 'running'}">${t.error ? 'Failed' : t.pending ? 'Waiting for approval' : 'Ran'}</span></summary>${t.result != null ? `<pre>${esc(String(t.result))}</pre>` : ''}${t.pending ? '<div class="hint">This Android action is waiting in the approval queue below.</div>' : ''}${t.error ? `<pre>${esc(t.error)}</pre>` : ''}</details>`).join('');
     return `<div class="ai-msg assistant">${calls ? `<div class="steps">${calls}</div>` : ''}${m.content ? md(m.content) : m.thinking ? '<span class="spinner"></span>' : '<i class="muted">(no reply)</i>'}${m.model ? `<div class="meta">${m.where === 'local' ? 'On this phone' : m.where === 'cloud' ? 'Cloud' : ''} · ${esc(m.model)}</div>` : ''}</div>`;
   }).join('') || `<div class="empty">${icon('sparkle')}<div>Ask HARS AI to inspect the configured HARS-LAB status or recent events.<br><span class="hint">This assistant is observational only. It cannot run tests or command a NODE.</span></div></div>`;
   if (atEnd) log.scrollTop = log.scrollHeight;
   drawHarsAiModels(); $('#harsAiSend').disabled = harsx.busy;
 }
+function drawHarsAiPending() {
+  const box = $('#harsAiPending');
+  if (!box) return;
+  setHTML(box, harsx.pending.length ? `<div class="card pad" style="margin-bottom:16px;border-color:var(--warn)">
+    <div class="job-head"><b class="grow">Android actions waiting for approval</b><span class="badge starting">${harsx.pending.length}</span></div>
+    ${harsx.pending.map(p => `<div class="row" style="padding:10px 0;border-top:1px solid var(--line);align-items:flex-start">
+      <div class="grow"><b>${esc(p.title || p.name)}</b> <span class="mono hint">${esc(p.name)}</span><pre class="mono">${esc(JSON.stringify(p.args || {}, null, 2))}</pre></div>
+      <button class="btn primary sm" data-act="harsAiApprove" data-id="${esc(p.id)}">Approve</button>
+      <button class="btn ghost sm" data-act="harsAiReject" data-id="${esc(p.id)}">Reject</button>
+    </div>`).join('')}
+  </div>` : '');
+}
 function drawHarsAiAudit() {
   setHTML($('#harsAiAudit'), harsx.audit.length ? `<div class="gridwrap"><table class="dtable stack"><thead><tr><th>Time</th><th>Client</th><th>Tool</th><th>Result</th></tr></thead><tbody>${harsx.audit.slice().reverse().map(a => `<tr><td class="nowrap">${esc(clock(a.time))}</td><td class="mono muted">${esc(a.client || '')}</td><td class="mono">${esc(a.tool || '')}</td><td>${a.ok ? '<span class="badge running">OK</span>' : `<span class="badge failed">${esc(a.error || 'Failed')}</span>`}</td></tr>`).join('')}</tbody></table></div>` : `<div class="empty">${icon('logs')}<div>No HARS tool calls yet.</div></div>`);
 }
 async function renderHarsAi() {
-  const [settings, audit, ai] = await Promise.all([api('hars-ai/settings'), api('hars-ai/audit?limit=60').catch(() => ({entries: []})), api('ai').catch(() => ({models: []}))]);
-  harsx.settings = settings; harsx.audit = audit.entries || []; harsx.models = ai.models || [];
+  const [settings, audit, ai, pending] = await Promise.all([api('hars-ai/settings'), api('hars-ai/audit?limit=60').catch(() => ({entries: []})), api('ai').catch(() => ({models: []})), api('mcp/agent/pending').catch(() => ({pending: []}))]);
+  harsx.settings = settings; harsx.audit = audit.entries || []; harsx.models = ai.models || []; harsx.pending = pending.pending || [];
   if (document.activeElement !== $('#harsAiHost')) $('#harsAiHost').value = settings.host || '';
   if (document.activeElement !== $('#harsAiPort')) $('#harsAiPort').value = settings.port || 8080;
   if (document.activeElement !== $('#harsAiToken')) $('#harsAiToken').value = '';
   $('#harsAiConnection').textContent = (settings.configured ? `Configured · ${settings.host}:${settings.port}` : 'Not configured') +
     (settings.heartbeatConfigured ? ' · Android AI heartbeat secured' : ' · heartbeat token missing');
-  drawHarsAiModels(); drawHarsAiChat(); drawHarsAiAudit();
+  setSwitch($('#harsAiHarsTools'), settings.harsToolsEnabled !== false);
+  setSwitch($('#harsAiAndroidTools'), settings.androidToolsEnabled === true);
+  $('#harsAiAccessHint').textContent = settings.androidWriteAllowed
+    ? 'Android write tools are enabled in MCP settings; every state-changing action still waits for your approval.'
+    : 'Android access is read-only. Enable “Allow changes” in the MCP tab to offer state-changing Android commands.';
+  drawHarsAiModels(); drawHarsAiChat(); drawHarsAiPending(); drawHarsAiAudit();
 }
 async function harsAiRead(path, target) {
   try {
@@ -9454,13 +9484,49 @@ async function harsAiAsk(text) {
   try {
     const r = await api('hars-ai/agent', {method: 'POST', body: {message: text.trim(), history, ...(harsx.model ? {model: harsx.model} : {})}});
     Object.assign(reply, {content: r.reply, toolCalls: r.toolCalls || [], model: r.model, where: r.where, thinking: false});
+    harsx.pending = r.pending || harsx.pending;
   } catch (e) { harsx.msgs.pop(); harsx.msgs.push({role: 'assistant', error: e.message}); }
-  harsx.busy = false; drawHarsAiChat(); await api('hars-ai/audit?limit=60').then(a => {harsx.audit = a.entries || []; drawHarsAiAudit();}).catch(() => {});
+  harsx.busy = false; drawHarsAiChat(); drawHarsAiPending();
+  await Promise.all([
+    api('hars-ai/audit?limit=60').then(a => {harsx.audit = a.entries || []; drawHarsAiAudit();}).catch(() => {}),
+    api('mcp/agent/pending').then(p => {harsx.pending = p.pending || []; drawHarsAiPending();}).catch(() => {})
+  ]);
 }
 $('#harsAiForm').onsubmit = e => { e.preventDefault(); const t = $('#harsAiText'), v = t.value; t.value = ''; harsAiAsk(v); };
 $('#harsAiText').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('#harsAiForm').requestSubmit(); } };
 $('#harsAiModel').onchange = e => { harsx.model = e.target.value; store('harsAiModel', harsx.model); };
 Object.assign(ACT, {
+  async harsAiToggleHars(b) {
+    const on = !isOn(b);
+    try { harsx.settings = await api('hars-ai/settings', {method: 'POST', body: {harsToolsEnabled: on}}); setSwitch(b, on); toast(on ? 'HARS commands enabled' : 'HARS commands disabled'); }
+    catch (e) { toast(e.message, true); }
+    renderHarsAi();
+  },
+  async harsAiToggleAndroid(b) {
+    const on = !isOn(b);
+    try { harsx.settings = await api('hars-ai/settings', {method: 'POST', body: {androidToolsEnabled: on}}); setSwitch(b, on); toast(on ? 'Android system commands enabled' : 'Android system commands disabled'); }
+    catch (e) { toast(e.message, true); }
+    renderHarsAi();
+  },
+  async harsAiApprove(b) {
+    b.disabled = true;
+    try {
+      const r = await api('mcp/agent/approve', {method: 'POST', body: {id: b.dataset.id}});
+      harsx.pending = harsx.pending.filter(p => p.id !== r.id);
+      harsx.msgs.push({role: 'assistant', note: r.ok ? `Approved: ${r.name} ran. ${r.result || ''}` : `Approved, but ${r.name} failed: ${r.error}`});
+      toast(r.ok ? 'Android action completed' : 'Android action failed: ' + r.error, !r.ok);
+    } catch (e) { toast(e.message, true); }
+    drawHarsAiChat(); drawHarsAiPending(); refresh();
+  },
+  async harsAiReject(b) {
+    b.disabled = true;
+    try {
+      await api('mcp/agent/reject', {method: 'POST', body: {id: b.dataset.id}});
+      harsx.pending = harsx.pending.filter(p => p.id !== b.dataset.id);
+      harsx.msgs.push({role: 'assistant', note: 'Rejected. Nothing was changed.'});
+    } catch (e) { toast(e.message, true); }
+    drawHarsAiChat(); drawHarsAiPending(); refresh();
+  },
   async harsAiSave() {
     try {
       harsx.settings = await api('hars-ai/settings', {method: 'POST', body: {
