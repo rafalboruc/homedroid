@@ -1,6 +1,7 @@
 package dev.homedroid
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
@@ -24,6 +25,13 @@ internal object TelephonyDiagnosticCore {
     private const val UNSUPPORTED = "UNSUPPORTED"
     private const val ERROR = "ERROR"
 
+    /**
+     * Some identifiers are restricted to privileged/carrier-authorized callers.
+     * This diagnostic deliberately probes those APIs and converts denied access
+     * into a status; it never exposes the identifier itself. Platform
+     * SecurityExceptions are handled by the guarded reads below.
+     */
+    @SuppressLint("MissingPermission")
     fun snapshot(context: Context): JSONObject {
         val app = context.applicationContext
         val out = JSONObject()
