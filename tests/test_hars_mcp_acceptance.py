@@ -1,17 +1,20 @@
 """Unit tests for the read-only HomeDroid HARS MCP acceptance runner."""
 from __future__ import annotations
 
+import atexit
 import importlib.util
 import os
+import shutil
+import tempfile
 import threading
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from tempfile import TemporaryDirectory
 
 
-_TEST_OUT = TemporaryDirectory()
-os.environ.setdefault("REPORT_DIR", _TEST_OUT.name)
+_TEST_OUT = tempfile.mkdtemp(prefix="hars-mcp-acceptance-test-")
+atexit.register(shutil.rmtree, _TEST_OUT, ignore_errors=True)
+os.environ.setdefault("REPORT_DIR", _TEST_OUT)
 os.environ.setdefault("MCP_URL", "https://mcp.example.ts.net/mcp")
 os.environ.setdefault("MCP_TOKEN", "unit-test-token")
 os.environ.setdefault("MCP_ALLOWED_HOSTS", "mcp.example.ts.net")

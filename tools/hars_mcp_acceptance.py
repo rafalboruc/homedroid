@@ -127,9 +127,11 @@ class MCPClient:
                 self.session_id = response.headers.get("Mcp-Session-Id") or self.session_id
                 raw = response.read().decode("utf-8", "replace")
         except urllib.error.HTTPError as exc:
-            body = exc.read().decode("utf-8", "replace")[:500]
+            with exc:
+                code = exc.code
+                body = exc.read().decode("utf-8", "replace")[:500]
             raise MCPFailure(
-                f"{method}: HTTP {exc.code}: {redact(body, self.token)}"
+                f"{method}: HTTP {code}: {redact(body, self.token)}"
             ) from exc
         except Exception as exc:
             raise MCPFailure(f"{method}: {redact(exc, self.token)}") from exc
