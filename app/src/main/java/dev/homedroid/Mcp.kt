@@ -351,7 +351,7 @@ class Mcp(
             }
         }
         messages.put(JSONObject().put("role", "user").put("content", message))
-        val tools = McpCore.TOOLS
+        val tools = McpCore.tools(cfg.mcpAllowWrite)
         val out = try {
             McpCore.agent(messages, tools,
                 complete = { msgs ->
