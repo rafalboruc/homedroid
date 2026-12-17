@@ -115,7 +115,7 @@ object McpCore {
     fun openAiTools(tools: List<Tool>) = JSONArray().apply {
         tools.forEach { t ->
             put(JSONObject().put("type", "function").put("function", JSONObject()
-                .put("name", t.name).put("description", t.description + if (t.write) " Needs the user's approval." else "")
+                .put("name", t.name).put("description", t.description + " Tool name words: ${t.name.replace('_', ' ')}. In tool names, underscore means a space and separates ordinary words; interpret each segment separately. Always call the exact function name from this catalogue." + if (t.write) " Needs the user's approval." else "")
                 .put("parameters", t.schema)))
         }
     }
@@ -168,6 +168,22 @@ object McpCore {
         return o.toString().let { if (it.length > 300) it.take(300) + "…" else it }
     }
 
+    /**
+     * Resolve a model-emitted tool name without making the execution layer fuzzy:
+     * exact names win; otherwise underscores and spaces are equivalent separators.
+     * A normalized match is accepted only when it identifies exactly one catalogue tool.
+     */
+    private fun normalizeToolName(name: String): String =
+        name.replace('_', ' ').trim().lowercase()
+            .split(Regex("\\s+")).filter { it.isNotEmpty() }.joinToString(" ")
+
+    private fun resolveTool(tools: List<Tool>, requestedName: String): Tool? {
+        tools.firstOrNull { it.name == requestedName }?.let { return it }
+        val normalized = normalizeToolName(requestedName)
+        if (normalized.isEmpty()) return null
+        return tools.filter { normalizeToolName(it.name) == normalized }.singleOrNull()
+    }
+
     const val AGENT_ROUNDS = 5
     private const val TOOL_OUTPUT = 6000
 
@@ -205,7 +221,8 @@ object McpCore {
                 } catch (_: JSONException) { null }
                 val output = if (args == null) "Error: the arguments aren't valid JSON".also { record.put("error", it) } else try {
                     record.put("args", args)
-                    val tool = tools.firstOrNull { it.name == name } ?: throw ToolError("There is no tool called $name")
+                    val tool = resolveTool(tools, name) ?: throw ToolError("There is no unambiguous tool called $name")
+                    if (tool.name != name) record.put("requested_name", name).put("name", tool.name)
                     validate(tool.schema, args)?.let { throw ToolError(it) }
                     if (tool.write) {
                         val pending = queue(tool, args)
