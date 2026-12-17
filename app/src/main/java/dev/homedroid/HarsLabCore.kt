@@ -21,6 +21,8 @@ object HarsLabCore {
     const val ANDROID_AI_HEARTBEAT_PATH = "/api/android-ai/heartbeat"
     const val ANDROID_AI_TASK_CLAIM_PATH = "/api/android-ai/tasks/claim"
     const val ANDROID_AI_TASK_RESULT_PATH = "/api/android-ai/tasks/result"
+    const val ANDROID_AI_TOOL_CATALOG_PATH = "/api/android-ai/tools/catalog"
+    const val ANDROID_AI_TOOL_CALL_PATH = "/api/android-ai/tools/call"
     const val ANDROID_AI_HEARTBEAT_INTERVAL_MS = 5_000L
     // Task claims are asynchronous; avoid frequent idle HTTP connections to the monitor.
     const val ANDROID_AI_TASK_POLL_INTERVAL_MS = 10_000L
@@ -90,11 +92,63 @@ object HarsLabCore {
         return "http://$host:$port$path"
     }
 
+    fun toolEndpoint(host: String, port: Int, path: String): String {
+        require(isPrivateIpv4(host)) { "Use a private IPv4 address for the HARS-LAB host" }
+        require(port in 1..65535) { "HARS-LAB port must be between 1 and 65535" }
+        require(path in setOf(ANDROID_AI_TOOL_CATALOG_PATH, ANDROID_AI_TOOL_CALL_PATH)) {
+            "Unsupported HARS-LAB Android AI tool endpoint"
+        }
+        return "http://$host:$port$path"
+    }
+
+    /** Canonical JSON matching Python json.dumps(sort_keys=true, separators=(',', ':'), ensure_ascii=false). */
+    private fun canonicalJson(value: Any?): String = when {
+        value == null || value === JSONObject.NULL -> "null"
+        value is JSONObject -> value.keys().asSequence().toList().sorted().joinToString(prefix = "{", postfix = "}", separator = ",") { key -> JSONObject.quote(key) + ":" + canonicalJson(value.get(key)) }
+        value is org.json.JSONArray -> (0 until value.length()).joinToString(prefix = "[", postfix = "]", separator = ",") { index -> canonicalJson(value.get(index)) }
+        value is String -> JSONObject.quote(value)
+        value is Boolean -> value.toString()
+        value is Number -> value.toString()
+        else -> throw IllegalArgumentException("Unsupported JSON argument value")
+    }
+
+    fun androidAiToolSignature(token: String, action: String, timestamp: Long, deviceId: String,
+        nonce: String, toolName: String, arguments: JSONObject): String {
+        require(action in setOf("TOOL_CATALOG", "TOOL_CALL")) { "Unsupported HARS AI tool action" }
+        require(toolName.matches(Regex("[A-Za-z0-9_. -]{1,80}"))) { "Invalid HARS AI tool name" }
+        val canonicalArguments = canonicalJson(arguments)
+        require(canonicalArguments.length <= 8000) { "HARS AI tool arguments are too long" }
+        return androidAiTaskSignature(token, action, timestamp, deviceId, nonce, toolName, "CALL", canonicalArguments)
+    }
+
+    /** Convert the authenticated Fedora catalog into the Android model's function definitions. */
+    fun parseToolCatalog(json: JSONObject): List<McpCore.Tool> {
+        require(json.optBoolean("ok")) { "Fedora did not return an AI tool catalog" }
+        require(json.optString("execution_side") == "FEDORA") { "HARS AI tools must execute on Fedora" }
+        require(!json.optBoolean("actuation_enabled")) { "Fedora reports actuator control enabled; refusing tool catalog" }
+        val entries = json.optJSONArray("tools") ?: throw IllegalArgumentException("Fedora tool catalog is missing")
+        require(entries.length() in 1..32) { "Fedora tool catalog has an invalid size" }
+        val result = ArrayList<McpCore.Tool>()
+        val names = HashSet<String>()
+        for (index in 0 until entries.length()) {
+            val item = entries.optJSONObject(index) ?: throw IllegalArgumentException("Invalid Fedora tool entry")
+            val name = item.optString("name")
+            val description = item.optString("description")
+            val schema = item.optJSONObject("parameters")
+            val sideEffects = item.optString("side_effects")
+            require(name.matches(Regex("[A-Za-z0-9_]{1,64}")) && names.add(name)) { "Fedora tool name is invalid or duplicated" }
+            require(description.isNotBlank() && schema != null && schema.optString("type") == "object") { "Fedora tool definition is incomplete: $name" }
+            require(sideEffects in setOf("none", "diagnostic_network_traffic_only")) { "Fedora tool has unsupported side effects: $name" }
+            result.add(McpCore.Tool(name, name.replace('_', ' '), description, JSONObject(schema.toString()),
+                write = false, readOnlyHint = sideEffects == "none"))
+        }
+        return result
+    }
     /** Must match HARS-LAB's action-specific task HMAC canonical fields. */
     fun androidAiTaskSignature(token: String, action: String, timestamp: Long, deviceId: String,
         nonce: String, taskId: String = "", status: String = "", response: String = ""): String {
         require(token.length in 32..256) { "HARS-LAB token must contain 32–256 characters" }
-        require(action in setOf("TASK_CLAIM", "TASK_RESULT")) { "Unsupported HARS AI task action" }
+        require(action in setOf("TASK_CLAIM", "TASK_RESULT", "TOOL_CALL", "TOOL_CATALOG")) { "Unsupported HARS AI task/tool action" }
         require(deviceId.matches(Regex("[A-Za-z0-9._:-]{8,80}"))) { "Invalid Android AI device ID" }
         require(nonce.matches(Regex("[A-Za-z0-9._:-]{16,80}"))) { "Invalid Android AI task nonce" }
         require(response.length <= 8000) { "HARS AI task response is too long" }
