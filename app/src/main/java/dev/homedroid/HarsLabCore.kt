@@ -123,6 +123,17 @@ object HarsLabCore {
         return androidAiTaskSignature(token, action, timestamp, deviceId, nonce, toolName, "CALL", canonicalArguments)
     }
 
+    /** Hide Fedora tools that can generate diagnostic CAN/Wi-Fi traffic unless explicitly allowed. */
+    fun taskTools(tools: List<McpCore.Tool>, allowWrite: Boolean): List<McpCore.Tool> =
+        tools.filter { allowWrite || !it.requiresWritePermission }
+
+    /** Re-check the live permission immediately before a queued task forwards a tool call. */
+    fun requireTaskToolPermission(tool: McpCore.Tool, allowWrite: Boolean) {
+        if (tool.requiresWritePermission && !allowWrite) {
+            throw McpCore.ToolError("Diagnostic network traffic is disabled in MCP settings")
+        }
+    }
+
     /** Convert the authenticated Fedora catalog into the Android model's function definitions. */
     fun parseToolCatalog(json: JSONObject): List<McpCore.Tool> {
         require(json.optBoolean("ok")) { "Fedora did not return an AI tool catalog" }
