@@ -310,6 +310,7 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
     fun handle(r: Request, seg: List<String>, fromPeer: Boolean = false): Response {
         if (fromPeer) return Response.error(403, "HARS AI is available only on this phone's dashboard")
         val body by lazy { if (r.method == "POST") r.json() else JSONObject() }
+        val requestReceivedAt = System.currentTimeMillis()
         return when {
             r.method == "GET" && seg == listOf("settings") -> Response.json(settings())
             r.method == "POST" && seg == listOf("settings") -> saveSettings(body)
@@ -319,7 +320,7 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
             r.method == "GET" && seg == listOf("protocol", "events") -> observe(HarsLabCore.PROTOCOL_EVENTS_PATH)
             r.method == "GET" && seg == listOf("audit") ->
                 Response.json(JSONObject().put("entries", auditTail((r.query["limit"]?.toIntOrNull() ?: 60).coerceIn(1, 500))))
-            r.method == "POST" && seg == listOf("agent") -> agent(body, r.client)
+            r.method == "POST" && seg == listOf("agent") -> agent(body, r.client, requestReceivedAt)
             else -> Response.error(404, "No such HARS AI endpoint")
         }
     }
@@ -379,7 +380,9 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
         }
     }
 
-    private fun agent(body: JSONObject, remote: String): Response {
+    private fun agent(body: JSONObject, remote: String, requestReceivedAt: Long): Response {
+        val sentAt = body.optLong("sentAt", requestReceivedAt)
+        val agentStartedAt = System.currentTimeMillis()
         val message = body.optString("message").trim()
         if (message.isEmpty() || message.length > 8000) return Response.error(400, "Write a message (up to 8000 characters)")
         val harsEnabled = prefs.getBoolean("hars_tools_enabled", true)
@@ -504,6 +507,7 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
                         mcp.queueHarsAgentTool(tool, args)
                     } else throw McpCore.ToolError("HARS AI does not queue physical actions; run only named diagnostics through Fedora's constrained test engine")
                 },
+                recordTiming = true,
             )
         } catch (e: Exception) {
             return Response.error(502, e.message ?: "The model failed")
@@ -511,8 +515,14 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
         if (out.optString("reply").isBlank()) {
             return Response.error(502, "The selected model returned an empty HARS AI answer. Check the AI model status and local model log.")
         }
+        val completedAt = System.currentTimeMillis()
         return Response.json(out.put("model", target.id).put("where", if (target.local) "local" else "cloud")
-            .put("pending", mcp.pendingAgentActions()))
+            .put("pending", mcp.pendingAgentActions())
+            .put("sentAt", sentAt)
+            .put("receivedAt", requestReceivedAt)
+            .put("startedAt", agentStartedAt)
+            .put("completedAt", completedAt)
+            .put("durationMs", (completedAt - agentStartedAt).coerceAtLeast(0L)))
     }
 
     @Volatile private var externalCatalogError: String? = null
