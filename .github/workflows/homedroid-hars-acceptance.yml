@@ -33,6 +33,7 @@ jobs:
             echo "::error::HOMEDROID_MCP_TOKEN secret is missing"
             exit 1
           fi
+          python3 -m py_compile tools/hars_mcp_acceptance.py
           python3 tools/hars_mcp_acceptance.py
 
       - name: Upload JSON and Markdown acceptance reports
