@@ -9,8 +9,8 @@
 
 # Homedroid: حوّل هاتفك القديم إلى خادم منزلي
 
-[![Release](https://img.shields.io/github/v/release/sudiptacmd/homedroid?include_prereleases&label=release&color=2ea043)](https://github.com/sudiptacmd/homedroid/releases)
-[![Build](https://img.shields.io/github/actions/workflow/status/sudiptacmd/homedroid/build.yml?branch=main)](https://github.com/sudiptacmd/homedroid/actions/workflows/build.yml)
+[![Upstream release](https://img.shields.io/github/v/release/sudiptacmd/homedroid?include_prereleases&label=upstream%20release&color=2ea043)](https://github.com/sudiptacmd/homedroid/releases)
+[![Fork build](https://img.shields.io/github/actions/workflow/status/rafalboruc/homedroid/build.yml?branch=main&label=fork%20build)](https://github.com/rafalboruc/homedroid/actions/workflows/build.yml)
 [![GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-3ddc84)](LICENSE)
 ![Android 8+](https://img.shields.io/badge/Android-8%2B-3ddc84)
 ![No root](https://img.shields.io/badge/root-not%20needed-00e5ff)
