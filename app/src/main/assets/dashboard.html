@@ -1865,7 +1865,7 @@ html[data-skin^="el-capitane"] * { scrollbar-width: thin; scrollbar-color: color
       <div id="harsAiPending"></div>
       <h2>HARS AI assistant</h2>
       <div class="card ai-chat">
-        <div class="job-head" style="flex-wrap:wrap"><select id="harsAiModel" aria-label="Model" style="width:auto;max-width:100%"></select><span class="hint grow">Uses the live HARS snapshot; cloud models can also use HARS read-only tools.</span><button class="btn ghost sm" data-act="harsAiNew">New chat</button></div>
+        <div class="job-head" style="flex-wrap:wrap"><select id="harsAiModel" aria-label="Model" style="width:auto;max-width:100%"></select><span class="hint grow">Uses the enabled HARS and Android tool groups. Android changes wait for your approval.</span><button class="btn ghost sm" data-act="harsAiNew">New chat</button></div>
         <div id="harsAiNoModel"></div>
         <div class="ai-log" id="harsAiLog" translate="no" aria-live="polite"></div>
         <form class="ai-input" id="harsAiForm"><textarea id="harsAiText" rows="2" placeholder="Ask about HARS-LAB status or recent protocol events…" aria-label="HARS AI message"></textarea><button class="btn primary" id="harsAiSend" type="submit">Send</button></form>
@@ -9428,9 +9428,9 @@ function drawHarsAiChat() {
     if (m.role === 'user') return `<div class="ai-msg user">${md(m.content)}</div>`;
     if (m.error) return `<div class="ai-msg assistant error">${esc(m.error)}</div>`;
     if (m.note) return `<div class="ai-msg assistant note">${esc(m.note)}</div>`;
-    const calls = (m.toolCalls || []).map(t => `<details class="step"><summary><span class="mono">${esc(t.name)}</span><span class="badge ${t.error ? 'failed' : t.pending ? 'starting' : 'running'}">${t.error ? 'Failed' : t.pending ? 'Waiting for approval' : 'Ran'}</span></summary>${t.result != null ? `<pre>${esc(String(t.result))}</pre>` : ''}${t.pending ? '<div class="hint">This Android action is waiting in the approval queue below.</div>' : ''}${t.error ? `<pre>${esc(t.error)}</pre>` : ''}</details>`).join('');
+    const calls = (m.toolCalls || []).map(t => { const status = t.error ? 'Failed' : t.pending ? 'Waiting for approval' : t.rejected ? 'Rejected' : t.settled ? 'Approved' : 'Ran'; const tone = t.error ? 'failed' : t.pending ? 'starting' : 'running'; return `<details class="step"><summary><span class="mono">${esc(t.name)}</span><span class="badge ${tone}">${status}</span></summary>${t.result != null ? `<pre>${esc(String(t.result))}</pre>` : ''}${t.pending ? '<div class="hint">This Android action is waiting in the approval queue below.</div>' : ''}${t.error ? `<pre>${esc(t.error)}</pre>` : ''}</details>`; }).join('');
     return `<div class="ai-msg assistant">${calls ? `<div class="steps">${calls}</div>` : ''}${m.content ? md(m.content) : m.thinking ? '<span class="spinner"></span>' : '<i class="muted">(no reply)</i>'}${m.model ? `<div class="meta">${m.where === 'local' ? 'On this phone' : m.where === 'cloud' ? 'Cloud' : ''} · ${esc(m.model)}</div>` : ''}</div>`;
-  }).join('') || `<div class="empty">${icon('sparkle')}<div>Ask HARS AI to inspect the configured HARS-LAB status or recent events.<br><span class="hint">This assistant is observational only. It cannot run tests or command a NODE.</span></div></div>`;
+  }).join('') || `<div class="empty">${icon('sparkle')}<div>Ask HARS AI about HARS-LAB or this phone. It can use only the tool groups enabled above.</div></div>`;
   if (atEnd) log.scrollTop = log.scrollHeight;
   drawHarsAiModels(); $('#harsAiSend').disabled = harsx.busy;
 }
@@ -9513,6 +9513,7 @@ Object.assign(ACT, {
     try {
       const r = await api('mcp/agent/approve', {method: 'POST', body: {id: b.dataset.id}});
       harsx.pending = harsx.pending.filter(p => p.id !== r.id);
+      for (const m of harsx.msgs) for (const t of m.toolCalls || []) if (t.id === r.id) { t.pending = false; t.settled = r.ok ? 'Approved and ran' : 'Failed'; if (r.ok) t.result = r.result; else t.error = r.error; }
       harsx.msgs.push({role: 'assistant', note: r.ok ? `Approved: ${r.name} ran. ${r.result || ''}` : `Approved, but ${r.name} failed: ${r.error}`});
       toast(r.ok ? 'Android action completed' : 'Android action failed: ' + r.error, !r.ok);
     } catch (e) { toast(e.message, true); }
@@ -9523,6 +9524,7 @@ Object.assign(ACT, {
     try {
       await api('mcp/agent/reject', {method: 'POST', body: {id: b.dataset.id}});
       harsx.pending = harsx.pending.filter(p => p.id !== b.dataset.id);
+      for (const m of harsx.msgs) for (const t of m.toolCalls || []) if (t.id === b.dataset.id) { t.pending = false; t.rejected = true; }
       harsx.msgs.push({role: 'assistant', note: 'Rejected. Nothing was changed.'});
     } catch (e) { toast(e.message, true); }
     drawHarsAiChat(); drawHarsAiPending(); refresh();
