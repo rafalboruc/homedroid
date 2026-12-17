@@ -62,6 +62,16 @@ test('HARS-LAB endpoints are allowlisted and HomeDroid MCP stays HARS-free', () 
   assert.match(mcp, /fun agent\(/);
 });
 
+test('HARS AI partial settings updates preserve the saved Fedora host and port', () => {
+  const save = ai.slice(ai.indexOf('private fun saveSettings(body: JSONObject)'), ai.indexOf('private fun observe(path: String)'));
+  assert.match(save, /if \(body\.has\("host"\)\) body\.optString\("host"\)\.trim\(\)\s*else prefs\.getString\("host", ""\)\.orEmpty\(\)/);
+  assert.match(save, /if \(body\.has\("port"\)\) body\.optInt\("port", HarsLabCore\.DEFAULT_PORT\)\s*else prefs\.getInt\("port", HarsLabCore\.DEFAULT_PORT\)/);
+  assert.match(save, /if \(body\.has\("host"\)\) editor\.putString\("host", host\)/);
+  assert.match(save, /if \(body\.has\("port"\)\) editor\.putInt\("port", port\)/);
+  assert.match(save, /check\(editor\.commit\(\)\)/);
+  assert.doesNotMatch(save, /prefs\.edit\(\)\.putString\("host", host\)/);
+});
+
 test('HARS AI configuration and agent are local to this phone, not cluster peers', () => {
   assert.match(dashboard, /harsAi\.handle\(r, seg\.drop\(1\), fromPeer = peer != null\)/);
   assert.match(ai, /if \(fromPeer\) return Response\.error\(403/);
