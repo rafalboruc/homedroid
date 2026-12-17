@@ -100,12 +100,17 @@ class Mcp(
     private fun server(client: String) = McpCore.Server(
         version(),
         tools = {
-            val core = McpCore.tools(cfg.mcpAllowWrite)
+            // Publish the full HomeDroid catalogue. Write tools are discoverable, but calls remain
+            // blocked below until the user explicitly enables "allow write" in MCP settings.
+            val core = McpCore.catalogueTools()
             val coreNames = core.mapTo(HashSet()) { it.name }
             val hars = runCatching { harsAiBridge?.externalMcpTools().orEmpty() }.getOrDefault(emptyList()).filterNot { it.name in coreNames }
             core + hars
         },
         run = { tool, args ->
+            if (tool.write && !cfg.mcpAllowWrite) {
+                throw McpCore.ToolError("Write actions are disabled in MCP settings")
+            }
             if (McpCore.TOOLS.any { it.name == tool.name }) runTool(tool, args, client, "mcp")
             else harsAiBridge?.runExternalMcpTool(tool.name, args, client)
                 ?: throw McpCore.ToolError("HARS AI bridge is not available")
