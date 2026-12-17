@@ -1,9 +1,11 @@
+> **翻譯版本提醒：** 本繁體中文（台灣）文件是 Homedroid `v1.0.0` 的歷史翻譯快照，並非目前分支的完整說明。此儲存庫是包含 HARS 整合與其他分支變更的開發分支，沒有獨立發布 APK 或 Desktop 套件。最新的分支狀態、建置與下載來源說明，請參閱[英文 README](README.md)。
+
 # Homedroid：讓舊 Android 手機變成家用伺服器
 
 **[English](README.md) | [العربية](README.ar.md) | 繁體中文（台灣）**
 
-[![版本](https://img.shields.io/github/v/release/sudiptacmd/homedroid?include_prereleases&label=release&color=2ea043)](https://github.com/sudiptacmd/homedroid/releases)
-[![建置](https://img.shields.io/github/actions/workflow/status/sudiptacmd/homedroid/build.yml?branch=main)](https://github.com/sudiptacmd/homedroid/actions/workflows/build.yml)
+[![上游版本](https://img.shields.io/github/v/release/sudiptacmd/homedroid?include_prereleases&label=upstream%20release&color=2ea043)](https://github.com/sudiptacmd/homedroid/releases)
+[![此分支建置](https://img.shields.io/github/actions/workflow/status/rafalboruc/homedroid/build.yml?branch=main&label=fork%20build)](https://github.com/rafalboruc/homedroid/actions/workflows/build.yml)
 [![GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-3ddc84)](LICENSE)
 ![Android 8+](https://img.shields.io/badge/Android-8%2B-3ddc84)
 ![免 root](https://img.shields.io/badge/root-not%20needed-00e5ff)
