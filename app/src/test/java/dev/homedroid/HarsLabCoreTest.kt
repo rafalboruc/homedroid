@@ -235,6 +235,16 @@ class HarsLabCoreTest {
         assertTrue(runCatching { HarsLabCore.parseToolCatalog(catalog) }.exceptionOrNull() is IllegalArgumentException)
     }
 
+    @Test fun nodeObservationGuardAllowsOnlyOneStatusOrReadingCallPerNode() {
+        val guard = HarsLabCore.NodeObservationGuard()
+        assertTrue(guard.claim("get_node_status", "SORTOWNIK"))
+        assertFalse(guard.claim("get_node_reading", "sortownik"))
+        assertTrue(guard.claim("get_node_reading", "ZASYP"))
+        assertFalse(guard.claim("get_node_status", " ZASYP "))
+        assertTrue("diagnostics are governed by their own explicit permission", guard.claim("run_diagnostic", "SORTOWNIK"))
+        assertFalse("observation calls must identify a NODE", guard.claim("get_node_status", ""))
+    }
+
     private fun taskTool(name: String, requiresWritePermission: Boolean) = McpCore.Tool(
         name, name, "Test tool", JSONObject().put("type", "object"),
         write = false, readOnlyHint = !requiresWritePermission, destructiveHint = false,
