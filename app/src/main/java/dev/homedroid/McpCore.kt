@@ -57,10 +57,10 @@ object McpCore {
     fun tokenMatches(given: String?, expected: String) =
         given != null && expected.isNotEmpty() && MessageDigest.isEqual(given.toByteArray(), expected.toByteArray())
 
-    class Tool(val name: String, val title: String, val description: String, val schema: JSONObject, val write: Boolean = false) {
+    class Tool(val name: String, val title: String, val description: String, val schema: JSONObject, val write: Boolean = false, val readOnlyHint: Boolean = !write) {
         fun json(): JSONObject = JSONObject().put("name", name).put("title", title).put("description", description)
             .put("inputSchema", schema)
-            .put("annotations", JSONObject().put("title", title).put("readOnlyHint", !write)
+            .put("annotations", JSONObject().put("title", title).put("readOnlyHint", readOnlyHint)
                 .put("destructiveHint", write).put("openWorldHint", false))
     }
 
