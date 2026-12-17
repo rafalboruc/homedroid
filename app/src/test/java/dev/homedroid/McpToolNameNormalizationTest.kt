@@ -22,17 +22,23 @@ class McpToolNameNormalizationTest {
     @Test
     fun agentTreatsSpacesAsUnderscoreSeparatorsAndExecutesCanonicalHarsTool() {
         val tool = harsStatusTool()
-        val completion = JSONObject().put("choices", JSONArray().put(
-            JSONObject().put("message", JSONObject()
-                .put("role", "assistant")
-                .put("content", JSONObject.NULL)
-                .put("tool_calls", JSONArray().put(
-                    JSONObject().put("id", "call-1").put("type", "function")
-                        .put("function", JSONObject()
-                            .put("name", "hars get node status")
-                            .put("arguments", """{"node":"SORTOWNIK"}"""))
-                ))
-        ))
+        val function = JSONObject()
+            .put("name", "hars get node status")
+            .put("arguments", """{"node":"SORTOWNIK"}""")
+        val toolCall = JSONObject()
+            .put("id", "call-1")
+            .put("type", "function")
+            .put("function", function)
+        val assistantMessage = JSONObject()
+            .put("role", "assistant")
+            .put("content", JSONObject.NULL)
+            .put("tool_calls", JSONArray().put(toolCall))
+        val completionMessage = JSONObject().put("message", assistantMessage)
+        val completion = JSONObject().put(
+            "choices",
+            JSONArray().put(completionMessage),
+        )
+
         var executedName = ""
         var executedNode = ""
         val result = McpCore.agent(
@@ -70,15 +76,20 @@ class McpToolNameNormalizationTest {
     @Test
     fun agentTreatsCompactAndHyphenatedNamesAsTheSameFedoraTool() {
         val tool = harsStatusTool()
-        val completion = JSONObject().put("choices", JSONArray().put(
-            JSONObject().put("message", JSONObject()
-                .put("tool_calls", JSONArray().put(
-                    JSONObject().put("id", "call-compact").put("type", "function")
-                        .put("function", JSONObject()
-                            .put("name", "harsgetnodestatus")
-                            .put("arguments", """{"node":"ZASYP"}"""))
-                ))
-        ))
+        val function = JSONObject()
+            .put("name", "harsgetnodestatus")
+            .put("arguments", """{"node":"ZASYP"}""")
+        val toolCall = JSONObject()
+            .put("id", "call-compact")
+            .put("type", "function")
+            .put("function", function)
+        val assistantMessage = JSONObject().put("tool_calls", JSONArray().put(toolCall))
+        val completionMessage = JSONObject().put("message", assistantMessage)
+        val completion = JSONObject().put(
+            "choices",
+            JSONArray().put(completionMessage),
+        )
+
         var executedName = ""
         val result = McpCore.agent(
             messages = JSONArray(),
@@ -91,6 +102,7 @@ class McpToolNameNormalizationTest {
             queue = { _, _ -> error("Read-only HARS tool must not be queued") },
             rounds = 1,
         )
+
         assertEquals("hars_get_node_status", executedName)
         val call = result.getJSONArray("toolCalls").getJSONObject(0)
         assertEquals("hars_get_node_status", call.getString("name"))
@@ -108,24 +120,30 @@ class McpToolNameNormalizationTest {
             .put("id", "call-ambiguous")
             .put("type", "function")
             .put("function", ambiguousFunction)
-        val assistantMessage = JSONObject()
-            .put("tool_calls", JSONArray().put(ambiguousToolCall))
+        val assistantMessage = JSONObject().put("tool_calls", JSONArray().put(ambiguousToolCall))
         val completionMessage = JSONObject().put("message", assistantMessage)
-        val completion = JSONObject()
-            .put("choices", JSONArray().put(completionMessage))
+        val completion = JSONObject().put(
+            "choices",
+            JSONArray().put(completionMessage),
+        )
 
         var executed = false
         val result = McpCore.agent(
             messages = JSONArray(),
             tools = tools,
             complete = { completion },
-            execute = { _, _ -> executed = true; "unexpected" },
+            execute = { _, _ ->
+                executed = true
+                "unexpected"
+            },
             queue = { _, _ -> error("No tool should be queued") },
             rounds = 1,
         )
 
         assertFalse(executed)
-        assertTrue(result.getJSONArray("toolCalls").getJSONObject(0)
-            .getString("error").contains("unambiguous"))
+        assertTrue(
+            result.getJSONArray("toolCalls").getJSONObject(0)
+                .getString("error").contains("unambiguous"),
+        )
     }
 }
