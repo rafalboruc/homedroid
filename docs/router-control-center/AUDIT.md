@@ -1,8 +1,8 @@
 # HomeDroid Router — audyt istniejącej architektury
 
-Data audytu bazowego: 2026-12-13  
-Audytowany kod w audycie bazowym: `rafalboruc/homedroid`, branch `feature/homedroid-improvements`  
-Punkt bazowy audytu: commit `a4d4959cdf2d701c310434436f9e61492b7e8bcd`  
+Data audytu bazowego: 2026-12-13
+Audytowany kod w audycie bazowym: `rafalboruc/homedroid`, branch `feature/homedroid-improvements`
+Punkt bazowy audytu: commit `a4d4959cdf2d701c310434436f9e61492b7e8bcd`
 Zakres: Android manifest, dashboard API, NetworkTools, NetworkCore, NetworkDiscovery, Device, Metrics, Firewall, WifiRepeater, ProxyServer, RepeaterCore, DnsConfig, Ddns, Tailscale, ModuleConnectionCore, SettingsActivity oraz testy rdzeni sieciowych.
 
 > **Status dokumentu:** sekcje 1–12 poniżej zachowują audyt historyczny z 13.12.2026 i snapshot urządzenia z 14.12.2026. Nie opisują już kompletnego stanu bieżącego `main`. Aktualizacja stanu implementacji znajduje się w sekcji 13; historyczne obserwacje i ograniczenia pozostają kontekstem, a nie aktualnym audytem wszystkich plików.
