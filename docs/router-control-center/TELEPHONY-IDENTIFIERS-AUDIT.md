@@ -1,5 +1,7 @@
 # Telephony Identifiers & Modem Mapping — Read-only Audit
 
+> **Historical device audit (2026-12-14):** runtime observations below belong to the Galaxy A16 and Android build tested on that date, and the source review refers to `feature/router-engine-readonly`. They are not a fresh test of current `main` or a claim that privileged identifiers are now available. The current RouterCore inventory boundary is summarized in [the main audit](AUDIT.md#13-weryfikacja-implementacji-na-main--2026-12-18); device-specific access must be re-tested before changing permissions or making mapping claims.
+
 > Status: wstępny audyt dokumentacji Android 17 / API 37 i manifestu HomeDroid. To nie jest jeszcze wynik testu runtime na Galaxy A16. Nie dodano żadnego kodu ani nowych uprawnień.
 
 ## Cel
