@@ -7,8 +7,10 @@
 
 # Homedroid: turn an old Android phone into a home server
 
-[![Release](https://img.shields.io/github/v/release/sudiptacmd/homedroid?include_prereleases&label=release&color=2ea043)](https://github.com/sudiptacmd/homedroid/releases)
-[![Build](https://img.shields.io/github/actions/workflow/status/sudiptacmd/homedroid/build.yml?branch=main)](https://github.com/sudiptacmd/homedroid/actions/workflows/build.yml)
+> **Development fork:** This repository is `rafalboruc/homedroid`, a development fork of [the upstream Homedroid project](https://github.com/sudiptacmd/homedroid) with additional HARS integration and fork-specific changes. It does **not** publish independent APK or Desktop releases. The release badge and upstream download page refer to Sudipta Goswami’s upstream project; those binaries do not include this fork’s changes.
+
+[![Upstream release](https://img.shields.io/github/v/release/sudiptacmd/homedroid?include_prereleases&label=upstream%20release&color=2ea043)](https://github.com/sudiptacmd/homedroid/releases)
+[![Fork build](https://img.shields.io/github/actions/workflow/status/rafalboruc/homedroid/build.yml?branch=main&label=fork%20build)](https://github.com/rafalboruc/homedroid/actions/workflows/build.yml)
 [![GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-3ddc84)](LICENSE)
 ![Android 8+](https://img.shields.io/badge/Android-8%2B-3ddc84)
 ![No root](https://img.shields.io/badge/root-not%20needed-00e5ff)
@@ -23,7 +25,7 @@ Jellyfin, a NAS for USB drives and microSD cards, photo backup, web apps, local 
 automation. Install one APK, start the server, open the web dashboard. **No root or Termux.**
 
 Since **0.9.6**, it also earns its place on the desk: a standby clock, a MacroPads button
-deck and a wireless webcam through Homedroid Desktop. Free software, built by Sudipta Goswami.
+deck and a wireless webcam through Homedroid Desktop. The upstream Homedroid project is free software, built by Sudipta Goswami.
 
 ## Who Homedroid is for
 
@@ -112,45 +114,12 @@ release.
 
 ## Download
 
-Homedroid is **1.2.3**. Android 8.0+ is required. On Android 7 or older, installing the APK fails with
-"There was a problem parsing the package" because the phone is too old; it is not a damaged download. Use ARM64 for most modern phones;
-Immich, Home Assistant, Jellyfin and local llama.cpp need 64-bit; local llama.cpp also needs Android 10+. Per-ABI APKs are about 50 to 60 MB and the universal
-APK is larger. Apps and AI models download separately.
+This development fork does not publish its own APKs, checksums or Homedroid Desktop packages. Do not use an upstream APK as a build of this fork: upstream binaries are produced from a different repository revision and do not contain this fork's HARS integration or other fork-specific changes.
 
-| Phone | APK |
-|---|---|
-| Most phones, 64-bit ARM | [homedroid-1.2.3-arm64-v8a.apk](https://github.com/sudiptacmd/homedroid/releases/download/v1.2.3/homedroid-1.2.3-arm64-v8a.apk) |
-| Older 32-bit ARM phones | [homedroid-1.2.3-armeabi-v7a.apk](https://github.com/sudiptacmd/homedroid/releases/download/v1.2.3/homedroid-1.2.3-armeabi-v7a.apk) |
-| x86_64 emulators / compatible Chromebooks | [homedroid-1.2.3-x86_64.apk](https://github.com/sudiptacmd/homedroid/releases/download/v1.2.3/homedroid-1.2.3-x86_64.apk) |
-| Not sure; larger download | [homedroid-1.2.3-universal.apk](https://github.com/sudiptacmd/homedroid/releases/download/v1.2.3/homedroid-1.2.3-universal.apk) |
-
-Open the APK on the phone and allow installation from your browser or file manager, or run:
-
-```sh
-adb install homedroid-1.2.3-arm64-v8a.apk
-```
-
-Check APK downloads against [SHA256SUMS](https://github.com/sudiptacmd/homedroid/releases/download/v1.2.3/SHA256SUMS).
-Signed releases install over earlier signed releases and keep your apps and data.
-**Updating Homedroid:** dashboard → Settings → App updates. Android may ask for confirmation
-on the phone. **Updating installed server apps:** use their Update button in Apps or Modules.
-
-### Homedroid Desktop downloads
-
-The companion is a small Rust binary, about 1 MB on Linux, with no separate language runtime.
-Unpack it and run `homedroid-desktop` (`homedroid-desktop.exe` on Windows). With no arguments,
-it opens a local control page at `http://127.0.0.1:8891`.
-
-| Computer | 0.9.6 or newer download |
-|---|---|
-| Linux x86_64 | [homedroid-desktop-v1.2.3-linux-x86_64.tar.gz](https://github.com/sudiptacmd/homedroid/releases/download/v1.2.3/homedroid-desktop-v1.2.3-linux-x86_64.tar.gz) |
-| Linux ARM64 | [homedroid-desktop-v1.2.3-linux-aarch64.tar.gz](https://github.com/sudiptacmd/homedroid/releases/download/v1.2.3/homedroid-desktop-v1.2.3-linux-aarch64.tar.gz) |
-| Windows x86_64 | [homedroid-desktop-v1.2.3-windows-x86_64.zip](https://github.com/sudiptacmd/homedroid/releases/download/v1.2.3/homedroid-desktop-v1.2.3-windows-x86_64.zip) |
-| macOS Intel + Apple Silicon | [homedroid-desktop-v1.2.3-macos-universal.tar.gz](https://github.com/sudiptacmd/homedroid/releases/download/v1.2.3/homedroid-desktop-v1.2.3-macos-universal.tar.gz) |
-
-[All releases](https://github.com/sudiptacmd/homedroid/releases) ·
-[Desktop setup and permissions](desktop/README.md) ·
-[Desktop protocol](docs/desktop-protocol.md)
+For the upstream project's published Android and Desktop releases, visit the
+[upstream Homedroid releases page](https://github.com/sudiptacmd/homedroid/releases).
+Those releases are maintained by Sudipta Goswami and are separate from this development fork.
+This repository's build workflow checks the fork's source; it is not a release-download channel.
 
 ## Getting started
 
