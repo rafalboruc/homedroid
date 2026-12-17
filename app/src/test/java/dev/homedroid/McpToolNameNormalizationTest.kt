@@ -3,13 +3,25 @@ package dev.homedroid
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class McpToolNameNormalizationTest {
+    private fun harsStatusTool(name: String = "hars_get_node_status") = McpCore.Tool(
+        name,
+        "Read one HARS NODE status",
+        "Fetch the compact live status of exactly one HARS NODE.",
+        JSONObject()
+            .put("type", "object")
+            .put("properties", JSONObject().put("node", JSONObject().put("type", "string")))
+            .put("required", JSONArray().put("node"))
+            .put("additionalProperties", false),
+    )
+
     @Test
-    fun agentTreatsSpacesAsUnderscoreSeparatorsAndExecutesCanonicalTool() {
-        val tool = McpCore.TOOLS.first { it.name == "get_status" }
+    fun agentTreatsSpacesAsUnderscoreSeparatorsAndExecutesCanonicalHarsTool() {
+        val tool = harsStatusTool()
         val completion = JSONObject().put("choices", JSONArray().put(
             JSONObject().put("message", JSONObject()
                 .put("role", "assistant")
@@ -17,34 +29,68 @@ class McpToolNameNormalizationTest {
                 .put("tool_calls", JSONArray().put(
                     JSONObject().put("id", "call-1").put("type", "function")
                         .put("function", JSONObject()
-                            .put("name", "get status")
-                            .put("arguments", "{}"))
+                            .put("name", "hars get node status")
+                            .put("arguments", """{"node":"SORTOWNIK"}"""))
                 ))
         ))
         var executedName = ""
+        var executedNode = ""
         val result = McpCore.agent(
             messages = JSONArray(),
             tools = listOf(tool),
             complete = { completion },
-            execute = { selected, _ -> executedName = selected.name; "ok" },
-            queue = { _, _ -> error("Read-only tool must not be queued") },
+            execute = { selected, args ->
+                executedName = selected.name
+                executedNode = args.getString("node")
+                "SORTOWNIK ONLINE"
+            },
+            queue = { _, _ -> error("Read-only HARS tool must not be queued") },
             rounds = 1,
         )
 
-        assertEquals("get_status", executedName)
+        assertEquals("hars_get_node_status", executedName)
+        assertEquals("SORTOWNIK", executedNode)
         val call = result.getJSONArray("toolCalls").getJSONObject(0)
-        assertEquals("get_status", call.getString("name"))
-        assertEquals("get status", call.getString("requested_name"))
-        assertEquals("ok", call.getString("result"))
+        assertEquals("hars_get_node_status", call.getString("name"))
+        assertEquals("hars get node status", call.getString("requested_name"))
+        assertEquals("SORTOWNIK ONLINE", call.getString("result"))
     }
 
     @Test
-    fun openAiToolDescriptionExplainsUnderscoreWordSeparators() {
-        val tool = McpCore.TOOLS.first { it.name == "get_status" }
+    fun openAiToolDescriptionExplainsUnderscoreWordSeparatorsForHarsCatalog() {
+        val tool = harsStatusTool()
         val function = McpCore.openAiTools(listOf(tool))
             .getJSONObject(0).getJSONObject("function")
 
-        assertTrue(function.getString("description").contains("Tool name words: get status"))
+        assertEquals("hars_get_node_status", function.getString("name"))
+        assertTrue(function.getString("description").contains("Tool name words: hars get node status"))
         assertTrue(function.getString("description").contains("underscore means a space"))
+    }
+
+    @Test
+    fun ambiguousNormalizedNameIsRejectedInsteadOfChoosingArbitrarily() {
+        val tools = listOf(harsStatusTool(), harsStatusTool("HARS_get_node_status"))
+        val completion = JSONObject().put("choices", JSONArray().put(
+            JSONObject().put("message", JSONObject()
+                .put("tool_calls", JSONArray().put(
+                    JSONObject().put("id", "call-ambiguous").put("type", "function")
+                        .put("function", JSONObject()
+                            .put("name", "hars get node status")
+                            .put("arguments", """{"node":"SORTOWNIK"}"""))
+                ))
+        ))
+        var executed = false
+        val result = McpCore.agent(
+            messages = JSONArray(),
+            tools = tools,
+            complete = { completion },
+            execute = { _, _ -> executed = true; "unexpected" },
+            queue = { _, _ -> error("No tool should be queued") },
+            rounds = 1,
+        )
+
+        assertFalse(executed)
+        assertTrue(result.getJSONArray("toolCalls").getJSONObject(0)
+            .getString("error").contains("unambiguous"))
     }
 }
