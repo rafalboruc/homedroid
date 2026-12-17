@@ -68,6 +68,37 @@ class McpToolNameNormalizationTest {
     }
 
     @Test
+    fun agentTreatsCompactAndHyphenatedNamesAsTheSameFedoraTool() {
+        val tool = harsStatusTool()
+        val completion = JSONObject().put("choices", JSONArray().put(
+            JSONObject().put("message", JSONObject()
+                .put("role", "assistant")
+                .put("tool_calls", JSONArray().put(
+                    JSONObject().put("id", "call-compact").put("type", "function")
+                        .put("function", JSONObject()
+                            .put("name", "harsgetnodestatus")
+                            .put("arguments", """{"node":"ZASYP"}"""))
+                ))
+        ))
+        var executedName = ""
+        val result = McpCore.agent(
+            messages = JSONArray(),
+            tools = listOf(tool),
+            complete = { completion },
+            execute = { selected, args ->
+                executedName = selected.name
+                "status for ${args.getString("node")}"
+            },
+            queue = { _, _ -> error("Read-only HARS tool must not be queued") },
+            rounds = 1,
+        )
+        assertEquals("hars_get_node_status", executedName)
+        val call = result.getJSONArray("toolCalls").getJSONObject(0)
+        assertEquals("hars_get_node_status", call.getString("name"))
+        assertEquals("harsgetnodestatus", call.getString("requested_name"))
+        assertEquals("status for ZASYP", call.getString("result"))
+    }
+    @Test
     fun ambiguousNormalizedNameIsRejectedInsteadOfChoosingArbitrarily() {
         val tools = listOf(harsStatusTool(), harsStatusTool("HARS_get_node_status"))
         val completion = JSONObject().put("choices", JSONArray().put(
