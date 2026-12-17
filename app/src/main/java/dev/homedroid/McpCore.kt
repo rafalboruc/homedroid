@@ -203,6 +203,7 @@ object McpCore {
         execute: (Tool, JSONObject) -> String,
         queue: (Tool, JSONObject) -> String,
         rounds: Int = AGENT_ROUNDS,
+        recordTiming: Boolean = false,
     ): JSONObject {
         val calls = JSONArray()
         var reply: String? = null
@@ -219,6 +220,7 @@ object McpCore {
                 val fn = c.optJSONObject("function") ?: JSONObject()
                 val name = fn.optString("name")
                 val record = JSONObject().put("name", name)
+                val toolStartedAt = System.currentTimeMillis()
                 val args = try {
                     when (val raw = fn.opt("arguments")) { is JSONObject -> raw; is String -> JSONObject(raw.ifBlank { "{}" }); else -> JSONObject() }
                 } catch (_: JSONException) { null }
@@ -234,6 +236,12 @@ object McpCore {
                     } else execute(tool, args).also { record.put("result", it.take(TOOL_OUTPUT)) }
                 } catch (e: Exception) {
                     "Error: ${e.message ?: e.javaClass.simpleName}".also { record.put("error", it) }
+                }
+                if (recordTiming) {
+                    val toolCompletedAt = System.currentTimeMillis()
+                    record.put("startedAt", toolStartedAt)
+                        .put("completedAt", toolCompletedAt)
+                        .put("durationMs", (toolCompletedAt - toolStartedAt).coerceAtLeast(0L))
                 }
                 calls.put(record)
                 messages.put(JSONObject().put("role", "tool").put("tool_call_id", id).put("content", output.take(TOOL_OUTPUT)))
