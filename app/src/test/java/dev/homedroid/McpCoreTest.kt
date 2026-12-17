@@ -89,6 +89,35 @@ class McpCoreTest {
         assertFalse(invoked)
     }
 
+    @Test fun systemToolCatalogueFollowsAndroidCommandsSwitchAndRejectsStaleCalls() {
+        var androidCommandsEnabled = false
+        var ran = false
+        val s = McpCore.Server("1.0",
+            tools = { if (androidCommandsEnabled) McpCore.catalogueTools() else emptyList() },
+            run = { _, _ -> ran = true; "ok" })
+
+        fun names() = send(s, req(1, "tools/list")).getJSONObject("result").getJSONArray("tools")
+            .let { list -> (0 until list.length()).map { list.getJSONObject(it).getString("name") } }
+
+        assertTrue(names().isEmpty())
+        val hidden = send(s, req(2, "tools/call", JSONObject()
+            .put("name", "get_status").put("arguments", JSONObject())))
+        assertEquals(McpCore.INVALID_PARAMS, hidden.getJSONObject("error").getInt("code"))
+        assertFalse(ran)
+
+        androidCommandsEnabled = true
+        assertTrue("get_status" in names())
+        val allowed = send(s, req(3, "tools/call", JSONObject()
+            .put("name", "get_status").put("arguments", JSONObject())))
+        assertFalse(allowed.getJSONObject("result").getBoolean("isError"))
+        assertTrue(ran)
+
+        androidCommandsEnabled = false
+        val stale = send(s, req(4, "tools/call", JSONObject()
+            .put("name", "get_status").put("arguments", JSONObject())))
+        assertEquals(McpCore.INVALID_PARAMS, stale.getJSONObject("error").getInt("code"))
+    }
+
     @Test fun toolCallsValidateArgumentsAndReportToolErrors() {
         val s = server()
         val ok = send(s, req(1, "tools/call", JSONObject().put("name", "get_status")))
