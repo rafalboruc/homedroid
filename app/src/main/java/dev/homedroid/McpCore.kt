@@ -58,7 +58,8 @@ object McpCore {
         given != null && expected.isNotEmpty() && MessageDigest.isEqual(given.toByteArray(), expected.toByteArray())
 
     class Tool(val name: String, val title: String, val description: String, val schema: JSONObject, val write: Boolean = false, val readOnlyHint: Boolean = !write, val destructiveHint: Boolean = write, val requiresWritePermission: Boolean = write) {
-        fun json(): JSONObject = JSONObject().put("name", name).put("title", title).put("description", description)
+        fun json(): JSONObject = JSONObject().put("name", name).put("title", title)
+            .put("description", description + if (requiresWritePermission) " Requires HomeDroid MCP Allow write permission." else "")
             .put("inputSchema", schema)
             .put("annotations", JSONObject().put("title", title).put("readOnlyHint", readOnlyHint)
                 .put("destructiveHint", destructiveHint).put("openWorldHint", false))
@@ -118,7 +119,7 @@ object McpCore {
     fun openAiTools(tools: List<Tool>) = JSONArray().apply {
         tools.forEach { t ->
             put(JSONObject().put("type", "function").put("function", JSONObject()
-                .put("name", t.name).put("description", t.description + " Tool name words: ${t.name.replace('_', ' ')}. In tool names, underscore means a space and separates ordinary words; interpret each segment separately. Always call the exact function name from this catalogue." + if (t.write) " Needs the user's approval." else "")
+                .put("name", t.name).put("description", t.description + " Tool name words: ${t.name.replace('_', ' ')}. In tool names, underscore means a space and separates ordinary words; interpret each segment separately. Always call the exact function name from this catalogue." + if (t.write) " Needs the user's approval." else "" + if (t.requiresWritePermission) " Requires HomeDroid MCP Allow write permission." else "")
                 .put("parameters", t.schema)))
         }
     }
