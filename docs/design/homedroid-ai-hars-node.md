@@ -2,7 +2,7 @@
 
 Status: **implemented Android/Fedora tool bridge; bounded observation and diagnostic permission controls are implemented.** A shared diagnostic-run event stream, live Protocol Testbench mirroring, and actuator control are not established by the current HomeDroid implementation.
 
-Last reviewed: 2026-12-18  
+Last reviewed: 2026-12-18
 Source of truth: `main` in `rafalboruc/homedroid`. HARS-LAB server and NODE firmware are a separate repository/runtime and must be checked independently.
 
 ## 1. Purpose and separation
