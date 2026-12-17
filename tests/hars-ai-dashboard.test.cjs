@@ -76,12 +76,12 @@ test('HARS AI partial settings updates preserve the saved Fedora host and port',
 
 test('queued HARS AI tasks hide diagnostics and re-check Allow changes before forwarding', () => {
   const worker = ai.slice(ai.indexOf('private fun pollAndroidAiTask()'), ai.indexOf('private fun postTaskJson('));
-  assert.match(lab, /fun taskTools\\(tools: List<McpCore\\.Tool>, allowWrite: Boolean\\)/);
-  assert.match(lab, /fun requireTaskToolPermission\\(tool: McpCore\\.Tool, allowWrite: Boolean\\)/);
-  assert.match(worker, /HarsLabCore\\.taskTools\\(/);
-  assert.match(worker, /Diagnostics are disabled because MCP Allow changes is off/);
-  assert.match(worker, /HarsLabCore\\.requireTaskToolPermission\\(tool, mcp\\.agentWriteAllowed\\(\\)\\)/);
-  assert.match(worker, /val diagnosticRequested = allowDiagnosticTools &&/);
+  assert.ok(lab.includes('fun taskTools(tools: List<McpCore.Tool>, allowWrite: Boolean)'));
+  assert.ok(lab.includes('fun requireTaskToolPermission(tool: McpCore.Tool, allowWrite: Boolean)'));
+  assert.ok(worker.includes('HarsLabCore.taskTools('));
+  assert.ok(worker.includes('Diagnostics are disabled because MCP Allow changes is off'));
+  assert.ok(worker.includes('HarsLabCore.requireTaskToolPermission(tool, mcp.agentWriteAllowed())'));
+  assert.ok(worker.includes('val diagnosticRequested = allowDiagnosticTools &&'));
 });
 
 test('HARS AI configuration and agent are local to this phone, not cluster peers', () => {
