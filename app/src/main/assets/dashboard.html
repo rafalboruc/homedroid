@@ -1865,7 +1865,7 @@ html[data-skin^="el-capitane"] * { scrollbar-width: thin; scrollbar-color: color
       <div id="harsAiPending"></div>
       <h2>HARS AI assistant</h2>
       <div class="card ai-chat">
-        <div class="job-head" style="flex-wrap:wrap"><select id="harsAiModel" aria-label="Model" style="width:auto;max-width:100%"></select><span class="hint grow">Uses the enabled HARS and Android tool groups. Android changes wait for your approval.</span><button class="btn ghost sm" data-act="harsAiNew">New chat</button></div>
+        <div class="job-head" style="flex-wrap:wrap"><select id="harsAiModel" aria-label="Model" style="width:auto;max-width:100%"></select><span class="hint grow">Uses enabled HARS and Android tools. Android changes wait for approval. Last 100 messages are saved locally in this browser.</span><button class="btn ghost sm" data-act="harsAiNew">New chat</button></div>
         <div id="harsAiNoModel"></div>
         <div class="ai-log" id="harsAiLog" translate="no" aria-live="polite"></div>
         <form class="ai-input" id="harsAiForm"><textarea id="harsAiText" rows="2" placeholder="Ask about HARS-LAB status or recent protocol events…" aria-label="HARS AI message"></textarea><button class="btn primary" id="harsAiSend" type="submit">Send</button></form>
@@ -9448,7 +9448,8 @@ function drawHarsAiChat() {
       const status = t.error ? 'Failed' : t.pending ? 'Waiting for approval' : t.rejected ? 'Rejected' : t.settled ? 'Approved' : 'Ran';
       const tone = t.error ? 'failed' : t.pending ? 'starting' : 'running';
       const timing = t.startedAt ? `<div class="meta">Start: ${esc(harsStamp(t.startedAt))}${t.completedAt ? ` · Koniec: ${esc(harsStamp(t.completedAt))}` : ''}${t.durationMs != null ? ` · ${esc(harsDuration(t.durationMs))}` : ''}</div>` : '';
-      return `<details class="step"><summary><span class="mono">${esc(t.name)}</span><span class="badge ${tone}">${status}</span></summary>${timing}${t.result != null ? `<pre>${esc(String(t.result))}</pre>` : ''}${t.pending ? '<div class="hint">This Android action is waiting in the approval queue below.</div>' : ''}${t.error ? `<pre>${esc(t.error)}</pre>` : ''}</details>`;
+      const approvalTiming = t.approvalStartedAt ? `<div class="meta">Zatwierdzenie: ${esc(harsStamp(t.approvalStartedAt))}${t.approvalCompletedAt ? ` · wynik: ${esc(harsStamp(t.approvalCompletedAt))}` : ''}${t.approvalDurationMs != null ? ` · ${esc(harsDuration(t.approvalDurationMs))}` : ''}</div>` : '';
+      return `<details class="step"><summary><span class="mono">${esc(t.name)}</span><span class="badge ${tone}">${status}</span></summary>${timing}${approvalTiming}${t.result != null ? `<pre>${esc(String(t.result))}</pre>` : ''}${t.pending ? '<div class="hint">This Android action is waiting in the approval queue below.</div>' : ''}${t.error ? `<pre>${esc(t.error)}</pre>` : ''}</details>`;
     }).join('');
     const timing = [
       m.sentAt ? `Wysłano: ${harsStamp(m.sentAt)}` : '',
@@ -9548,22 +9549,41 @@ Object.assign(ACT, {
   },
   async harsAiApprove(b) {
     b.disabled = true;
+    const approvalStartedAt = Date.now();
     try {
       const r = await api('mcp/agent/approve', {method: 'POST', body: {id: b.dataset.id}});
+      const approvalCompletedAt = Date.now();
       harsx.pending = harsx.pending.filter(p => p.id !== r.id);
-      for (const m of harsx.msgs) for (const t of m.toolCalls || []) if (t.id === r.id) { t.pending = false; t.settled = r.ok ? 'Approved and ran' : 'Failed'; if (r.ok) t.result = r.result; else t.error = r.error; }
-      harsx.msgs.push({role: 'assistant', note: r.ok ? `Approved: ${r.name} ran. ${r.result || ''}` : `Approved, but ${r.name} failed: ${r.error}`});
+      for (const m of harsx.msgs) for (const t of m.toolCalls || []) if (t.id === r.id) {
+        t.pending = false; t.settled = r.ok ? 'Approved and ran' : 'Failed';
+        t.approvalStartedAt = approvalStartedAt; t.approvalCompletedAt = approvalCompletedAt;
+        t.approvalDurationMs = approvalCompletedAt - approvalStartedAt;
+        if (r.ok) t.result = r.result; else t.error = r.error;
+      }
+      harsx.msgs.push({role: 'assistant', note: r.ok ? `Approved: ${r.name} ran. ${r.result || ''}` : `Approved, but ${r.name} failed: ${r.error}`, at: approvalCompletedAt});
       toast(r.ok ? 'Android action completed' : 'Android action failed: ' + r.error, !r.ok);
-    } catch (e) { toast(e.message, true); }
+    } catch (e) {
+      const approvalCompletedAt = Date.now();
+      for (const m of harsx.msgs) for (const t of m.toolCalls || []) if (t.id === b.dataset.id) {
+        t.approvalStartedAt = approvalStartedAt; t.approvalCompletedAt = approvalCompletedAt;
+        t.approvalDurationMs = approvalCompletedAt - approvalStartedAt; t.error = e.message;
+      }
+      toast(e.message, true);
+    }
     drawHarsAiChat(); drawHarsAiPending(); refresh();
   },
   async harsAiReject(b) {
     b.disabled = true;
+    const approvalStartedAt = Date.now();
     try {
       await api('mcp/agent/reject', {method: 'POST', body: {id: b.dataset.id}});
+      const approvalCompletedAt = Date.now();
       harsx.pending = harsx.pending.filter(p => p.id !== b.dataset.id);
-      for (const m of harsx.msgs) for (const t of m.toolCalls || []) if (t.id === b.dataset.id) { t.pending = false; t.rejected = true; }
-      harsx.msgs.push({role: 'assistant', note: 'Rejected. Nothing was changed.'});
+      for (const m of harsx.msgs) for (const t of m.toolCalls || []) if (t.id === b.dataset.id) {
+        t.pending = false; t.rejected = true; t.approvalStartedAt = approvalStartedAt;
+        t.approvalCompletedAt = approvalCompletedAt; t.approvalDurationMs = approvalCompletedAt - approvalStartedAt;
+      }
+      harsx.msgs.push({role: 'assistant', note: 'Rejected. Nothing was changed.', at: approvalCompletedAt});
     } catch (e) { toast(e.message, true); }
     drawHarsAiChat(); drawHarsAiPending(); refresh();
   },
