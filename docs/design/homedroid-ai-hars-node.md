@@ -58,6 +58,8 @@ The implementation distinguishes passive observations from diagnostics that can 
 - HARS node status and reading calls are classified as observations.
 - Diagnostic operations that can generate bounded CAN/Wi-Fi diagnostic traffic are marked as requiring the user's explicit **Allow write** permission.
 - The permission is checked when tools are exposed and re-checked immediately before a queued task forwards a call.
+- A separate execution-time intent gate permits `run_diagnostic` and `run_diagnostic_sequence` only when the current HARS AI message/task explicitly contains a test or diagnostic term and names a HARS target (`SORTOWNIK`, `ZASYP`, `FEDORA`, all nodes, or the supported `choinka` target). Generic requests such as “check the status of ZASYP” do not authorize active diagnostics.
+- The intent gate is enforced in both interactive HARS AI and queued Android AI task execution; model prompt wording is not treated as an authorization boundary.
 - Disabling the permission prevents the diagnostic call; it does not turn a diagnostic into a passive read.
 - Physical actuator control remains disabled and is rejected if Fedora reports it enabled.
 
@@ -93,6 +95,8 @@ Diagnostic execution uses separate, constrained POST endpoint builders for:
 Those diagnostic routes must not be added to the observer's GET-only allowlist. The authenticated Android AI tool gateway is a separate POST interface and is not an unrestricted proxy to these routes.
 
 ## 5. MCP separation
+
+MCP file listing and text reads resolve the requested path and also check the resolved in-root target for hidden dot-paths, so a visible symlink cannot be used to list or read a hidden SSH-home location.
 
 The Android MCP catalogue in `McpCore` describes HomeDroid system tools such as phone status, service listing/logs, network information, and controlled service operations. Its write tools retain their own MCP permission/approval semantics.
 
