@@ -6,6 +6,7 @@ on:
     branches:
       - feature/hars-ai-dual-tool-access
       - feature/mcp-publish-full-tool-catalog
+      - feature/mcp-system-tools-only-policy
     paths:
       - ".github/workflows/hars-ai-tool-access.yml"
       - "app/src/main/java/dev/homedroid/HarsAi.kt"
@@ -17,7 +18,7 @@ on:
     branches:
       - feature/homedroid-ai-hars-node-1.3.0
       - feature/hars-ai-dual-tool-access
-      - feature/mcp-system-tools-only-policy
+      - feature/mcp-publish-full-tool-catalog
     paths:
       - ".github/workflows/hars-ai-tool-access.yml"
       - "app/src/main/java/dev/homedroid/HarsAi.kt"
