@@ -80,6 +80,20 @@ def redact(value: object, token: str) -> str:
     return rendered.replace(token, "[REDACTED]") if token else rendered
 
 
+def redact_value(value, token: str):
+    """Redact secrets recursively before response data is written to a report."""
+    if isinstance(value, str):
+        return redact(value, token)
+    if isinstance(value, list):
+        return [redact_value(item, token) for item in value]
+    if isinstance(value, dict):
+        return {
+            redact(key, token) if isinstance(key, str) else key: redact_value(item, token)
+            for key, item in value.items()
+        }
+    return value
+
+
 class MCPClient:
     def __init__(self, endpoint: str, token: str):
         self.endpoint = endpoint
@@ -164,7 +178,7 @@ def record(name, ok, detail, value=None, token=""):
     checks.append({"name": name, "ok": bool(ok), "detail": safe_detail})
     print(f"[{'PASS' if ok else 'FAIL'}] {name}: {safe_detail}", flush=True)
     if value is not None:
-        data[name] = value
+        data[name] = redact_value(value, token)
 
 
 def main():
@@ -176,6 +190,8 @@ def main():
     try:
         if not token:
             raise MCPFailure("MCP_TOKEN is missing")
+        if token != token.strip():
+            raise MCPFailure("MCP_TOKEN contains leading or trailing whitespace")
         endpoint = validate_mcp_url(
             os.environ.get("MCP_URL", ""),
             os.environ.get("MCP_ALLOWED_HOSTS", ""),
