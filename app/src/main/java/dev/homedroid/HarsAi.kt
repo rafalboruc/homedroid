@@ -220,8 +220,10 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
                 messages, tools,
                 complete = { msgs ->
                     val hasToolResult = (0 until msgs.length()).any { msgs.optJSONObject(it)?.optString("role") == "tool" }
-                    val choice = if ((requiredNodes.isNotEmpty() || diagnosticRequested || requiresLiveHarsTool) && !hasToolResult) "required" else "auto"
-                    ai.complete(target, JSONObject().put("messages", msgs).put("tools", McpCore.openAiTools(tools))
+                    val forceHars = (requiredNodes.isNotEmpty() || diagnosticRequested || requiresLiveHarsTool) && !hasToolResult
+                    val choice = if (forceHars) "required" else "auto"
+                    val offeredTools = if (forceHars) tools.filterNot { it.name.startsWith("android_") } else tools
+                    ai.complete(target, JSONObject().put("messages", msgs).put("tools", McpCore.openAiTools(offeredTools))
                         .put("tool_choice", choice).put("stream", false).put("max_tokens", 700).put("temperature", 0.2))
                 },
                 execute = { tool, args ->
