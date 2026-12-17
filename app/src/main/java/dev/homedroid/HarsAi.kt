@@ -220,10 +220,8 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
                 messages, tools,
                 complete = { msgs ->
                     val hasToolResult = (0 until msgs.length()).any { msgs.optJSONObject(it)?.optString("role") == "tool" }
-                    val forceHars = (requiredNodes.isNotEmpty() || diagnosticRequested || requiresLiveHarsTool) && !hasToolResult
-                    val choice = if (forceHars) "required" else "auto"
-                    val offeredTools = if (forceHars) tools.filterNot { it.name.startsWith("android_") } else tools
-                    ai.complete(target, JSONObject().put("messages", msgs).put("tools", McpCore.openAiTools(offeredTools))
+                    val choice = if ((requiredNodes.isNotEmpty() || diagnosticRequested) && !hasToolResult) "required" else "auto"
+                    ai.complete(target, JSONObject().put("messages", msgs).put("tools", McpCore.openAiTools(tools))
                         .put("tool_choice", choice).put("stream", false).put("max_tokens", 700).put("temperature", 0.2))
                 },
                 execute = { tool, args ->
@@ -450,10 +448,12 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
                 messages, tools,
                 complete = { msgs ->
                     val hasToolResult = (0 until msgs.length()).any { msgs.optJSONObject(it)?.optString("role") == "tool" }
-                    val choice = if ((requiredNodes.isNotEmpty() || diagnosticRequested) && !hasToolResult) "required" else "auto"
+                    val forceHars = (requiredNodes.isNotEmpty() || diagnosticRequested || requiresLiveHarsTool) && !hasToolResult
+                    val choice = if (forceHars) "required" else "auto"
+                    val offeredTools = if (forceHars) tools.filterNot { it.name.startsWith("android_") } else tools
                     val request = JSONObject().put("messages", msgs).put("stream", false)
                         .put("max_tokens", 1000).put("temperature", 0.2)
-                    if (tools.isNotEmpty()) request.put("tools", McpCore.openAiTools(tools)).put("tool_choice", choice)
+                    if (offeredTools.isNotEmpty()) request.put("tools", McpCore.openAiTools(offeredTools)).put("tool_choice", choice)
                     ai.complete(target, request)
                 },
                 execute = { tool, args ->
