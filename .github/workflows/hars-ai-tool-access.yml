@@ -7,6 +7,7 @@ on:
       - feature/hars-ai-dual-tool-access
       - feature/mcp-publish-full-tool-catalog
       - feature/mcp-system-tools-only-policy
+      - feature/hars-ai-chat-operations-log
     paths:
       - ".github/workflows/hars-ai-tool-access.yml"
       - "app/src/main/java/dev/homedroid/HarsAi.kt"
