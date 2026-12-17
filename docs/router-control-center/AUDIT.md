@@ -204,3 +204,56 @@ Panel WWW jest panelem administracyjnym bramy. Wymaga uwierzytelniania, autoryza
 5. Integracja istniejących usług HomeDroid bez dublowania.
 6. Adapter ROOT/SYSTEM — najpierw odczyt, potem pojedyncze operacje z testem rollbacku.
 7. Dopiero po testach: polityki firewall pakietowego, routing, NAT i forwarding.
+
+## 12. Doprecyzowanie topologii docelowej i obserwacje z urządzenia
+
+### 12.1 Android jako centralny węzeł
+
+Docelowa architektura HomeDroid Router traktuje Androida jako centralny router/bramę i płaszczyznę zarządzania. Modemy komórkowe są źródłami WAN; Wi-Fi, Bluetooth i USB są potencjalnymi interfejsami udostępniania/wyjścia. Ruch między tymi strefami ma być zarządzany przez RouterCore i adaptery systemowe, a nie przez niezależną logikę w panelu WWW lub aplikacji.
+
+### 12.2 Snapshot diagnostyczny — 2026-12-14
+
+Na badanym urządzeniu wyniki `dumpsys isub`, `dumpsys connectivity` i właściwości `gsm.sim.*` wskazały:
+
+| Obszar | Zaobserwowany stan |
+|---|---|
+| Liczba aktywnych logicznych modemów | `Active modem count=2` |
+| Slot 0 | `LOADED`, fizyczna SIM Play, `subId=2`, `simSlotIndex=0` |
+| Slot 1 | `ABSENT`, brak ICCID w slocie |
+| Rekord T-Mobile | `subId=1`, `simSlotIndex=-1`, nieobecny na liście aktywnych subskrypcji |
+| Domyślna transmisja danych/głos/SMS | `subId=2` |
+| `rmnet0` | Android Network z `INTERNET` i `VALIDATED`, powiązany z `subId=2` |
+| `rmnet1` | Sieć/usługa z capabilities IMS/MMTEL i `VALIDATED`, powiązana z `subId=2` |
+| `swlan0` | Lokalny interfejs; nie jest dowodem mobilnego WAN |
+
+Właściwości systemowe raportowały `gsm.sim.state=[LOADED,ABSENT]`, `gsm.sim.operator.alpha=[Play]` i `gsm.sim.operator.numeric=[26006,]`. `gsm.current.phone-type=[1,1]` potwierdza dwa wpisy typu telefonu, ale samo w sobie nie dowodzi niezależności fizycznych torów radiowych.
+
+**Wniosek ograniczony do tego snapshotu:** działa mobilne połączenie danych PLAY na slocie 0. Drugi slot nie ma obecnie wykrytej karty. Rekord T-Mobile z `subId=1` jest nieaktywnym rekordem bazy, a nie dowodem działania drugiej SIM. `subId` nie jest numerem slotu. Nie wolno na tej podstawie uznać drugiego modemu za uszkodzony ani potwierdzić jego pełnej niezależności.
+
+Dane identyfikacyjne SIM (ICCID/IMSI i numery telefonu) nie są częścią dokumentacji ani logów RouterCore. W diagnostyce należy je maskować.
+
+### 12.3 Docelowe źródła WAN i wyjścia
+
+Model ma obsłużyć co najmniej dwa kandydaty komórkowe WAN, niezależnie od aktualnej obecności kart. Nie zakładać, że `rmnet0` oznacza SIM 1 albo `rmnet1` oznacza SIM 2. Interfejsy IMS, SUPL i inne sieci pomocnicze nie mogą być mylone z niezależnym uplinkiem Internetu.
+
+Potencjalne drogi udostępniania:
+- Wi-Fi AP/hotspot i klienci tetheringu;
+- Bluetooth PAN/tethering;
+- USB network tethering/gadget;
+- inne interfejsy wykryte na urządzeniu.
+
+USB wymaga osobnego audytu dwóch ról: **USB networking** oraz **USB host/peripheral i urządzenia danych** (pamięci masowe, dyski, inne telefony). Scenariusz telefonu jako NAS/pośrednika plikowego należy traktować jako funkcję magazynowania/transferu, a nie automatycznie jako routing.
+
+### 12.4 Wymagany dalszy audyt
+
+Przed aktywnym sterowaniem należy zebrać read-only:
+1. mapowanie `phoneId` / logic modem ↔ slot SIM ↔ subskrypcja;
+2. pełną listę Android `Network`, capabilities, `LinkProperties` i przypisanych netdevów;
+3. listę kernelowych interfejsów, adresów, tras i liczników;
+4. stan oraz możliwości tetheringu Wi-Fi, Bluetooth i USB;
+5. role USB host/device, wykrywanie urządzeń i dostęp do pamięci;
+6. zakres widoczności i uprawnień bez roota;
+7. różnice po uzyskaniu root/system access, bez zakładania, że każda operacja będzie możliwa.
+
+Nie budować kontrolek wyboru SIM/WAN, failover, NAT ani forwarding, dopóki mapowanie i możliwość wykonania operacji nie zostaną potwierdzone. Każda funkcja musi raportować poziom OBSERVE / APP API / USER CONSENT / SYSTEM / ROOT / UNAVAILABLE.
+
