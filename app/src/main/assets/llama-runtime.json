@@ -1,0 +1,10 @@
+{
+  "llama": "v0.5.0",
+  "abis": {
+    "arm64-v8a": {
+      "file": "llama-runtime-arm64-v8a.tar.gz",
+      "sha256": "99ae08b982589924d1ec2a34b5e1125f19ff0c08745e2b275ea2cdd1c379d6cf",
+      "bytes": 20047019
+    }
+  }
+}

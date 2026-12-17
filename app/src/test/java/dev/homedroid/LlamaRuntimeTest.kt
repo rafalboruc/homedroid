@@ -17,6 +17,28 @@ class LlamaRuntimeTest {
         assertEquals(emptyList<Pair<String, String>>(), LlamaRuntime.parseDevices("Available devices:\n"))
     }
 
+    @Test fun runtimeAbiPrefersAnAbiActuallyShippedInTheApk() {
+        assertEquals(
+            "arm64-v8a",
+            LlamaRuntime.resolveAbi("/data/app/example/lib/arm64", listOf("arm64-v8a", "armeabi-v7a"), setOf("arm64-v8a", "x86_64")),
+        )
+        assertEquals(
+            "x86_64",
+            LlamaRuntime.resolveAbi("/data/app/example/lib/x86_64", listOf("x86_64"), setOf("arm64-v8a", "x86_64")),
+        )
+    }
+
+    @Test fun runtimeAbiFallsBackToNativeLibraryDirectoryWhenNoBundleMatches() {
+        assertEquals(
+            "arm64-v8a",
+            LlamaRuntime.resolveAbi("/data/app/example/lib/arm64", listOf("armeabi-v7a"), setOf("arm64-v8a")),
+        )
+        assertEquals(
+            "armeabi-v7a",
+            LlamaRuntime.resolveAbi("/data/app/example/lib/armeabi-v7a", listOf("armeabi-v7a"), setOf("arm64-v8a")),
+        )
+    }
+
     @Test fun modelsNeedABundleAndAndroid10() {
         assertEquals(LlamaRuntime.UNSUPPORTED_CPU, LlamaRuntime.unsupportedReason(hasBundle = false, sdk = 35))
         assertEquals(LlamaRuntime.UNSUPPORTED_CPU, LlamaRuntime.unsupportedReason(hasBundle = false, sdk = 26))

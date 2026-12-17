@@ -4,6 +4,20 @@ plugins {
     id("com.android.application")
 }
 
+// CameraHardwareTest is a separate install (dev.homedroid.cameratest). Never let that
+// identity leak into a production/release artifact, even if -PcameraTest=true was left
+// in a copied build command or IDE configuration.
+val cameraTestEnabled = providers.gradleProperty("cameraTest").orNull == "true"
+val releaseTaskRequested = gradle.startParameter.taskNames.any { task ->
+    val name = task.substringAfterLast(':')
+    name.contains("release", ignoreCase = true) || name in setOf("assemble", "build", "bundle")
+}
+if (cameraTestEnabled && releaseTaskRequested) {
+    throw GradleException(
+        "Refusing a CameraTest release build. Remove -PcameraTest=true; production package must be dev.homedroid."
+    )
+}
+
 dependencies {
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
@@ -34,16 +48,16 @@ val releaseKey: Map<String, String>? = run {
 
 android {
     namespace = "dev.homedroid"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         // Hardware checks can run beside the release install without replacing its data.
         applicationId = if (providers.gradleProperty("cameraTest").orNull == "true") "dev.homedroid.cameratest" else "dev.homedroid"
         minSdk = 26
         targetSdk = 36
-        // Reserve ten Android version codes per release (1.2.2 = 12020, 0.9.9 = 9090).
-        versionCode = 12020
-        versionName = "1.2.2"
+        // Reserve ten Android version codes per release (1.3.0 = 13000, 0.9.9 = 9090).
+        versionCode = 13000
+        versionName = "1.3.0"
         testInstrumentationRunner = "dev.homedroid.CameraHardwareTest"
     }
 
@@ -67,13 +81,13 @@ android {
         }
     }
 
-    // One APK per ABI keeps downloads small; the universal APK is for convenience.
+    // Build only for our ARM64 test and target devices.
     splits {
         abi {
             isEnable = true
             reset()
-            include("arm64-v8a", "armeabi-v7a", "x86_64")
-            isUniversalApk = true
+            include("arm64-v8a")
+            isUniversalApk = false
         }
     }
 

@@ -1,6 +1,7 @@
 package dev.homedroid
 
 import android.Manifest
+import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Typeface
@@ -140,8 +141,11 @@ class MainActivity : MobileActivity() {
         ))
 
         if (savedInstanceState == null) design.enter(page)
-        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
+        } else {
+            maybeRequestRouterTelephonyPermissions()
+        }
         refresh()
     }
 
@@ -295,6 +299,34 @@ class MainActivity : MobileActivity() {
         s.show()
     }
 
+    /**
+     * Optional Router diagnostics. Android gates ServiceState behind phone-state and approximate
+     * location permissions; the query itself explicitly excludes location-related data.
+     */
+    private fun maybeRequestRouterTelephonyPermissions() {
+        if (!packageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY)) return
+        val permissions = arrayOf(
+            Manifest.permission.READ_PHONE_STATE,
+            Manifest.permission.ACCESS_COARSE_LOCATION,
+        )
+        if (permissions.all { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }) return
+
+        val prefs = getSharedPreferences("router_permissions", MODE_PRIVATE)
+        if (prefs.getBoolean("cellular_service_state_prompted", false)) return
+
+        AlertDialog.Builder(this)
+            .setTitle(getString(R.string.router_cellular_dialog_title))
+            .setMessage(getString(R.string.router_cellular_dialog_message))
+            .setPositiveButton(getString(R.string.router_cellular_dialog_continue)) { _, _ ->
+                prefs.edit().putBoolean("cellular_service_state_prompted", true).apply()
+                requestPermissions(permissions, 3)
+            }
+            .setNegativeButton(getString(R.string.router_cellular_dialog_not_now)) { _, _ ->
+                prefs.edit().putBoolean("cellular_service_state_prompted", true).apply()
+            }
+            .show()
+    }
+
     private fun toggleCamera() {
         if (CameraService.instance != null) {
             cfg.cameraArmed = false
@@ -315,12 +347,24 @@ class MainActivity : MobileActivity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == 2) {
+        if (requestCode == 1) {
+            maybeRequestRouterTelephonyPermissions()
+        } else if (requestCode == 2) {
             if (grantResults.size == 2 && grantResults.all { it == PackageManager.PERMISSION_GRANTED }) armCamera()
             else design.snackbar(getString(R.string.home_camera_permission), getString(R.string.common_settings), long = true) {
                 startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:$packageName")))
             }
             refresh()
+        } else if (requestCode == 3) {
+            if (grantResults.size != 2 || grantResults.any { it != PackageManager.PERMISSION_GRANTED }) {
+                design.snackbar(
+                    getString(R.string.router_cellular_diagnostics_limited),
+                    getString(R.string.common_settings),
+                    long = true
+                ) {
+                    startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:$packageName")))
+                }
+            }
         }
     }
 

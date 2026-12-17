@@ -58,17 +58,21 @@ jobs:
           cache: false
 
       # The built daemons, proot and ffmpeg depend only on native/, the NDK and the Go version:
-      # reuse them whole when none of those changed, and skip the NDK and the native build.
+      # reuse them whole when none of those changed, and skip their build when the cache hits.
       - name: Cache native binaries
         id: native
         uses: actions/cache@v4
         with:
           path: app/src/main/jniLibs
-          key: native-out-${{ env.ABIS }}-ndk${{ env.NDK_VERSION }}-go${{ steps.go.outputs.go-version }}-${{ hashFiles('native/build.sh', 'native/build-all.sh', 'native/build-proot.sh', 'native/build-ffmpeg.sh','native/patches/**', 'native/sshd/**', 'native/go-security-deps.txt') }}
+          key: native-out-${{ env.ABIS }}-ndk${{ env.NDK_VERSION }}-go${{ steps.go.outputs.go-version }}-${{ hashFiles('native/build.sh', 'native/prepare-go-sources.sh', 'native/versions.env', 'native/build-all.sh', 'native/build-proot.sh', 'native/build-ffmpeg.sh','native/patches/**', 'native/sshd/**', 'native/go-security-deps.txt') }}
 
-      - name: Install NDK
-        if: steps.native.outputs.cache-hit != 'true'
+      # The NDK is needed for native binaries. The llama runtime is NOT rebuilt in PR APK jobs:
+      # the APK must keep the hash of the runtime published in its matching GitHub release.
+      # Release builds compile the runtime and APK together and upload both in release.yml.
+      - name: Install NDK and native build tools
         run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$NDK_VERSION" > /dev/null
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
@@ -85,6 +89,21 @@ jobs:
       - name: Build native binaries
         if: steps.native.outputs.cache-hit != 'true'
         run: native/build-all.sh $ABIS
+
+      - name: Verify release-pinned on-phone AI runtime manifest
+        run: |
+          python3 - <<'PY'
+          import json, re
+          from pathlib import Path
+          manifest = json.loads(Path("app/src/main/assets/llama-runtime.json").read_text())
+          assert manifest.get("llama"), "missing llama.cpp version"
+          abi = manifest.get("abis", {}).get("arm64-v8a")
+          assert abi, "missing arm64-v8a runtime"
+          assert abi.get("file") == "llama-runtime-arm64-v8a.tar.gz", "unexpected runtime filename"
+          assert re.fullmatch(r"[0-9a-f]{64}", abi.get("sha256", "")), "invalid runtime SHA-256"
+          assert isinstance(abi.get("bytes"), int) and abi["bytes"] > 0, "invalid runtime size"
+          print(f"Using pinned {manifest['llama']} arm64 runtime: {abi['bytes']} bytes, SHA-256 {abi['sha256']}")
+          PY
 
       - uses: gradle/actions/setup-gradle@v4
 

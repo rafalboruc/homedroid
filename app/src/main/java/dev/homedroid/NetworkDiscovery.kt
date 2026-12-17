@@ -38,6 +38,7 @@ class NetworkDiscovery(private val ctx: Context) {
             .put("found", d.at >= (current?.started ?: 0)) }))
 
     @Synchronized fun scan() {
+        LocalNetworkAccess.requireAllowed(ctx)
         check(current?.active != true) { "Discovery is already running" }
         val cm = ctx.getSystemService(ConnectivityManager::class.java)
         val network = cm.allNetworks.firstOrNull { cm.getNetworkCapabilities(it)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true }

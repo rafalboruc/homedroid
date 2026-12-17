@@ -199,6 +199,7 @@ function setup(overrides = {}) {
     restart: !!overrides.uploadRestart,
   };
   const ctx = {
+    URLSearchParams,
     location: {hostname: overrides.host || '192.168.1.42'},
     document: documentMock,
     navigator: {language: htmlLang},

@@ -16,7 +16,7 @@ import java.util.concurrent.Executors
 /** Uses the existing local dashboard and its expiring HttpOnly session, without a JS bridge. */
 class DashboardActivity : MobileActivity() {
     companion object {
-        private val pages = setOf("overview", "modules", "files", "ai", "deploys", "cluster", "camera", "ssh", "settings")
+        private val pages = setOf("overview", "modules", "files", "ai", "deploys", "cluster", "camera", "router", "ssh", "settings")
         fun open(activity: Activity, page: String) {
             activity.startActivity(Intent(activity, DashboardActivity::class.java).putExtra("page", page))
         }
@@ -33,7 +33,7 @@ class DashboardActivity : MobileActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         port = Config(this).dashboardPort
-        base = "http://127.0.0.1:$port"
+        base = "http://${PhoneSettings.PANEL_HOST}:$port"
         val root = design.column().apply { setBackgroundColor(design.background) }
         root.setOnApplyWindowInsetsListener { view, insets ->
             if (android.os.Build.VERSION.SDK_INT >= 30) {
@@ -164,7 +164,9 @@ class DashboardActivity : MobileActivity() {
                             if (!isFinishing && !isDestroyed) {
                                 message.visibility = View.GONE; retry.visibility = View.GONE; web.visibility = View.VISIBLE
                                 val page = intent.getStringExtra("page").takeIf { it in pages } ?: "overview"
-                                web.loadUrl("$base/#$page")
+                                // Pass the resolved app locale only to the embedded dashboard; browser tabs keep their own locale.
+                                val appLocale = resources.configuration.locales[0].toLanguageTag()
+                                web.loadUrl("$base/?appLocale=${Uri.encode(appLocale)}#$page")
                             }
                         }
                     }

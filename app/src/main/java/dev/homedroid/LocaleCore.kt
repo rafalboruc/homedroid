@@ -5,18 +5,20 @@ import java.util.Locale
 /**
  * The language preference, kept free of Android so it can be unit tested.
  *
- * "system" follows the phone (any Portuguese phone gets Brazilian Portuguese until a
- * pt-PT catalogue exists, Arabic phones get Arabic, Spanish phones of any region get Spanish,
- * and Traditional Chinese phones get zh-TW); the other values pin the app language. [tag] returns the
+ * "system" follows the phone (Polish phones retain Polish as the app locale, Portuguese phones
+ * get Brazilian Portuguese until a pt-PT catalogue exists, and Arabic, Spanish and Traditional
+ * Chinese phones follow their available catalogues); the other values pin the app language. [tag] returns the
  * BCP-47 tag to apply, or null when the phone's own locale should be used.
  */
 object LocaleCore {
     const val SYSTEM = "system"
     const val ENGLISH = "en"
+    const val POLISH = "pl"
     const val PORTUGUESE_BRAZIL = "pt-BR"
     const val ARABIC = "ar"
     const val TRADITIONAL_CHINESE = "zh-TW"
     const val SPANISH = "es"
+    const val RUSSIAN = "ru"
     /**
      * Arabic with Western digits. Arabic locales format numbers as ٠١٢٣ by default, which
      * would turn ports, addresses and links shown by the app into text that can't be typed
@@ -26,7 +28,7 @@ object LocaleCore {
     const val DEFAULT = ENGLISH
 
     /** Values stored in [Config.language], in the order the Settings sheet shows them. */
-    val offered = listOf(SYSTEM, ENGLISH, PORTUGUESE_BRAZIL, ARABIC, TRADITIONAL_CHINESE, SPANISH)
+    val offered = listOf(SYSTEM, ENGLISH, POLISH, PORTUGUESE_BRAZIL, ARABIC, TRADITIONAL_CHINESE, SPANISH, RUSSIAN)
 
     /** Maps stored or hand-typed values to one of [offered]; anything unknown follows the phone. */
     fun normalize(pref: String?): String {
@@ -34,12 +36,16 @@ object LocaleCore {
         return when {
             value.isEmpty() || value == "system" || value == "auto" || value == "default" -> SYSTEM
             value == "en" || value.startsWith("en-") || value.startsWith("en_") -> ENGLISH
+            value == "pl" || value.startsWith("pl-") || value.startsWith("pl_") ||
+                value == "polski" -> POLISH
             value == "pt" || value.startsWith("pt-") || value.startsWith("pt_") ||
                 value == "portugues" || value == "português" -> PORTUGUESE_BRAZIL
             value == "ar" || value.startsWith("ar-") || value.startsWith("ar_") ||
                 value == "arabic" || value == "العربية" -> ARABIC
             value == "es" || value.startsWith("es-") || value.startsWith("es_") ||
                 value == "spanish" || value == "español" || value == "espanol" -> SPANISH
+            value == "ru" || value.startsWith("ru-") || value.startsWith("ru_") ||
+                value == "русский" -> RUSSIAN
             value == "zh" || value == "zh-tw" || value.startsWith("zh-tw-") ||
                 value == "zh_tw" || value.startsWith("zh_tw_") ||
                 value == "zh-hant" || value.startsWith("zh-hant-") || value.startsWith("zh-hant_") ||
@@ -52,20 +58,23 @@ object LocaleCore {
     /** The language tag to apply over the phone's own locale, or null to follow the phone. */
     fun tag(pref: String?): String? = when (normalize(pref)) {
         ENGLISH -> "en"
+        POLISH -> "pl"
         PORTUGUESE_BRAZIL -> "pt-BR"
         ARABIC -> ARABIC_TAG
         TRADITIONAL_CHINESE -> TRADITIONAL_CHINESE
         SPANISH -> "es"
+        RUSSIAN -> "ru"
         else -> null
     }
 
     /** True when [pref] pins a language, false when it follows the phone. */
     fun pinned(pref: String?): Boolean = normalize(pref) != SYSTEM
 
-    /** Whether [tag] is a language this app ships a catalogue for. */
+    /** Whether [tag] is a selectable app locale; missing translated resources fall back to base strings. */
     fun supported(tag: String?): Boolean {
         val language = tag?.substringBefore('-')?.lowercase(Locale.ROOT) ?: return false
-        return language == "en" || language == "pt" || language == "ar" || language == "es" ||
+        return language == "en" || language == "pl" || language == "pt" || language == "ar" ||
+            language == "es" || language == "ru" ||
             (language == "zh" && isTraditionalChinese(Locale.forLanguageTag(tag)))
     }
 
@@ -77,9 +86,11 @@ object LocaleCore {
         val normalized = normalize(pref)
         if (normalized != SYSTEM) return normalized
         return when (system.language.lowercase(Locale.ROOT)) {
+            "pl" -> POLISH
             "pt" -> PORTUGUESE_BRAZIL
             "ar" -> ARABIC
             "es" -> SPANISH
+            "ru" -> RUSSIAN
             "zh" -> if (isTraditionalChinese(system)) TRADITIONAL_CHINESE else ENGLISH
             else -> ENGLISH
         }
@@ -95,8 +106,9 @@ object LocaleCore {
 
     /**
      * The tag to apply when following a phone set to [system], or null to leave the phone's
-     * locale alone. Arabic keeps its region but gets Western digits. Chinese phones use the
-     * zh-TW catalogue for Hant/TW/HK/MO, and English for Simplified Chinese.
+     * locale alone. Polish phones retain their system locale (untranslated strings use base
+     * resources). Arabic keeps its region but gets Western digits. Chinese phones use the zh-TW
+     * catalogue for Hant/TW/HK/MO, and English for Simplified Chinese.
      */
     fun followed(system: Locale): String? {
         if (system.language.equals("ar", ignoreCase = true)) {

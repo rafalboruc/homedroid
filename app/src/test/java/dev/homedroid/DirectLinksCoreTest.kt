@@ -8,9 +8,9 @@ import org.junit.Test
 class DirectLinksCoreTest {
     // The nav's data-tab values in dashboard.html, minus "mcp".
     private val navTabs = setOf(
-        "overview", "modules", "deploys", "mail", "files", "databases", "documents", "network",
-        "wol", "domains", "request-logs", "ddns", "firewall", "repeater", "camera", "cameras",
-        "cluster", "desktop", "battery", "ai", "ssh", "settings",
+        "overview", "modules", "deploys", "mail", "files", "databases", "documents", "network", "router",
+        "wol", "ir", "domains", "request-logs", "ddns", "firewall", "repeater", "camera", "cameras",
+        "cluster", "desktop", "battery", "ai", "hars-ai", "ssh", "settings",
     )
 
     @Test fun everyDashboardMenuHasAPath() {

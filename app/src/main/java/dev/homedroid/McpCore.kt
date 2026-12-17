@@ -25,14 +25,44 @@ object McpCore {
 
     fun newToken() = "hdm_" + ByteArray(32).also(SecureRandom()::nextBytes).joinToString("") { "%02x".format(it) }
 
+    /**
+     * True for a path an assistant must not see in the SSH home: any dot-file or dot-folder
+     * (.ssh/authorized_keys, .shell_history, .env, ...). [rel] is relative to the location's
+     * root; "." and ".." segments are resolved first.
+     */
+    fun hiddenPath(rootId: String, rel: String): Boolean {
+        if (rootId != "home") return false
+        val kept = ArrayList<String>()
+        for (seg in rel.split('/')) when (seg) {
+            "", "." -> {}
+            ".." -> if (kept.isNotEmpty()) kept.removeAt(kept.size - 1)
+            else -> kept.add(seg)
+        }
+        return kept.any { it.startsWith('.') }
+    }
+
+    /** [listing] (the file browser's JSON for a folder) without the entries [hiddenPath] covers. */
+    fun filterListing(rootId: String, listing: String): String {
+        if (rootId != "home") return listing
+        val o = JSONObject(listing)
+        val entries = o.optJSONArray("entries") ?: return listing
+        val kept = JSONArray()
+        for (i in 0 until entries.length()) {
+            val e = entries.getJSONObject(i)
+            if (!e.optString("name").startsWith('.')) kept.put(e)
+        }
+        return o.put("entries", kept).toString()
+    }
+
     fun tokenMatches(given: String?, expected: String) =
         given != null && expected.isNotEmpty() && MessageDigest.isEqual(given.toByteArray(), expected.toByteArray())
 
-    class Tool(val name: String, val title: String, val description: String, val schema: JSONObject, val write: Boolean = false) {
-        fun json(): JSONObject = JSONObject().put("name", name).put("title", title).put("description", description)
+    class Tool(val name: String, val title: String, val description: String, val schema: JSONObject, val write: Boolean = false, val readOnlyHint: Boolean = !write, val destructiveHint: Boolean = write, val requiresWritePermission: Boolean = write) {
+        fun json(): JSONObject = JSONObject().put("name", name).put("title", title)
+            .put("description", description + if (requiresWritePermission) " Requires HomeDroid MCP Allow write permission." else "")
             .put("inputSchema", schema)
-            .put("annotations", JSONObject().put("title", title).put("readOnlyHint", !write)
-                .put("destructiveHint", write).put("openWorldHint", false))
+            .put("annotations", JSONObject().put("title", title).put("readOnlyHint", readOnlyHint)
+                .put("destructiveHint", destructiveHint).put("openWorldHint", false))
     }
 
     /** A tool failure the model should see, as opposed to a protocol error. */
@@ -79,14 +109,17 @@ object McpCore {
         Tool("network_info", "Network info", "The phone's network interfaces and addresses, and how the dashboard is reachable (Tailscale, Cloudflare Tunnel).", schema()),
     )
 
-    /** Tools a client may see and call. */
+    /** Complete HomeDroid catalogue; write tools remain discoverable even when execution is disabled. */
+    fun catalogueTools(): List<Tool> = TOOLS
+
+    /** Tools available to the in-app agent, which only offers writes when explicitly enabled. */
     fun tools(allowWrite: Boolean) = TOOLS.filter { allowWrite || !it.write }
 
     /** Tool definitions in OpenAI's function-calling format, for the agent. */
     fun openAiTools(tools: List<Tool>) = JSONArray().apply {
         tools.forEach { t ->
             put(JSONObject().put("type", "function").put("function", JSONObject()
-                .put("name", t.name).put("description", t.description + if (t.write) " Needs the user's approval." else "")
+                .put("name", t.name).put("description", t.description + " Tool name words: ${t.name.replace('_', ' ')}. In tool names, underscore means a space and separates ordinary words; interpret each segment separately. Always call the exact function name from this catalogue." + (if (t.write) " Needs the user's approval." else "") + (if (t.requiresWritePermission) " Requires HomeDroid MCP Allow write permission." else ""))
                 .put("parameters", t.schema)))
         }
     }
@@ -114,7 +147,7 @@ object McpCore {
                     if (v !is String) return "$key must be a string"
                     if (p.has("maxLength") && v.length > p.getInt("maxLength")) return "$key is too long"
                     if (p.has("minLength") && v.length < p.getInt("minLength")) return "$key is too short"
-                    if (p.has("pattern") && !Regex(p.getString("pattern")).containsMatchIn(v)) return "$key has an invalid format"
+                    if (p.has("pattern") && !Regex(p.getString("pattern")).matches(v)) return "$key has an invalid format"
                 }
                 "integer", "number" -> {
                     val n = (v as? Number)?.toDouble() ?: return "$key must be a number"
@@ -139,6 +172,21 @@ object McpCore {
         return o.toString().let { if (it.length > 300) it.take(300) + "…" else it }
     }
 
+    /**
+     * Resolve a model-emitted tool name without making the execution layer fuzzy:
+     * exact names win; otherwise underscores and spaces are equivalent separators.
+     * A normalized match is accepted only when it identifies exactly one catalogue tool.
+     */
+    private fun normalizeToolName(name: String): String =
+        name.lowercase().filter { it.isLetterOrDigit() }
+
+    private fun resolveTool(tools: List<Tool>, requestedName: String): Tool? {
+        tools.firstOrNull { it.name == requestedName }?.let { return it }
+        val normalized = normalizeToolName(requestedName)
+        if (normalized.isEmpty()) return null
+        return tools.filter { normalizeToolName(it.name) == normalized }.singleOrNull()
+    }
+
     const val AGENT_ROUNDS = 5
     private const val TOOL_OUTPUT = 6000
 
@@ -155,6 +203,7 @@ object McpCore {
         execute: (Tool, JSONObject) -> String,
         queue: (Tool, JSONObject) -> String,
         rounds: Int = AGENT_ROUNDS,
+        recordTiming: Boolean = false,
     ): JSONObject {
         val calls = JSONArray()
         var reply: String? = null
@@ -171,12 +220,14 @@ object McpCore {
                 val fn = c.optJSONObject("function") ?: JSONObject()
                 val name = fn.optString("name")
                 val record = JSONObject().put("name", name)
+                val toolStartedAt = System.currentTimeMillis()
                 val args = try {
                     when (val raw = fn.opt("arguments")) { is JSONObject -> raw; is String -> JSONObject(raw.ifBlank { "{}" }); else -> JSONObject() }
                 } catch (_: JSONException) { null }
                 val output = if (args == null) "Error: the arguments aren't valid JSON".also { record.put("error", it) } else try {
                     record.put("args", args)
-                    val tool = tools.firstOrNull { it.name == name } ?: throw ToolError("There is no tool called $name")
+                    val tool = resolveTool(tools, name) ?: throw ToolError("There is no unambiguous tool called $name")
+                    if (tool.name != name) record.put("requested_name", name).put("name", tool.name)
                     validate(tool.schema, args)?.let { throw ToolError(it) }
                     if (tool.write) {
                         val pending = queue(tool, args)
@@ -185,6 +236,12 @@ object McpCore {
                     } else execute(tool, args).also { record.put("result", it.take(TOOL_OUTPUT)) }
                 } catch (e: Exception) {
                     "Error: ${e.message ?: e.javaClass.simpleName}".also { record.put("error", it) }
+                }
+                if (recordTiming) {
+                    val toolCompletedAt = System.currentTimeMillis()
+                    record.put("startedAt", toolStartedAt)
+                        .put("completedAt", toolCompletedAt)
+                        .put("durationMs", (toolCompletedAt - toolStartedAt).coerceAtLeast(0L))
                 }
                 calls.put(record)
                 messages.put(JSONObject().put("role", "tool").put("tool_call_id", id).put("content", output.take(TOOL_OUTPUT)))

@@ -1,0 +1,237 @@
+package dev.homedroid
+
+import org.junit.Assert.*
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Test
+
+class HarsLabCoreTest {
+    @Test fun keepsHeartbeatFrequentAndTaskPollingLessFrequent() {
+        assertEquals(5_000L, HarsLabCore.ANDROID_AI_HEARTBEAT_INTERVAL_MS)
+        assertEquals(10_000L, HarsLabCore.ANDROID_AI_TASK_POLL_INTERVAL_MS)
+    }
+
+    @Test fun acceptsPrivateLanAndTailscaleIpv4Addresses() {
+        assertTrue(HarsLabCore.isPrivateIpv4("192.168.4.1"))
+        assertTrue(HarsLabCore.isPrivateIpv4("10.0.0.12"))
+        assertTrue(HarsLabCore.isPrivateIpv4("172.20.1.9"))
+        assertTrue(HarsLabCore.isPrivateIpv4("100.100.10.2"))
+    }
+
+    @Test fun acceptsAnyReachableIpv4Ipv6AndDnsHost() {
+        listOf("8.8.8.8", "10.149.172.92", "192.168.1.10", "100.100.10.2",
+            "hars-thinkpad", "hars.example.net", "fd00::10", "2001:db8::10", "[fd00::10]").forEach {
+            assertTrue(it, HarsLabCore.isValidHost(it))
+        }
+    }
+
+    @Test fun rejectsMalformedHostsAndUrlInjection() {
+        listOf("", "192.168.1", "192.168.1.999", "192.168.01.2", "bad host",
+            "http://10.0.0.1", "10.0.0.1/path", "example.com?x=1", "user@host", "bad..name",
+            "999.1.1.1", "not:ipv6:address").forEach {
+            assertFalse(it, HarsLabCore.isValidHost(it))
+        }
+    }
+
+    @Test fun validatesActualMonitorStatusAndEventsPayloads() {
+        val status = """{"ok":true,"source":"MOCK","source_mode":"MOCK","nodes":[],"can":{},"wifi":{},"read_only":true}"""
+        val events = """{"events":[{"time":"2026-12-16T12:00:00Z","level":"INFO","origin":"LAB","message":"started","details":{}}]}"""
+        assertEquals("MOCK", HarsLabCore.parseResponse(HarsLabCore.STATUS_PATH, 200, status.toByteArray()).getString("source"))
+        assertEquals(1, HarsLabCore.parseResponse(HarsLabCore.EVENTS_PATH, 200, events.toByteArray())
+            .getJSONArray("events").length())
+        val protocolStatus = """{"enabled":true,"status":{"enabled":true,"host_hwid":"2A59C8E382FD","host_address":4,"address_ready":true,"peers":[],"pending":[],"faults":{},"tx_frames":2,"rx_frames":3,"rx_messages":1,"rx_invalid":0}}"""
+        assertTrue(HarsLabCore.parseResponse(HarsLabCore.PROTOCOL_STATUS_PATH, 200, protocolStatus.toByteArray())
+            .getJSONObject("status").getBoolean("address_ready"))
+        assertEquals(1, HarsLabCore.parseResponse(HarsLabCore.PROTOCOL_EVENTS_PATH, 200,
+            """{"events":[{"kind":"STATUS","message":"STATUS RX"}]}""".toByteArray()).getJSONArray("events").length())
+    }
+
+    @Test fun rejectsUnexpectedMonitorPayloadsAndTransportErrors() {
+        val invalid = """{"ok":true,"source":"MOCK"}"""
+        assertTrue(runCatching {
+            HarsLabCore.parseResponse(HarsLabCore.STATUS_PATH, 200, invalid.toByteArray())
+        }.exceptionOrNull() is IllegalArgumentException)
+        assertTrue(runCatching {
+            HarsLabCore.parseResponse(HarsLabCore.EVENTS_PATH, 200, """{"items":[]}""".toByteArray())
+        }.exceptionOrNull() is IllegalArgumentException)
+        assertTrue(runCatching {
+            HarsLabCore.parseResponse(HarsLabCore.PROTOCOL_STATUS_PATH, 200, """{"enabled":true,"status":null}""".toByteArray())
+        }.exceptionOrNull() is IllegalArgumentException)
+        assertTrue(runCatching {
+            HarsLabCore.parseResponse(HarsLabCore.PROTOCOL_EVENTS_PATH, 200, """{"events":false}""".toByteArray())
+        }.exceptionOrNull() is IllegalArgumentException)
+        assertTrue(runCatching {
+            HarsLabCore.parseResponse(HarsLabCore.STATUS_PATH, 503, "{}".toByteArray())
+        }.exceptionOrNull() is IllegalStateException)
+        assertTrue(runCatching {
+            HarsLabCore.parseResponse(HarsLabCore.STATUS_PATH, 200, "{bad".toByteArray())
+        }.exceptionOrNull() is IllegalArgumentException)
+    }
+
+    @Test fun rejectsOversizedMonitorResponses() {
+        val oversized = ByteArray(HarsLabCore.MAX_RESPONSE_BYTES + 1) { 0x20 }
+        assertTrue(runCatching {
+            HarsLabCore.parseResponse(HarsLabCore.EVENTS_PATH, 200, oversized)
+        }.exceptionOrNull() is IllegalStateException)
+    }
+
+    @Test fun createsPrivateHeartbeatEndpointWithoutOpeningItToReadOnlyAllowlist() {
+        assertEquals("http://10.149.172.73:8080/api/android-ai/heartbeat",
+            HarsLabCore.heartbeatEndpoint("10.149.172.73", 8080))
+        assertFalse(HarsLabCore.isReadOnlyPath(HarsLabCore.ANDROID_AI_HEARTBEAT_PATH))
+        assertEquals("http://8.8.8.8:8080/api/android-ai/heartbeat",
+            HarsLabCore.heartbeatEndpoint("8.8.8.8", 8080))
+    }
+
+    @Test fun createsPrivateDiagnosticSequenceEndpointOutsideReadOnlyAllowlist() {
+        assertEquals("http://10.149.172.73:8080/api/diagnostics/sequence",
+            HarsLabCore.diagnosticSequenceEndpoint("10.149.172.73", 8080))
+        assertEquals("http://8.8.8.8:8080/api/diagnostics/sequence",
+            HarsLabCore.diagnosticSequenceEndpoint("8.8.8.8", 8080))
+        assertTrue(runCatching {
+            HarsLabCore.endpoint("10.149.172.73", 8080, "/api/diagnostics/sequence")
+        }.exceptionOrNull() is IllegalArgumentException)
+    }
+
+    @Test fun signsAndroidHeartbeatWithStableCanonicalHmacFields() {
+        val signature = HarsLabCore.androidAiSignature(
+            "0123456789abcdef0123456789abcdef", 1797440000L,
+            "homedroid-a16-001", "qwen2.5-1.5b-instruct-q4_k_m", "READY", "1.3.0")
+        assertEquals(64, signature.length)
+        assertTrue(signature.matches(Regex("[0-9a-f]{64}")))
+        assertEquals(signature, HarsLabCore.androidAiSignature(
+            "0123456789abcdef0123456789abcdef", 1797440000L,
+            "homedroid-a16-001", "qwen2.5-1.5b-instruct-q4_k_m", "READY", "1.3.0"))
+        assertNotEquals(signature, HarsLabCore.androidAiSignature(
+            "0123456789abcdef0123456789abcdef", 1797440001L,
+            "homedroid-a16-001", "qwen2.5-1.5b-instruct-q4_k_m", "READY", "1.3.0"))
+    }
+
+    @Test fun rejectsShortHeartbeatTokensAndInvalidDeviceIdentity() {
+        assertTrue(runCatching { HarsLabCore.androidAiSignature(
+            "short", 1797440000L, "homedroid-a16-001", "qwen", "READY", "1.3.0"
+        ) }.exceptionOrNull() is IllegalArgumentException)
+        assertTrue(runCatching { HarsLabCore.androidAiSignature(
+            "0123456789abcdef0123456789abcdef", 1797440000L, "bad id", "qwen", "READY", "1.3.0"
+        ) }.exceptionOrNull() is IllegalArgumentException)
+    }
+
+
+    @Test fun signsAuthenticatedTaskRequestsAndRestrictsTaskEndpoints() {
+        val token = "0123456789abcdef0123456789abcdef"
+        val claim = HarsLabCore.androidAiTaskSignature(token, "TASK_CLAIM", 1797440000L,
+            "homedroid-a16-001", "0123456789abcdef")
+        assertEquals(64, claim.length)
+        val result = HarsLabCore.androidAiTaskSignature(token, "TASK_RESULT", 1797440000L,
+            "homedroid-a16-001", "fedcba9876543210", "123e4567-e89b-12d3-a456-426614174000",
+            "DONE", "ZASYP OK")
+        assertEquals(64, result.length)
+        assertNotEquals(claim, result)
+        assertEquals("http://10.149.172.73:8080/api/android-ai/tasks/claim",
+            HarsLabCore.taskEndpoint("10.149.172.73", 8080, HarsLabCore.ANDROID_AI_TASK_CLAIM_PATH))
+        assertEquals("http://10.149.172.73:8080/api/android-ai/tasks/result",
+            HarsLabCore.taskEndpoint("10.149.172.73", 8080, HarsLabCore.ANDROID_AI_TASK_RESULT_PATH))
+        assertEquals("http://hars-thinkpad:8080/api/android-ai/tasks/claim",
+            HarsLabCore.taskEndpoint("hars-thinkpad", 8080, HarsLabCore.ANDROID_AI_TASK_CLAIM_PATH))
+        assertTrue(runCatching { HarsLabCore.taskEndpoint("10.149.172.73", 8080, "/api/protocol/send") }
+            .exceptionOrNull() is IllegalArgumentException)
+        assertTrue(runCatching { HarsLabCore.androidAiTaskSignature(token, "TASK_CLAIM", 1L,
+            "homedroid-a16-001", "short") }.exceptionOrNull() is IllegalArgumentException)
+    }
+
+    @Test fun nodePathsAreRestrictedToKnownDevicesAndReadings() {
+        assertEquals("/api/nodes/ZASYP", HarsLabCore.nodeStatusPath("ZASYP"))
+        assertEquals("/api/nodes/ZASYP/readings/tof_distance_mm",
+            HarsLabCore.nodeReadingPath("ZASYP", "tof_distance_mm"))
+        assertTrue(HarsLabCore.isReadOnlyPath("/api/nodes/SORTOWNIK"))
+        assertTrue(HarsLabCore.isReadOnlyPath("/api/nodes/ZASYP/readings/tof_distance_mm"))
+        assertFalse(HarsLabCore.isReadOnlyPath("/api/nodes/UNKNOWN"))
+        assertFalse(HarsLabCore.isReadOnlyPath("/api/nodes/ZASYP/readings/temperature"))
+        assertTrue(runCatching { HarsLabCore.nodeStatusPath("UNKNOWN") }.exceptionOrNull() is IllegalArgumentException)
+        assertTrue(runCatching { HarsLabCore.nodeReadingPath("ZASYP", "temperature") }.exceptionOrNull() is IllegalArgumentException)
+    }
+
+    @Test fun granularResponsesAreValidatedWithoutRequiringSensorValue() {
+        val list = """{"ok":true,"nodes":[{"name":"SORTOWNIK"},{"name":"ZASYP"}]}"""
+        assertEquals("ZASYP", HarsLabCore.parseResponse(
+            HarsLabCore.NODES_PATH, 200, list.toByteArray()).getJSONArray("nodes").getJSONObject(1).getString("name"))
+
+        val missing = """{"ok":true,"node":"ZASYP","reading":"tof_distance_mm","available":false,"value":null}"""
+        val parsed = HarsLabCore.parseResponse(
+            HarsLabCore.nodeReadingPath("ZASYP", "tof_distance_mm"), 200, missing.toByteArray())
+        assertFalse(parsed.getBoolean("available"))
+        assertTrue(parsed.isNull("value"))
+    }
+
+    @Test fun endpointAllowsOnlyReadOnlyMonitorPaths() {
+        assertEquals("http://192.168.4.2:8080/api/status",
+            HarsLabCore.endpoint("192.168.4.2", 8080, HarsLabCore.STATUS_PATH))
+        assertEquals("http://100.100.10.2:8081/api/events",
+            HarsLabCore.endpoint("100.100.10.2", 8081, HarsLabCore.EVENTS_PATH))
+        assertEquals("http://8.8.8.8:8080/api/status",
+            HarsLabCore.endpoint("8.8.8.8", 8080, HarsLabCore.STATUS_PATH))
+        assertEquals("http://[fd00::10]:8080/api/status",
+            HarsLabCore.endpoint("fd00::10", 8080, HarsLabCore.STATUS_PATH))
+        assertEquals("http://hars-thinkpad:8080/api/status",
+            HarsLabCore.endpoint("hars-thinkpad", 8080, HarsLabCore.STATUS_PATH))
+        assertTrue(runCatching { HarsLabCore.endpoint("192.168.1.2", 0, HarsLabCore.STATUS_PATH) }.exceptionOrNull() is IllegalArgumentException)
+        assertEquals("http://192.168.4.2:8080/api/protocol/status",
+            HarsLabCore.endpoint("192.168.4.2", 8080, HarsLabCore.PROTOCOL_STATUS_PATH))
+        assertEquals("http://192.168.4.2:8080/api/protocol/events",
+            HarsLabCore.endpoint("192.168.4.2", 8080, HarsLabCore.PROTOCOL_EVENTS_PATH))
+        assertTrue(runCatching { HarsLabCore.endpoint("192.168.1.2", 8080, "/api/protocol/send") }.exceptionOrNull() is IllegalArgumentException)
+        assertTrue(runCatching { HarsLabCore.endpoint("192.168.1.2", 8080, "/api/anything") }.exceptionOrNull() is IllegalArgumentException)
+    }
+    @Test fun toolEndpointsAreRestrictedToTheTwoFedoraOwnedRoutes() {
+        assertEquals("http://10.149.172.73:8080/api/android-ai/tools/catalog",
+            HarsLabCore.toolEndpoint("10.149.172.73", 8080, HarsLabCore.ANDROID_AI_TOOL_CATALOG_PATH))
+        assertEquals("http://10.149.172.73:8080/api/android-ai/tools/call",
+            HarsLabCore.toolEndpoint("10.149.172.73", 8080, HarsLabCore.ANDROID_AI_TOOL_CALL_PATH))
+        assertEquals("http://8.8.8.8:8080/api/android-ai/tools/call",
+            HarsLabCore.toolEndpoint("8.8.8.8", 8080, HarsLabCore.ANDROID_AI_TOOL_CALL_PATH))
+        assertEquals("http://[fd00::10]:8080/api/android-ai/tools/call",
+            HarsLabCore.toolEndpoint("fd00::10", 8080, HarsLabCore.ANDROID_AI_TOOL_CALL_PATH))
+        assertTrue(runCatching { HarsLabCore.toolEndpoint("10.149.172.73", 8080, "/api/protocol/send") }
+            .exceptionOrNull() is IllegalArgumentException)
+    }
+
+    @Test fun toolSignaturesUseSortedCanonicalArgumentsAndBindTheToolName() {
+        val token = "0123456789abcdef0123456789abcdef"
+        val first = JSONObject().put("b", 2).put("a", 1)
+        val second = JSONObject().put("a", 1).put("b", 2)
+        val signature = HarsLabCore.androidAiToolSignature(token, "TOOL_CALL", 1797440000L,
+            "homedroid-a16-001", "0123456789abcdef", "get_node_status", first)
+        assertEquals(signature, HarsLabCore.androidAiToolSignature(token, "TOOL_CALL", 1797440000L,
+            "homedroid-a16-001", "0123456789abcdef", "get_node_status", second))
+        assertNotEquals(signature, HarsLabCore.androidAiToolSignature(token, "TOOL_CALL", 1797440000L,
+            "homedroid-a16-001", "0123456789abcdef", "get_node_reading", second))
+    }
+
+    @Test fun acceptsOnlyFedoraOwnedToolCatalogAndPreservesDiagnosticSideEffects() {
+        val catalog = JSONObject().put("ok", true).put("execution_side", "FEDORA")
+            .put("actuation_enabled", false).put("tools", JSONArray()
+                .put(JSONObject().put("name", "get_node_status").put("description", "Read one NODE status.")
+                    .put("side_effects", "none").put("parameters", JSONObject()
+                        .put("type", "object").put("properties", JSONObject()).put("additionalProperties", false)))
+                .put(JSONObject().put("name", "run_diagnostic").put("description", "Run a safe diagnostic.")
+                    .put("side_effects", "diagnostic_network_traffic_only").put("parameters", JSONObject()
+                        .put("type", "object").put("properties", JSONObject()).put("additionalProperties", false))))
+        val tools = HarsLabCore.parseToolCatalog(catalog)
+        assertEquals(listOf("get_node_status", "run_diagnostic"), tools.map { it.name })
+        assertTrue(tools[0].json().getJSONObject("annotations").getBoolean("readOnlyHint"))
+        assertFalse(tools[1].json().getJSONObject("annotations").getBoolean("readOnlyHint"))
+        assertFalse("diagnostics are not destructive write operations", tools[1].write)
+        assertTrue("network-side-effect diagnostics require the write permission", tools[1].requiresWritePermission)
+        assertFalse(tools[1].json().getJSONObject("annotations").getBoolean("destructiveHint"))
+    }
+
+    @Test fun rejectsToolCatalogWhenExecutionIsNotOnFedoraOrActuationIsEnabled() {
+        val catalog = JSONObject().put("ok", true).put("execution_side", "ANDROID")
+            .put("actuation_enabled", false).put("tools", JSONArray().put(JSONObject()
+                .put("name", "get_node_status").put("description", "Read status")
+                .put("side_effects", "none").put("parameters", JSONObject().put("type", "object"))))
+        assertTrue(runCatching { HarsLabCore.parseToolCatalog(catalog) }.exceptionOrNull() is IllegalArgumentException)
+        catalog.put("execution_side", "FEDORA").put("actuation_enabled", true)
+        assertTrue(runCatching { HarsLabCore.parseToolCatalog(catalog) }.exceptionOrNull() is IllegalArgumentException)
+    }
+}

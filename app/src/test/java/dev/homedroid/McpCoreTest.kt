@@ -63,6 +63,61 @@ class McpCoreTest {
         assertEquals(1, rejected.size)
     }
 
+    @Test fun completeCatalogueListsWriteToolsButTheExecutionGateCanRefuseThem() {
+        var invoked = false
+        val s = McpCore.Server("1.0", { McpCore.catalogueTools() }, { tool, _ ->
+            if (tool.write) throw McpCore.ToolError("Write actions are disabled in MCP settings")
+            invoked = true
+            "ok"
+        })
+        val listed = send(s, req(1, "tools/list")).getJSONObject("result").getJSONArray("tools")
+        val byName = (0 until listed.length()).associate { i ->
+            val tool = listed.getJSONObject(i)
+            tool.getString("name") to tool
+        }
+        assertEquals(McpCore.TOOLS.size, byName.size)
+        for (name in listOf("restart_service", "redeploy", "wake_on_lan")) {
+            val annotations = byName.getValue(name).getJSONObject("annotations")
+            assertFalse("$name must be marked non-read-only", annotations.getBoolean("readOnlyHint"))
+            assertTrue("$name must be marked destructive", annotations.getBoolean("destructiveHint"))
+        }
+        val refused = send(s, req(2, "tools/call", JSONObject().put("name", "restart_service")
+            .put("arguments", JSONObject().put("name", "sshd"))))
+        assertTrue(refused.getJSONObject("result").getBoolean("isError"))
+        assertEquals("Write actions are disabled in MCP settings",
+            refused.getJSONObject("result").getJSONArray("content").getJSONObject(0).getString("text"))
+        assertFalse(invoked)
+    }
+
+    @Test fun systemToolCatalogueFollowsAndroidCommandsSwitchAndRejectsStaleCalls() {
+        var androidCommandsEnabled = false
+        var ran = false
+        val s = McpCore.Server("1.0",
+            tools = { if (androidCommandsEnabled) McpCore.catalogueTools() else emptyList() },
+            run = { _, _ -> ran = true; "ok" })
+
+        fun names() = send(s, req(1, "tools/list")).getJSONObject("result").getJSONArray("tools")
+            .let { list -> (0 until list.length()).map { list.getJSONObject(it).getString("name") } }
+
+        assertTrue(names().isEmpty())
+        val hidden = send(s, req(2, "tools/call", JSONObject()
+            .put("name", "get_status").put("arguments", JSONObject())))
+        assertEquals(McpCore.INVALID_PARAMS, hidden.getJSONObject("error").getInt("code"))
+        assertFalse(ran)
+
+        androidCommandsEnabled = true
+        assertTrue("get_status" in names())
+        val allowed = send(s, req(3, "tools/call", JSONObject()
+            .put("name", "get_status").put("arguments", JSONObject())))
+        assertFalse(allowed.getJSONObject("result").getBoolean("isError"))
+        assertTrue(ran)
+
+        androidCommandsEnabled = false
+        val stale = send(s, req(4, "tools/call", JSONObject()
+            .put("name", "get_status").put("arguments", JSONObject())))
+        assertEquals(McpCore.INVALID_PARAMS, stale.getJSONObject("error").getInt("code"))
+    }
+
     @Test fun toolCallsValidateArgumentsAndReportToolErrors() {
         val s = server()
         val ok = send(s, req(1, "tools/call", JSONObject().put("name", "get_status")))
@@ -76,6 +131,34 @@ class McpCoreTest {
         assertEquals(listOf("get_status", "get_service_logs"), ran)
     }
 
+    @Test fun serverPublishesAndExecutesAChangingExternalCatalogue() {
+        val external = mutableListOf<McpCore.Tool>()
+        val invoked = mutableListOf<String>()
+        val s = McpCore.Server("1.0",
+            tools = { McpCore.tools(false) + external },
+            run = { tool, args -> invoked += tool.name + ":" + args.optString("node"); "fedora-live-result" })
+        fun listed() = send(s, req(1, "tools/list")).getJSONObject("result").getJSONArray("tools")
+            .let { list -> (0 until list.length()).map { list.getJSONObject(it).getString("name") } }
+
+        assertFalse("get_node_status" in listed())
+        val schema = JSONObject().put("type", "object")
+            .put("properties", JSONObject().put("node", JSONObject().put("type", "string")))
+            .put("required", JSONArray().put("node")).put("additionalProperties", false)
+        external += McpCore.Tool("get_node_status", "Node status", "Live Fedora node status", schema)
+        assertTrue("get_node_status" in listed())
+
+        val called = send(s, req(2, "tools/call", JSONObject()
+            .put("name", "get_node_status").put("arguments", JSONObject().put("node", "SORTOWNIK"))))
+        assertFalse(called.getJSONObject("result").getBoolean("isError"))
+        assertEquals("fedora-live-result", called.getJSONObject("result").getJSONArray("content").getJSONObject(0).getString("text"))
+        assertEquals(listOf("get_node_status:SORTOWNIK"), invoked)
+
+        external.clear()
+        val stale = send(s, req(3, "tools/call", JSONObject()
+            .put("name", "get_node_status").put("arguments", JSONObject().put("node", "SORTOWNIK"))))
+        assertEquals(McpCore.INVALID_PARAMS, stale.getJSONObject("error").getInt("code"))
+    }
+
     @Test fun schemaValidation() {
         val logs = McpCore.TOOLS.first { it.name == "get_service_logs" }.schema
         assertNull(McpCore.validate(logs, JSONObject().put("name", "sshd").put("lines", 20)))
@@ -87,6 +170,10 @@ class McpCoreTest {
         val e = JSONObject().put("type", "object").put("properties", JSONObject().put("m", JSONObject().put("type", "string").put("enum", JSONArray().put("a"))))
         assertNull(McpCore.validate(e, JSONObject().put("m", "a")))
         assertNotNull(McpCore.validate(e, JSONObject().put("m", "b")))
+    }
+
+    @Test fun homeDroidMcpCatalogueDoesNotExposeHarsTools() {
+        assertFalse(McpCore.TOOLS.any { it.name.startsWith("hars_") })
     }
 
     @Test fun tokensCompareExactly() {
@@ -135,6 +222,28 @@ class McpCoreTest {
         assertEquals(4, (2 until second.length()).count { second.getJSONObject(it).getString("role") == "tool" })
     }
 
+    @Test fun agentResolvesUnderscoresAndSpacesButDoesNotGuessSimilarNames() {
+        val answers = ArrayDeque(listOf(
+            completion(null, "get status" to "{}", "GET__STATUS" to "{}", "get stats" to "{}"),
+            completion("done"),
+        ))
+        val executed = mutableListOf<String>()
+        val out = McpCore.agent(JSONArray(), McpCore.TOOLS,
+            complete = { answers.removeFirst() },
+            execute = { tool, _ -> executed += tool.name; "ok:${tool.name}" },
+            queue = { _, _ -> "unexpected" })
+
+        assertEquals("done", out.getString("reply"))
+        assertEquals(listOf("get_status", "get_status"), executed)
+
+        val calls = out.getJSONArray("toolCalls")
+        assertEquals("get_status", calls.getJSONObject(0).getString("name"))
+        assertEquals("get status", calls.getJSONObject(0).getString("requested_name"))
+        assertEquals("get_status", calls.getJSONObject(1).getString("name"))
+        assertEquals("GET__STATUS", calls.getJSONObject(1).getString("requested_name"))
+        assertTrue(calls.getJSONObject(2).getString("error").contains("unambiguous"))
+    }
+
     @Test fun agentStopsAfterMaxRounds() {
         var n = 0
         val out = McpCore.agent(JSONArray(), McpCore.TOOLS, complete = { n++; completion(null, "get_status" to "{}") },
@@ -149,5 +258,30 @@ class McpCoreTest {
         val f = a.getJSONObject(0).getJSONObject("function")
         assertEquals("function", a.getJSONObject(0).getString("type"))
         assertEquals("object", f.getJSONObject("parameters").getString("type"))
+    }
+
+    @Test fun sshHomeDotFilesAreHiddenFromAssistants() {
+        for (p in listOf(".ssh/authorized_keys", ".shell_history", "/.ssh", "www/../.ssh/id", "./.env", "a/.hidden/b")) {
+            assertTrue(p, McpCore.hiddenPath("home", p))
+        }
+        for (p in listOf("", ".", "www/index.html", "www/a..b", "notes/readme.txt", "sub/../www/x")) assertFalse(p, McpCore.hiddenPath("home", p))
+        // Other locations are the user's own libraries and are unaffected.
+        assertFalse(McpCore.hiddenPath("phone", ".ssh/authorized_keys"))
+    }
+
+    @Test fun listingsOfTheHomeOmitDotEntries() {
+        val listing = JSONObject().put("root", "home").put("entries", JSONArray()
+            .put(JSONObject().put("name", ".ssh").put("dir", true))
+            .put(JSONObject().put("name", ".shell_history").put("dir", false))
+            .put(JSONObject().put("name", "www").put("dir", true))).toString()
+        val names = JSONObject(McpCore.filterListing("home", listing)).getJSONArray("entries").let { a -> (0 until a.length()).map { a.getJSONObject(it).getString("name") } }
+        assertEquals(listOf("www"), names)
+        assertEquals(listing, McpCore.filterListing("phone", listing))
+    }
+
+    @Test fun patternsMatchTheWholeValueSoATrailingNewlineIsRejected() {
+        val schema = McpCore.tools(false).first { it.name == "get_service_logs" }.schema
+        assertNull(McpCore.validate(schema, JSONObject().put("name", "caddy")))
+        assertNotNull(McpCore.validate(schema, JSONObject().put("name", "caddy\n")))
     }
 }

@@ -12,6 +12,13 @@ import android.os.SystemClock
 import java.net.Inet4Address
 import java.net.NetworkInterface
 
+/** An IPv4 address and the interface/transport Android can associate with it. */
+data class DashboardIpInterface(
+    val address: String,
+    val interfaceName: String?,
+    val transport: String?
+)
+
 /** Health of the phone itself, for the app screen and the dashboard. */
 class Device(ctx: Context) {
     val batteryPercent: Int
@@ -22,6 +29,7 @@ class Device(ctx: Context) {
     val storageFreeMb: Long
     val storageTotalMb: Long
     val ips: List<String> = localIps()
+    val ipInterfaces: List<DashboardIpInterface> = discoverIpInterfaces(ctx)
     val uptimeS = SystemClock.elapsedRealtime() / 1000
     val model = "${Build.MANUFACTURER} ${Build.MODEL}"
     val android = Build.VERSION.RELEASE
@@ -58,6 +66,57 @@ class Device(ctx: Context) {
             }.getOrDefault(emptyList())
             // Keep addresses available for setups such as hotspots that may not appear in allNetworks.
             return DashboardAddressCore.preferredIpv4(links, ::localIps)
+        }
+
+        /**
+         * Match addresses to Android networks by exact LinkProperties address.
+         * NetworkInterface names are fallback identifiers, never used to guess a transport.
+         */
+        private fun discoverIpInterfaces(ctx: Context): List<DashboardIpInterface> {
+            val networkByAddress = mutableMapOf<String, MutableList<Pair<String?, String?>>>()
+            runCatching {
+                val connectivity = ctx.getSystemService(ConnectivityManager::class.java)
+                connectivity.allNetworks.forEach { network ->
+                    val links = connectivity.getLinkProperties(network) ?: return@forEach
+                    val caps = connectivity.getNetworkCapabilities(network)
+                    val transport = buildList {
+                        if (caps?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true) add("Mobile")
+                        if (caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true) add("Wi-Fi")
+                        if (caps?.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) == true) add("Ethernet")
+                        if (caps?.hasTransport(NetworkCapabilities.TRANSPORT_BLUETOOTH) == true) add("Bluetooth")
+                        if (caps?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true) add("VPN")
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                            caps?.hasTransport(NetworkCapabilities.TRANSPORT_USB) == true) add("USB")
+                    }.distinct().joinToString(" + ").ifBlank { null }
+                    links.linkAddresses.forEach addressLoop@{ link ->
+                        val address = link.address as? Inet4Address ?: return@addressLoop
+                        val ip = address.hostAddress ?: return@addressLoop
+                        networkByAddress.getOrPut(ip) { mutableListOf() }
+                            .add(links.interfaceName?.takeIf { it.isNotBlank() } to transport)
+                    }
+                }
+            }
+
+            return runCatching {
+                NetworkInterface.getNetworkInterfaces().toList()
+                    .filter { runCatching { it.isUp && !it.isLoopback }.getOrDefault(false) }
+                    .flatMap { networkInterface ->
+                        networkInterface.inetAddresses.toList()
+                            .filterIsInstance<Inet4Address>()
+                            .mapNotNull { address ->
+                                val ip = address.hostAddress ?: return@mapNotNull null
+                                val matches = networkByAddress[ip].orEmpty()
+                                DashboardIpInterface(
+                                    address = ip,
+                                    interfaceName = matches.firstNotNullOfOrNull { it.first }
+                                        ?: networkInterface.name.takeIf { it.isNotBlank() },
+                                    transport = matches.mapNotNull { it.second }.distinct()
+                                        .joinToString(" + ").ifBlank { null }
+                                )
+                            }
+                    }
+                    .distinctBy { it.address }
+            }.getOrDefault(emptyList())
         }
 
         fun localIps(): List<String> = try {
