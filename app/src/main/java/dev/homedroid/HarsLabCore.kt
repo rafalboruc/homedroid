@@ -1,14 +1,16 @@
 package dev.homedroid
 
 import org.json.JSONObject
+import java.net.Inet6Address
+import java.net.InetAddress
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 
 /**
  * Address and endpoint policy for the HARS-LAB observer.
  *
- * The monitor is a private-LAN HTTP service. Restrict observation to fixed GET endpoints
- * and diagnostics to one fixed POST route; never turn an AI tool argument into a general URL fetcher.
+ * The monitor may be reached through any configured IP interface or DNS name. Restrict all
+ * requests to fixed endpoint paths; never turn an AI tool argument into a general URL fetcher.
  */
 object HarsLabCore {
     const val DEFAULT_PORT = 8080
@@ -28,10 +30,10 @@ object HarsLabCore {
     const val ANDROID_AI_TASK_POLL_INTERVAL_MS = 10_000L
 
     fun endpoint(host: String, port: Int, path: String): String {
-        require(isPrivateIpv4(host)) { "Use a private IPv4 address for the HARS-LAB host" }
+        require(isValidHost(host)) { "Enter a valid HARS-LAB IP address or DNS hostname" }
         require(port in 1..65535) { "HARS-LAB port must be between 1 and 65535" }
         require(isReadOnlyPath(path)) { "Unsupported HARS-LAB endpoint" }
-        return "http://$host:$port$path"
+        return "http://${urlHost(host)}:$port$path"
     }
 
     fun nodeStatusPath(node: String): String {
@@ -65,21 +67,21 @@ object HarsLabCore {
     fun diagnosticEndpoint(host: String, port: Int): String {
         require(isPrivateIpv4(host)) { "Use a private IPv4 address for the HARS-LAB host" }
         require(port in 1..65535) { "HARS-LAB port must be between 1 and 65535" }
-        return "http://$host:$port/api/diagnostics/run"
+        return "http://${urlHost(host)}:$port/api/diagnostics/run"
     }
 
     /** Bounded multi-step diagnostic POST; separate from the GET-only observation allowlist. */
     fun diagnosticSequenceEndpoint(host: String, port: Int): String {
         require(isPrivateIpv4(host)) { "Use a private IPv4 address for the HARS-LAB host" }
         require(port in 1..65535) { "HARS-LAB port must be between 1 and 65535" }
-        return "http://$host:$port/api/diagnostics/sequence"
+        return "http://${urlHost(host)}:$port/api/diagnostics/sequence"
     }
 
     /** Separate POST endpoint; never add it to the AI observer's GET-only allowlist. */
     fun heartbeatEndpoint(host: String, port: Int): String {
         require(isPrivateIpv4(host)) { "Use a private IPv4 address for the HARS-LAB host" }
         require(port in 1..65535) { "HARS-LAB port must be between 1 and 65535" }
-        return "http://$host:$port$ANDROID_AI_HEARTBEAT_PATH"
+        return "http://${urlHost(host)}:$port$ANDROID_AI_HEARTBEAT_PATH"
     }
 
 
@@ -89,7 +91,7 @@ object HarsLabCore {
         require(path in setOf(ANDROID_AI_TASK_CLAIM_PATH, ANDROID_AI_TASK_RESULT_PATH)) {
             "Unsupported HARS-LAB Android AI task endpoint"
         }
-        return "http://$host:$port$path"
+        return "http://${urlHost(host)}:$port$path"
     }
 
     fun toolEndpoint(host: String, port: Int, path: String): String {
@@ -175,21 +177,40 @@ object HarsLabCore {
         return mac.doFinal(canonical.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
     }
 
-    fun isPrivateIpv4(host: String): Boolean {
-        val parts = host.split('.')
-        if (parts.size != 4) return false
-        val octets = IntArray(4)
-        for (index in parts.indices) {
-            val part = parts[index]
-            if (part.isEmpty() || (part.length > 1 && part[0] == '0') || part.any { !it.isDigit() }) return false
-            octets[index] = part.toIntOrNull()?.takeIf { it in 0..255 } ?: return false
+    /** Accept an IP on any reachable interface or a DNS/local hostname. Paths remain allowlisted. */
+    fun isValidHost(host: String): Boolean {
+        val value = host.trim().removePrefix("[").removeSuffix("]")
+        if (value.isEmpty() || value.length > 253 || value.any { it.isWhitespace() || it == '/' || it == '?' || it == '#' || it == '@' || it == '%' }) return false
+        if (':' in value) return runCatching { InetAddress.getByName(value) is Inet6Address }.getOrDefault(false)
+        if (value.all { it.isDigit() || it == '.' }) {
+            val parts = value.split('.')
+            if (parts.size != 4) return false
+            return parts.all { part ->
+                part.isNotEmpty() && !(part.length > 1 && part[0] == '0') &&
+                    part.all(Char::isDigit) && part.toIntOrNull()?.let { it in 0..255 } == true
+            }
         }
+        val labels = value.removeSuffix(".").split('.')
+        return labels.isNotEmpty() && labels.all { label ->
+            label.length in 1..63 && label.first().isLetterOrDigit() && label.last().isLetterOrDigit() &&
+                label.all { it.isLetterOrDigit() || it == '-' }
+        }
+    }
+
+    /** Retained as a compatibility helper for callers/tests that specifically need RFC1918/CGNAT. */
+    fun isPrivateIpv4(host: String): Boolean {
+        if (!isValidHost(host) || ':' in host || host.any { it.isLetter() }) return false
+        val octets = host.split('.').mapNotNull { it.toIntOrNull() }
+        if (octets.size != 4) return false
         val a = octets[0]
         val b = octets[1]
-        return a == 10 ||
-            (a == 172 && b in 16..31) ||
-            (a == 192 && b == 168) ||
+        return a == 10 || (a == 172 && b in 16..31) || (a == 192 && b == 168) ||
             (a == 100 && b in 64..127)
+    }
+
+    private fun urlHost(host: String): String {
+        val value = host.trim().removePrefix("[").removeSuffix("]")
+        return if (':' in value) "[$value]" else value
     }
 
     /**
