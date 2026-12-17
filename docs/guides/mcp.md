@@ -112,13 +112,19 @@ with the same `Authorization` header; the stream tells them where to post messag
 | `redeploy` | Pulls and rebuilds a deployment (`id`) | yes |
 | `wake_on_lan` | Wakes a saved device (`device`: its name or id) | yes |
 
-The complete catalogue is always visible to MCP clients, including tools that can change
-things. Tools marked **yes** are refused at execution time until you turn on **Allow write**
-in MCP settings. This lets clients discover the full API without granting permission to run
-write operations. HARS tools are also listed from Fedora's live catalogue; HARS operations
-that generate diagnostic network traffic are marked non-read-only and use the same
-**Allow write** execution gate. Fedora remains responsible for HARS validation and execution,
-and actuator control remains separately disabled by the HARS-LAB safety guard.
+The HomeDroid MCP server exposes only the Android/HomeDroid system-tool catalogue.
+That catalogue is available only while **Android system commands** is enabled in
+**Assistant → HARS AI → Agent tool access**. If the switch is off, `tools/list` returns no
+system tools and direct calls are rejected as well. The **HARS commands** switch does not add
+Fedora tools to the HomeDroid MCP server: Fedora-owned HARS tools are available only to the
+separate HARS AI agent when **HARS commands** is enabled.
+
+When system tools are enabled, the complete HomeDroid catalogue is visible to MCP clients,
+including tools that can change things. Tools marked **yes** are refused at execution time
+until you turn on **Allow changes** in MCP settings. This lets clients discover the full
+system API without granting permission to run write operations. The dashboard agent in the
+MCP tab follows the same **Android system commands** switch; its state-changing actions still
+wait for your approval.
 
 Files are limited to the file browser's locations, with the same rules: nothing outside a
 location, including through `..` or symlinks. Note that this includes the SSH home folder
