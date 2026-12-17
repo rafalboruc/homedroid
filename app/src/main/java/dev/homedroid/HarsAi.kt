@@ -684,6 +684,7 @@ class HarsAi(private val ctx: Context, private val ai: Ai) {
             "When the user asks for one test, call hars_run_diagnostic with the exact participant and requested test. For a full HARS diagnostic tree/choinka or several ordered tests, call hars_run_diagnostic_sequence with a short explicit step list. Use participant ALL only when the user asks to test all participants. Do not claim completion without returned results. " +
             "Relay PASS, FAIL, TIMEOUT, PARTIAL, BLOCKED or UNEXPECTED_ACK honestly. HALL, limit-switch and actuator tests may be unavailable; never claim physical movement or sensor verification unless the returned result proves it. " +
             "Never construct raw CAN/Wi-Fi frames or send HARS LINK commands directly from Android. " +
+            "Tool names are technical identifiers: every underscore character (_) is a word separator equivalent to a space. Read and interpret each underscore-separated segment as an ordinary word; select only a tool present in the supplied catalogue and never invent a tool name. " +
             "Distinguish MOCK simulated data from LIVE host-observed traffic and distinguish observed packets from physical actuation."
     }
 }
