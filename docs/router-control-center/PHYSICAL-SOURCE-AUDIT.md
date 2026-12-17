@@ -1,5 +1,7 @@
 # Physical Source Discovery Audit
 
+> **Historical snapshot (2026-12-14):** this scoped audit inspected the then-current `feature/router-engine-readonly` branch and device baseline. Its branch-specific inventory statements are not a description of current `main`. For the later read-only RouterCore/Interface Manager implementation, see [the current-main audit](AUDIT.md#13-weryfikacja-implementacji-na-main--2026-12-18). The original device observations remain historical evidence, not a new runtime test.
+
 Status: read-only audit, first device-backed baseline recorded  
 Last updated: 2026-12-14  
 Branch: feature/router-engine-readonly  

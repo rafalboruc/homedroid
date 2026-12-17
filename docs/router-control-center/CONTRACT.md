@@ -1,6 +1,6 @@
 # HomeDroid Router — kontrakt RouterCore i Event Service
 
-> Status: projekt kontraktu v0.1. Celowo niezależny od konkretnej implementacji Kotlin/Android. Przed implementacją należy zweryfikować go z istniejącymi modelami HomeDroid i docelowym urządzeniem ROOT.
+> Status: historyczny projekt kontraktu v0.1 i docelowy model. Dokument nie jest bieżącą specyfikacją publicznego API ani dowodem implementacji wszystkich modeli, zdarzeń i operacji. `main` zawiera obecnie ograniczony read-only `RouterCore` / `RouterInterfaceManager`; aktualny zakres i różnice względem tego kontraktu opisuje [sekcja 13 audytu](AUDIT.md#13-weryfikacja-implementacji-na-main--2026-12-18).
 
 ## 1. Zasady nadrzędne
 
