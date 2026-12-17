@@ -478,11 +478,11 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
                             }
                         }
                         if (tool.requiresWritePermission && !mcp.agentWriteAllowed()) {
-                        val reason = "Write actions are disabled in MCP settings"
-                        record(remote, tool.name, false, reason, args, null)
-                        throw McpCore.ToolError(reason)
-                    }
-                    callFedoraTool(host, port, token, deviceId, tool, args, remote)
+                            val reason = "Write actions are disabled in MCP settings"
+                            record(remote, tool.name, false, reason, args, null)
+                            throw McpCore.ToolError(reason)
+                        }
+                        callFedoraTool(host, port, token, deviceId, tool, args, remote)
                     }
                 },
                 queue = { tool, args ->
