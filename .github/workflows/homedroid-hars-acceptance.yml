@@ -4,9 +4,8 @@ on:
   workflow_dispatch:
     inputs:
       mcp_url:
-        description: HomeDroid MCP endpoint reachable from hars-imedia
+        description: "Full MCP endpoint URL reachable from the hars-imedia runner; enter the current host or IP. No default is assumed."
         required: true
-        default: http://10.154.30.89:8800/mcp
         type: string
 
 permissions:
