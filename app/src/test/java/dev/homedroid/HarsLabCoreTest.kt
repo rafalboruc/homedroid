@@ -1,6 +1,8 @@
 package dev.homedroid
 
 import org.junit.Assert.*
+import org.json.JSONArray
+import org.json.JSONObject
 import org.junit.Test
 
 class HarsLabCoreTest {
@@ -164,5 +166,53 @@ class HarsLabCoreTest {
             HarsLabCore.endpoint("192.168.4.2", 8080, HarsLabCore.PROTOCOL_EVENTS_PATH))
         assertTrue(runCatching { HarsLabCore.endpoint("192.168.1.2", 8080, "/api/protocol/send") }.exceptionOrNull() is IllegalArgumentException)
         assertTrue(runCatching { HarsLabCore.endpoint("192.168.1.2", 8080, "/api/anything") }.exceptionOrNull() is IllegalArgumentException)
+    }
+    @Test fun toolEndpointsAreRestrictedToTheTwoFedoraOwnedRoutes() {
+        assertEquals("http://10.149.172.73:8080/api/android-ai/tools/catalog",
+            HarsLabCore.toolEndpoint("10.149.172.73", 8080, HarsLabCore.ANDROID_AI_TOOL_CATALOG_PATH))
+        assertEquals("http://10.149.172.73:8080/api/android-ai/tools/call",
+            HarsLabCore.toolEndpoint("10.149.172.73", 8080, HarsLabCore.ANDROID_AI_TOOL_CALL_PATH))
+        assertTrue(runCatching { HarsLabCore.toolEndpoint("8.8.8.8", 8080, HarsLabCore.ANDROID_AI_TOOL_CALL_PATH) }
+            .exceptionOrNull() is IllegalArgumentException)
+        assertTrue(runCatching { HarsLabCore.toolEndpoint("10.149.172.73", 8080, "/api/protocol/send") }
+            .exceptionOrNull() is IllegalArgumentException)
+    }
+
+    @Test fun toolSignaturesUseSortedCanonicalArgumentsAndBindTheToolName() {
+        val token = "0123456789abcdef0123456789abcdef"
+        val first = JSONObject().put("b", 2).put("a", 1)
+        val second = JSONObject().put("a", 1).put("b", 2)
+        val signature = HarsLabCore.androidAiToolSignature(token, "TOOL_CALL", 1797440000L,
+            "homedroid-a16-001", "0123456789abcdef", "get_node_status", first)
+        assertEquals(signature, HarsLabCore.androidAiToolSignature(token, "TOOL_CALL", 1797440000L,
+            "homedroid-a16-001", "0123456789abcdef", "get_node_status", second))
+        assertNotEquals(signature, HarsLabCore.androidAiToolSignature(token, "TOOL_CALL", 1797440000L,
+            "homedroid-a16-001", "0123456789abcdef", "get_node_reading", second))
+    }
+
+    @Test fun acceptsOnlyFedoraOwnedToolCatalogAndPreservesDiagnosticSideEffects() {
+        val catalog = JSONObject().put("ok", true).put("execution_side", "FEDORA")
+            .put("actuation_enabled", false).put("tools", JSONArray()
+                .put(JSONObject().put("name", "get_node_status").put("description", "Read one NODE status.")
+                    .put("side_effects", "none").put("parameters", JSONObject()
+                        .put("type", "object").put("properties", JSONObject()).put("additionalProperties", false)))
+                .put(JSONObject().put("name", "run_diagnostic").put("description", "Run a safe diagnostic.")
+                    .put("side_effects", "diagnostic_network_traffic_only").put("parameters", JSONObject()
+                        .put("type", "object").put("properties", JSONObject()).put("additionalProperties", false))))
+        val tools = HarsLabCore.parseToolCatalog(catalog)
+        assertEquals(listOf("get_node_status", "run_diagnostic"), tools.map { it.name })
+        assertTrue(tools[0].json().getJSONObject("annotations").getBoolean("readOnlyHint"))
+        assertFalse(tools[1].json().getJSONObject("annotations").getBoolean("readOnlyHint"))
+        assertFalse(tools[1].json().getJSONObject("annotations").getBoolean("destructiveHint"))
+    }
+
+    @Test fun rejectsToolCatalogWhenExecutionIsNotOnFedoraOrActuationIsEnabled() {
+        val catalog = JSONObject().put("ok", true).put("execution_side", "ANDROID")
+            .put("actuation_enabled", false).put("tools", JSONArray().put(JSONObject()
+                .put("name", "get_node_status").put("description", "Read status")
+                .put("side_effects", "none").put("parameters", JSONObject().put("type", "object"))))
+        assertTrue(runCatching { HarsLabCore.parseToolCatalog(catalog) }.exceptionOrNull() is IllegalArgumentException)
+        catalog.put("execution_side", "FEDORA").put("actuation_enabled", true)
+        assertTrue(runCatching { HarsLabCore.parseToolCatalog(catalog) }.exceptionOrNull() is IllegalArgumentException)
     }
 }
