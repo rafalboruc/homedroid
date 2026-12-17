@@ -1,5 +1,7 @@
 # Cluster and AI verification (0.9.0)
 
+> **Historical manual acceptance checklist:** this plan targets the 0.9.0 product baseline and is retained as a record of the original multi-phone/AI scenarios. Its commands, UI paths, model examples and expected behavior are not a current release acceptance specification. Use the current test suites and workflow for present-day changes, and re-validate any scenario before relying on it.
+
 Run the host checks from the repository root:
 
 ```sh

@@ -1,5 +1,7 @@
 # Dashboard UI/UX audit
 
+> **Historical design review:** this critique describes the original dashboard snapshot inspected at the time of review, not the current dashboard on `main`. Findings and proposed fixes may have been implemented, superseded or made irrelevant by later redesigns. Do not treat this file as a current defect list; verify each point against the current source and tests before acting.
+
 Reviewed the complete original dashboard (3,109 lines), its four Node test suites, and the Kotlin handlers. Locations below refer to original selectors/functions rather than unstable line numbers. Priority: P0 blocks essential use; P1 materially impairs use; P2 usability/consistency; P3 refinement. No P0 found.
 
 | Priority | Area / location | Finding | Concrete fix |
