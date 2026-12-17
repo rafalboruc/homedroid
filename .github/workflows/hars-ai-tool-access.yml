@@ -4,20 +4,24 @@ on:
   push:
     branches:
       - feature/hars-ai-dual-tool-access
+      - feature/mcp-publish-full-tool-catalog
     paths:
       - ".github/workflows/hars-ai-tool-access.yml"
       - "app/src/main/java/dev/homedroid/HarsAi.kt"
       - "app/src/main/java/dev/homedroid/Mcp.kt"
       - "app/src/main/java/dev/homedroid/McpCore.kt"
+      - "app/src/main/java/dev/homedroid/HarsLabCore.kt"
       - "app/src/test/**"
   pull_request:
     branches:
       - feature/homedroid-ai-hars-node-1.3.0
+      - feature/hars-ai-dual-tool-access
     paths:
       - ".github/workflows/hars-ai-tool-access.yml"
       - "app/src/main/java/dev/homedroid/HarsAi.kt"
       - "app/src/main/java/dev/homedroid/Mcp.kt"
       - "app/src/main/java/dev/homedroid/McpCore.kt"
+      - "app/src/main/java/dev/homedroid/HarsLabCore.kt"
       - "app/src/test/**"
   workflow_dispatch:
     inputs:
@@ -74,7 +78,9 @@ jobs:
               "HARS bridge revalidates the live Fedora catalogue": "HARS tool is no longer present in Fedora's current catalogue" in hars,
               "HARS host accepts IP and DNS addresses": "fun isValidHost(host: String)" in Path("app/src/main/java/dev/homedroid/HarsLabCore.kt").read_text(),
               "HARS status requests force a tool call": "requiresLiveHarsTool" in hars and '|| requiresLiveHarsTool' in hars,
-              "Write tools are filtered by allowWrite": "fun tools(allowWrite: Boolean) = TOOLS.filter { allowWrite || !it.write }" in core,
+              "Complete HomeDroid catalogue is available to MCP": "fun catalogueTools(): List<Tool> = TOOLS" in core and "val core = McpCore.catalogueTools()" in mcp,
+              "MCP enforces allowWrite when a write tool is called": "if (tool.write && !cfg.mcpAllowWrite)" in mcp,
+              "HARS side-effect tools are classified as gated writes": "write = hasSideEffects" in Path("app/src/main/java/dev/homedroid/HarsLabCore.kt").read_text() and "destructiveHint = false" in Path("app/src/main/java/dev/homedroid/HarsLabCore.kt").read_text(),
           }
 
           for label, passed in checks.items():
