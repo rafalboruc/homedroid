@@ -174,8 +174,7 @@ object McpCore {
      * A normalized match is accepted only when it identifies exactly one catalogue tool.
      */
     private fun normalizeToolName(name: String): String =
-        name.replace('_', ' ').trim().lowercase()
-            .split(Regex("\\s+")).filter { it.isNotEmpty() }.joinToString(" ")
+        name.lowercase().filter { it.isLetterOrDigit() }
 
     private fun resolveTool(tools: List<Tool>, requestedName: String): Tool? {
         tools.firstOrNull { it.name == requestedName }?.let { return it }
