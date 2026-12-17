@@ -336,8 +336,12 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
         .put("tools", JSONArray())
 
     private fun saveSettings(body: JSONObject): Response {
-        val host = body.optString("host").trim()
-        val port = body.optInt("port", HarsLabCore.DEFAULT_PORT)
+        // Settings endpoints also accept partial updates (for example, either access toggle).
+        // Never interpret an omitted host/port as an instruction to clear the saved connection.
+        val host = if (body.has("host")) body.optString("host").trim()
+            else prefs.getString("host", "").orEmpty()
+        val port = if (body.has("port")) body.optInt("port", HarsLabCore.DEFAULT_PORT)
+            else prefs.getInt("port", HarsLabCore.DEFAULT_PORT)
         val token = body.optString("token").trim()
         val clearToken = body.optBoolean("clearToken")
         for (key in listOf("harsToolsEnabled", "androidToolsEnabled")) {
@@ -350,10 +354,12 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
             try { HarsLabCore.endpoint(host, port, HarsLabCore.STATUS_PATH) }
             catch (e: IllegalArgumentException) { return Response.error(400, e.message ?: "Invalid HARS-LAB address") }
         } else if (port !in 1..65535) return Response.error(400, "HARS-LAB port must be between 1 and 65535")
-        val editor = prefs.edit().putString("host", host).putInt("port", port)
+        val editor = prefs.edit()
+        if (body.has("host")) editor.putString("host", host)
+        if (body.has("port")) editor.putInt("port", port)
         if (body.has("harsToolsEnabled")) editor.putBoolean("hars_tools_enabled", body.getBoolean("harsToolsEnabled"))
         if (body.has("androidToolsEnabled")) editor.putBoolean("android_tools_enabled", body.getBoolean("androidToolsEnabled"))
-        editor.apply()
+        check(editor.commit()) { "Could not persist HARS AI settings" }
         when {
             clearToken -> secrets.remove("android_ai_token")
             token.isNotEmpty() -> secrets.put("android_ai_token", token)
