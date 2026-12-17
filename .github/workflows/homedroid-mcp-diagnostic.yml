@@ -107,5 +107,36 @@ jobs:
             echo "$result_json" | jq '.result'
           done
 
+          # HARS checks below are strictly observational. Do not add run_diagnostic,
+          # run_diagnostic_sequence, PING/ACK probes, or actuator operations here.
+          call_required_readonly() {
+            local tool="$1"
+            local arguments_json="$2"
+            if ! echo "$tools_json" | jq -e --arg name "$tool" '.result.tools[] | select(.name == $name)' >/dev/null; then
+              echo "::error::Required HARS MCP tool is not exposed: $tool"
+              return 1
+            fi
+            echo
+            echo "--- HARS: $tool ---"
+            local payload
+            payload="$(jq -cn --arg name "$tool" --argjson args "$arguments_json" '{jsonrpc:"2.0",id:20,method:"tools/call",params:{name:$name,arguments:$args}}')"
+            post_mcp "$payload"
+            local result_json
+            result_json="$(response_json)"
+            if echo "$result_json" | jq -e '.error or .result.isError == true' >/dev/null; then
+              echo "::error::HARS read-only MCP call failed: $tool"
+              echo "$result_json" | jq .
+              return 1
+            fi
+            echo "$result_json" | jq '.result'
+          }
+
           echo
-          echo "HomeDroid MCP read-only HARS diagnostic completed."
+          echo "===== LIVE HARS GATEWAY AND NODE STATUS ====="
+          call_required_readonly hars_gateway_status '{}'
+          call_required_readonly list_nodes '{}'
+          call_required_readonly get_node_status '{"node":"SORTOWNIK"}'
+          call_required_readonly get_node_status '{"node":"ZASYP"}'
+
+          echo
+          echo "HomeDroid + HARS MCP read-only diagnostic completed."
