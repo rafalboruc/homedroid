@@ -1,9 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="dev.homedroid.AppLockCoreTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-16T00:43:19.915Z" hostname="hars-thinkpad" time="0.156">
-  <properties/>
-  <testcase name="pinFormat" classname="dev.homedroid.AppLockCoreTest" time="0.002"/>
-  <testcase name="hashIsSaltedAndVerifies" classname="dev.homedroid.AppLockCoreTest" time="0.153"/>
-  <testcase name="backoffAfterFiveFailures" classname="dev.homedroid.AppLockCoreTest" time="0.001"/>
-  <system-out><![CDATA[]]></system-out>
-  <system-err><![CDATA[]]></system-err>
-</testsuite>
