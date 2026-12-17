@@ -61,26 +61,33 @@ The AI must never invent a successful transmission or acknowledgement. UI state 
 
 ### Android / HomeDroid
 
-**AI conversation**  
-Receives the user's natural-language request and asks the model to plan/interpret the task.
+**AI conversation and tool client**
+Uses the existing `Ai` module and local Qwen runtime. It does not own HARS tool definitions or HARS execution.
 
-**HARS tools (MCP tools)**  
-A small, explicit tool set, for example:
+- Fetches the authenticated tool catalog from Fedora at task start.
+- Converts Fedora's JSON schemas into model function definitions for the existing `McpCore.agent()` loop.
+- Signs each tool call with HMAC-SHA256, timestamp, registered `device_id`, a fresh nonce, canonical arguments and the canonical tool name.
+- Forwards the call to Fedora and returns Fedora's result to the model.
+- Normalizes tool names by ignoring underscores, spaces, hyphens, punctuation and case; ambiguous normalized names are rejected.
+- Keeps the HARS UI, local model selection, heartbeat and audit trail on Android.
 
-- `hars_list_nodes`
-- `hars_node_info`
-- `hars_list_capabilities`
-- `hars_start_diagnostic`
-- `hars_get_run`
-- `hars_cancel_run`
+Android must not keep a second HARS tool catalogue, execute NODE reads itself as model tools, create raw CAN/Wi-Fi frames, or call diagnostic POST routes directly.
 
-Exact names and schemas are implementation decisions. Expose only operations that the HARS adapter can actually perform. Validate every argument in Kotlin before dispatch.
+### Fedora / HARS-LAB
 
-**HARS Wi-Fi adapter**  
-Owns discovery, protocol framing, transport I/O, correlation IDs, deadlines, retries where defined by protocol, and decoding. It must use the canonical HARS Protocol implementation/specification; do not duplicate or guess packet layouts in the AI layer.
+**Authoritative HARS tool service**
+Fedora is the sole owner of tool names, aliases, descriptions, JSON schemas, argument validation, safety policy and execution.
 
-**Run/event model**  
-Normalizes adapter callbacks into stable events with run ID, step ID, node ID, transport, direction, operation, timestamp, and outcome. Avoid secrets and unnecessary personal/device data.
+- `POST /api/android-ai/tools/catalog` returns the authenticated catalog.
+- `POST /api/android-ai/tools/call` validates and executes one allowlisted tool.
+- Both endpoints require the registered Android AI gateway to be online, local AI state `READY`, a timestamp within 60 seconds and a one-time nonce.
+- The initial allowlist is `list_nodes`, `get_node_status`, `get_node_reading`, `get_diagnostic_catalog`, `run_diagnostic` and `run_diagnostic_sequence`.
+- Fedora normalizes tool names without depending on underscores; `get_node_status`, `get node status` and `getnodestatus` identify the same canonical tool.
+- Node status/readings are explicitly monitor-cache observations; diagnostic execution uses Fedora's existing bounded diagnostic engine.
+- No shell, arbitrary URL fetch, raw protocol sender or actuator operation is exposed. Diagnostic probes may generate bounded diagnostic network traffic; physical actuator control remains disabled.
+
+**Protocol Testbench / observer**
+Remains the source of measured transport facts. The Fedora panel renders observed events and diagnostic results, never AI-generated claims.
 
 ### Fedora / HARS-LAB
 
@@ -179,43 +186,31 @@ Only after the diagnostic path is reliable, define typed process commands and ca
 - Do not add third-party Android/Kotlin dependencies.
 - Keep this feature isolated on `feature/homedroid-ai-hars-node-1.3.0`, based on `integration/homedroid-1.3.0-router`. Do not merge the feature into the base branch until the real Fedora/NODE integration and acceptance tests are complete. Do not modify unrelated Router work from this branch.
 
-## 11. Current implementation status (2026-12-16)
+## 11. Current implementation status (2026-12-17)
 
-### HomeDroid 1.3.0
+### Fedora / HARS-LAB
 
-- The dashboard agent reuses the existing HomeDroid `Ai` module, model selection, local llama.cpp runtime and cloud providers. No second model runtime is required.
-- `Mcp.agent()` uses `Ai.models()`, `Ai.target()` and `Ai.complete()`, then passes model tool calls through `McpCore.agent()`.
-- HARS-LAB tools registered in HomeDroid are `hars_lab_status`, `hars_lab_events`, `hars_protocol_status` and `hars_protocol_events`. They are read-only HTTP GET observers for `/api/status`, `/api/events`, `/api/protocol/status` and `/api/protocol/events`. The protocol endpoints expose measured testbench state, peer lease/pending-response counters and observed protocol events; they do not initiate traffic.
-- The Android observer validates a private IPv4 target (including the configured CGNAT/Tailscale range), permits only the four allowlisted GET paths, disables redirects, applies connection/read timeouts and caps the response at 128 KiB.
-- The Android observer exposes the four GET endpoints listed above. It must never call HARS-LAB's POST test endpoints as autonomous AI tools.
-- HomeDroid does not yet start a diagnostic run, discover a NODE through the HARS adapter, send a HARS packet or control GPIO/actuators. Status/events are observations, not proof that a diagnostic run started or completed.
+- Branch: `feature/hars-ai-on-demand-reads`.
+- Fedora now owns the authenticated tool registry and the execution path. The catalog and call endpoints are HMAC-authenticated and bound to the Android heartbeat identity.
+- Tool-name normalization ignores underscores, spaces, hyphens, punctuation and case.
+- The initial allowlist contains node list/status/reading, diagnostic catalog, one diagnostic and bounded diagnostic sequence tools.
+- The server validates exact argument keys and types, online/READY gateway state, timestamp freshness and nonce uniqueness. Unknown tools and replayed requests are rejected.
+- Physical actuator control remains disabled. Diagnostic calls are restricted to the existing test engine and can generate only its bounded diagnostic traffic.
+- Host CI on this branch passed all 77 tests after the tool registry was added.
 
-### Fedora / HARS-LAB current feature branch
+### HomeDroid / Android
 
-The active HARS-LAB implementation is on `feat/hars-protocol-testbench-ai` at `98644d0` (PR #6 remains Draft/open and is not merged to `main`). Do not treat the older HARS-LAB `main` branch as the current Testbench implementation.
+- Branch: `feature/homedroid-ai-hars-node-1.3.0`; work remains in the existing draft PR #2 and is not merged to `main`.
+- `HarsAi` fetches the Fedora catalog for both interactive and queued local-model tasks. The Android agent no longer owns a static HARS tool list or a separate HARS execution path.
+- Every model tool call is forwarded to Fedora with an HMAC signature and one-time nonce. Fedora returns the result to the agent.
+- `HarsLabCore` validates that the catalog declares `execution_side=FEDORA`, rejects actuator-enabled catalogs, validates the catalog structure and builds model function definitions.
+- `McpCore` resolves canonical names and model variants that omit underscores, spaces or hyphens; ambiguous normalized names are rejected.
+- The phone still sends the Android AI heartbeat and processes text tasks with the existing local model. It does not start a second model runtime.
+- HomeDroid CI is running unit tests/lint and an APK build for the feature PR. No new APK has been installed on the test phone yet.
 
-The current feature branch contains:
+### Deployment boundary
 
-- A Fedora-side HARS LINK v1 CAN test endpoint enabled with `--source socketcan --interface can0 --protocol-test`.
-- Read-only protocol endpoints `GET /api/protocol/status` and `GET /api/protocol/events`, in addition to the general `/api/status` and `/api/events`.
-- Test-harness write endpoints `POST /api/protocol/send` and `POST /api/protocol/faults`. These can generate protocol test traffic or inject host-side faults and must not be exposed as ordinary read-only AI tools.
-- The test endpoint can send PING and COMMAND test messages over CAN. Current NODE firmware has no command trust verifier or executor; COMMAND is rejected by default. ACK rejection is not physical execution.
-- The Fedora web server binds to `127.0.0.1` by default and has no built-in authentication. Any LAN exposure must be deliberate, restricted by the host firewall and limited to a trusted network. A private-IP check in HomeDroid is not authentication.
-
-### HARS LINK Wi-Fi
-
-The current HARS-LAB firmware branch contains a first NODE UDP adapter for HARS LINK v1 on UDP port 4211. It carries the same operational envelope as CAN, observes peer endpoints as route hints and feeds the existing LinkCore. The UDP endpoint is not an identity credential or an authentication mechanism.
-
-The Fedora Web Monitor's optional UDP capture remains a separate passive observer; it does not yet decode HARS LINK Wi-Fi messages or provide a protocol-aware Wi-Fi test endpoint. The HARS-LAB Wi-Fi transport document explicitly says build and physical conformance are still pending. The README's limitation section still says the Wi-Fi adapter is not implemented, so those two documents need reconciliation before the branch is described as fully validated.
-
-### Verification and safety status
-
-- HomeDroid unit tests for the HARS address policy and MCP tool boundaries are present.
-- The HomeDroid feature branch has been integrated with the current HomeDroid 1.3.0 Router base. It is now 25 commits ahead and 0 behind that base (including the HARS AI observer work); the base branch itself was not changed.
-- No GitHub Actions run or commit status was reported for the HomeDroid merge/documentation commits. The merged tree still requires a local ThinkPad build/test pass.
-- The last retrieved HARS-LAB branch is PR #6 Draft/open. Earlier local checks reported 25/25 host tests passing and physical NODE↔NODE CAN STATUS/PONG/TELEMETRY traffic, but the Fedora-side physical test and the source/address mismatch warning still need closure. The newly documented UDP transport still requires physical conformance testing.
-- Keep all HARS-LAB POST protocol-test endpoints outside HomeDroid's autonomous tool set. The first HomeDroid protocol integration should remain GET-only and observational.
-
+The code being present on GitHub does not mean the Fedora server or the Android phone is already updated. Fedora must pull this feature branch and restart the service before the new endpoints exist at runtime. HomeDroid must be built and installed from its feature branch before the Android client can discover or call the Fedora catalog. Do not merge either feature into `main` without explicit approval.
 ## 12. Open questions for Phase 0
 
 - Which HARS Protocol package/version and transport adapter should HomeDroid consume?
@@ -229,6 +224,8 @@ These are intentionally left open until the current HARS repositories and Testbe
 
 ## Text task channel
 
-The HARS-LAB MONITOR can queue a plain-text diagnostic task for the Android gateway. The HarsAi worker polls the dedicated claim endpoint only while the existing on-phone model is READY, uses the already-running local model through Ai.complete, and posts a signed text result. It never starts another llama-server and does not fall back to a cloud provider.
+The HARS-LAB MONITOR queues plain-text tasks for the Android gateway. The HarsAi worker polls the dedicated claim endpoint only while the existing on-phone model is READY, uses the already-running local model through `Ai.complete`, and posts a signed text result.
 
-The model receives a live read-only MONITOR snapshot as context. The task worker does not receive MCP tools and cannot send HARS LINK COMMAND, CAN/Wi-Fi frames or actuator operations. Claims and results use action-specific HMAC-SHA256 signatures with a timestamp and one-time nonce. This channel is separate from the GET-only telemetry observer and the heartbeat registration.
+For each claimed task, Android fetches the current authenticated tool catalog from Fedora. The model uses those Fedora-defined tools, and Android signs and forwards every tool call to Fedora for validation and execution. There is no preloaded full HARS snapshot and no Android-side duplicate HARS tool executor.
+
+Claims, tool catalog requests, tool calls and task results use action-specific HMAC-SHA256 signatures, timestamps and one-time nonces. The task queue, heartbeat and tool channel are separate endpoints. The worker does not start another llama-server and does not fall back to a cloud provider.
