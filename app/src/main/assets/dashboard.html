@@ -1837,7 +1837,7 @@ html[data-skin^="el-capitane"] * { scrollbar-width: thin; scrollbar-color: color
       <div class="card pad">
         <div class="job-head"><h2 class="grow" style="margin:0">HARS-LAB connection</h2><span class="badge plain">Read-only</span></div>
         <div class="grid" style="grid-template-columns:minmax(0,2fr) minmax(110px,1fr);margin-top:12px">
-          <label class="field">Private IPv4 address<input id="harsAiHost" type="text" inputmode="decimal" placeholder="192.168.1.20" autocomplete="off"></label>
+          <label class="field">HARS-LAB IP address or hostname<input id="harsAiHost" type="text" inputmode="text" placeholder="10.149.172.92, fd00::92 or hars-thinkpad" autocomplete="off"></label>
           <label class="field">Port<input id="harsAiPort" type="number" min="1" max="65535" value="8080"></label>
         </div>
         <label class="field" style="margin-top:10px">HARS-LAB shared heartbeat token<input id="harsAiToken" type="password" autocomplete="new-password" placeholder="Paste the same secret configured on Fedora"></label>
