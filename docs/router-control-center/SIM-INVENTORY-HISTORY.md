@@ -1,6 +1,6 @@
 # SIM Inventory & SIM History
 
-> Status: wymaganie architektoniczne i zakres audytu. Dokument nie deklaruje jeszcze implementacji ani dostępności wszystkich danych przez publiczne API Androida.
+> Status: wymaganie architektoniczne dla pełnego SIM Inventory / SIM History; pełna funkcja nie jest zaimplementowana. `main` ma jedynie ograniczone metadane subskrypcji i nie ustanawia trwałej historii kart ani wiarygodnego mapowania SIM ↔ slot ↔ modem. Aktualny zakres read-only RouterCore opisuje [sekcja 13 audytu](AUDIT.md#13-weryfikacja-implementacji-na-main--2026-12-18). Nie zakładaj dostępności identyfikatorów, których Android nie udostępnia zwykłej aplikacji.
 
 ## Cel
 
