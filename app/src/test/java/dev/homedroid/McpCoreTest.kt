@@ -284,4 +284,12 @@ class McpCoreTest {
         assertNull(McpCore.validate(schema, JSONObject().put("name", "caddy")))
         assertNotNull(McpCore.validate(schema, JSONObject().put("name", "caddy\n")))
     }
+
+    @Test fun hiddenPathChecksResolvedTargetsBehindVisibleAliases() {
+        assertTrue(McpCore.hiddenPath("home", "visible-link", ".ssh/authorized_keys"))
+        assertTrue(McpCore.hiddenPath("home", "visible-link", "private/.env"))
+        assertFalse(McpCore.hiddenPath("home", "visible-link", "Documents/report.txt"))
+        assertFalse(McpCore.hiddenPath("aimodels", "visible-link", ".ssh/authorized_keys"))
+    }
+
 }
