@@ -548,6 +548,7 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
         .put("catalogSource", "FEDORA")
         // Keep catalogTools for existing clients; it has always counted Fedora/HARS tools only.
         .put("catalogTools", externalCatalogCount)
+        .put("catalogToolsScope", "HARS/Fedora only; totalTools is the combined HomeDroid + HARS MCP catalogue")
         .put("harsCatalogTools", externalCatalogCount)
         .put("harsWriteTools", externalCatalogWriteCount)
         .put("homeDroidTools", McpCore.TOOLS.size)
