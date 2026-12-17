@@ -1,6 +1,6 @@
 # Homedroid Desktop
 
-> **Development-fork notice:** This repository is `rafalboruc/homedroid`. The upstream releases page linked below contains binaries built by `sudiptacmd/homedroid`, not this fork. This fork currently has no published Desktop release of its own; its tag-based workflow can build and publish fork-specific binaries when a release is created. Do not treat an upstream Desktop archive as a build of this fork.
+> **Development-fork notice:** This repository is `rafalboruc/homedroid`. The upstream releases page linked below contains binaries built by `sudiptacmd/homedroid`, not this fork. This fork's tag-based workflow can build and publish fork-specific binaries; check the [fork's releases page](https://github.com/rafalboruc/homedroid/releases) for availability. Do not treat an upstream Desktop archive as a build of this fork.
 
 A small companion program (one static binary, about 1 MB, no runtime, no async framework) that
 connects your computer to your Homedroid phone:
@@ -17,7 +17,7 @@ format is in [`docs/desktop-protocol.md`](../docs/desktop-protocol.md).
 
 ## Install
 
-For the upstream companion, download `homedroid-desktop-<version>-<platform>` from the
+For the upstream companion only, download `homedroid-desktop-<version>-<platform>` from the
 [upstream GitHub releases](https://github.com/sudiptacmd/homedroid/releases) page (Linux x86_64/aarch64
 static, Windows x86_64, macOS universal) and unpack it. On Linux/macOS:
 
