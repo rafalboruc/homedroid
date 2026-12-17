@@ -54,7 +54,8 @@ test('HARS AI uses the authenticated Fedora-owned tool catalogue and shares the 
 
 test('HARS-LAB endpoints are allowlisted and HomeDroid MCP stays HARS-free', () => {
   assert.match(lab, /fun isReadOnlyPath\(path: String\): Boolean =[\s\S]*NODES_PATH/);
-  assert.doesNotMatch(lab, /fun isReadOnlyPath\(path: String\): Boolean =[\s\S]*ANDROID_AI_TOOL_(CATALOG|CALL)_PATH/);
+  const readOnlyPolicy = lab.slice(lab.indexOf("fun isReadOnlyPath"), lab.indexOf("fun diagnosticEndpoint"));
+  assert.doesNotMatch(readOnlyPolicy, /ANDROID_AI_TOOL_(CATALOG|CALL)_PATH/);
   assert.match(lab, /fun toolEndpoint\(/);
   assert.doesNotMatch(mcp, /Tool\("hars_/);
   assert.doesNotMatch(server, /"hars_lab_(status|events)"/);
