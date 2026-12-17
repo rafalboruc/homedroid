@@ -57,11 +57,11 @@ object McpCore {
     fun tokenMatches(given: String?, expected: String) =
         given != null && expected.isNotEmpty() && MessageDigest.isEqual(given.toByteArray(), expected.toByteArray())
 
-    class Tool(val name: String, val title: String, val description: String, val schema: JSONObject, val write: Boolean = false, val readOnlyHint: Boolean = !write) {
+    class Tool(val name: String, val title: String, val description: String, val schema: JSONObject, val write: Boolean = false, val readOnlyHint: Boolean = !write, val destructiveHint: Boolean = write) {
         fun json(): JSONObject = JSONObject().put("name", name).put("title", title).put("description", description)
             .put("inputSchema", schema)
             .put("annotations", JSONObject().put("title", title).put("readOnlyHint", readOnlyHint)
-                .put("destructiveHint", write).put("openWorldHint", false))
+                .put("destructiveHint", destructiveHint).put("openWorldHint", false))
     }
 
     /** A tool failure the model should see, as opposed to a protocol error. */
@@ -108,7 +108,10 @@ object McpCore {
         Tool("network_info", "Network info", "The phone's network interfaces and addresses, and how the dashboard is reachable (Tailscale, Cloudflare Tunnel).", schema()),
     )
 
-    /** Tools a client may see and call. */
+    /** Complete HomeDroid catalogue; write tools remain discoverable even when execution is disabled. */
+    fun catalogueTools(): List<Tool> = TOOLS
+
+    /** Tools available to the in-app agent, which only offers writes when explicitly enabled. */
     fun tools(allowWrite: Boolean) = TOOLS.filter { allowWrite || !it.write }
 
     /** Tool definitions in OpenAI's function-calling format, for the agent. */
