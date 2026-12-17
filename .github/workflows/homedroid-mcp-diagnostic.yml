@@ -119,8 +119,7 @@ jobs:
             echo
             echo "--- HARS: $tool ---"
             local payload
-            payload="$(jq -cn --arg name "$tool" --argjson args "$arguments_json" \\
-              '{jsonrpc:"2.0",id:20,method:"tools/call",params:{name:$name,arguments:$args}}')"
+            payload="$(jq -cn --arg name "$tool" --argjson args "$arguments_json" '{jsonrpc:"2.0",id:20,method:"tools/call",params:{name:$name,arguments:$args}}')"
             post_mcp "$payload"
             local result_json
             result_json="$(response_json)"
