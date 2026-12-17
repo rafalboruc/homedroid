@@ -207,6 +207,7 @@ class HarsAi(private val ctx: Context, private val ai: Ai) {
             val diagnosticRequested = Regex("(test|przetest|diagnostyk|sprawdź|sprawdz|uruchom|choink)",
                 RegexOption.IGNORE_CASE).containsMatchIn(prompt) &&
                 (requiredNodes.isNotEmpty() || Regex("(FEDORA|wszystk|all|choink)", RegexOption.IGNORE_CASE).containsMatchIn(prompt))
+            val tools = fetchFedoraTools(host, prefs.getInt("port", HarsLabCore.DEFAULT_PORT), token, deviceId)
             val successfulNodeReads = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
             val messages = JSONArray()
                 .put(JSONObject().put("role", "system").put("content", AGENT_PROMPT +
@@ -405,7 +406,7 @@ class HarsAi(private val ctx: Context, private val ai: Ai) {
                 messages, tools,
                 complete = { msgs ->
                     val hasToolResult = (0 until msgs.length()).any { msgs.optJSONObject(it)?.optString("role") == "tool" }
-                    val choice = if (diagnosticRequested && !hasToolResult) "required" else "auto"
+                    val choice = if ((requiredNodes.isNotEmpty() || diagnosticRequested) && !hasToolResult) "required" else "auto"
                     ai.complete(target, JSONObject().put("messages", msgs).put("tools", McpCore.openAiTools(tools))
                         .put("tool_choice", choice).put("stream", false).put("max_tokens", 1000).put("temperature", 0.2))
                 },
