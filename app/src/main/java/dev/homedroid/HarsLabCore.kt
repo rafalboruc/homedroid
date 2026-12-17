@@ -147,7 +147,7 @@ object HarsLabCore {
             val normalized = node.trim().uppercase()
             val targets = when (normalized) {
                 "ALL" -> setOf("SORTOWNIK", "ZASYP")
-                else -> if (isNode(normalized)) setOf(normalized) else return false
+                else -> if (HarsLabCore.isNode(normalized)) setOf(normalized) else return false
             }
             if (targets.any { it in attemptedNodes }) return false
             attemptedNodes.addAll(targets)
