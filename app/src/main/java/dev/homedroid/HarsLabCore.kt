@@ -135,11 +135,11 @@ object HarsLabCore {
      */
     fun diagnosticRequested(prompt: String): Boolean {
         val explicitAction = Regex(
-            """(?<![\\p{L}\\p{N}_])(?:test\\p{L}*|przetest\\p{L}*|diagnostyk\\p{L}*|diagnostic\\p{L}*)(?![\\p{L}\\p{N}_])""",
+            """(?<![\p{L}\p{N}_])(?:test\p{L}*|przetest\p{L}*|diagnostyk\p{L}*|diagnostic\p{L}*)(?![\p{L}\p{N}_])""",
             RegexOption.IGNORE_CASE,
         ).containsMatchIn(prompt)
         val explicitTarget = Regex(
-            """(?<![\\p{L}\\p{N}_])(?:SORTOWNIK|ZASYP|FEDORA|ALL|wszystk\\p{L}*|choink\\p{L}*)(?![\\p{L}\\p{N}_])""",
+            """(?<![\p{L}\p{N}_])(?:SORTOWNIK|ZASYP|FEDORA|ALL|wszystk\p{L}*|choink\p{L}*)(?![\p{L}\p{N}_])""",
             RegexOption.IGNORE_CASE,
         ).containsMatchIn(prompt)
         return explicitAction && explicitTarget
