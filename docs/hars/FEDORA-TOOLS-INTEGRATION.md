@@ -11,6 +11,8 @@ The Android HARS AI agent discovers Fedora-owned tools from the authenticated Fe
 
 HomeDroid does not execute Fedora shell commands and does not infer Fedora measurements from Android-local state. The returned source and collection metadata are preserved in the tool result.
 
+The Fedora web server must bind to its specific trusted private-LAN address (not loopback) for phone access, with TCP/8080 restricted by the host firewall. The API must not be exposed publicly.
+
 The Fedora catalogue uses the `hars.fedora.*` namespace. It is separate from Android system tools and from physical NODE tools.
 
 ## Initial catalogue
