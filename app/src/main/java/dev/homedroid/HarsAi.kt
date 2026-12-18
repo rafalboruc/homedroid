@@ -495,7 +495,7 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
                             throw McpCore.ToolError("Android system commands are disabled in HARS AI settings")
                         }
                         mcp.queueHarsAgentTool(tool, args)
-                    } else throw McpCore.ToolError("HARS AI does not queue physical actions; run only named diagnostics through Fedora's constrained test engine")
+                    } else throw McpCore.ToolError("HARS AI does not queue physical NODE actions; this catalogue exposes read-only Fedora and NODE monitor observations only")
                 },
                 recordTiming = true,
             )
