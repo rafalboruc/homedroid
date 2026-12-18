@@ -356,7 +356,7 @@ class HarsLabCoreTest {
                         .put("type", "object").put("properties", JSONObject()
                             .put("node", JSONObject().put("type", "string"))
                             .put("reading", JSONObject().put("type", "string")))
-                        .put("required", JSONArray().put("node").put("reading")).put("additionalProperties", false)))
+                        .put("required", JSONArray().put("node").put("reading")).put("additionalProperties", false))))
         assertEquals(listOf("hars.fedora.cpu.get", "hars.fedora.diagnostics.run",
             "hars.fedora.nodes.status.get", "hars.fedora.nodes.reading.get"),
             HarsLabCore.parseToolCatalog(catalog).map { it.name })
