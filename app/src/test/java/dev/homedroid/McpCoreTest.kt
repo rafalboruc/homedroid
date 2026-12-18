@@ -69,6 +69,24 @@ class McpCoreTest {
         assertNull(McpCore.writePermissionError(readOnly, allowWrite = false))
     }
 
+    @Test fun namespacedToolsPreserveAllPermissionAndSafetyMetadata() {
+        val diagnostic = McpCore.Tool(
+            "run_diagnostic", "Diagnostic", "Bounded diagnostic",
+            JSONObject().put("type", "object"),
+            write = false, readOnlyHint = false, destructiveHint = true,
+            requiresWritePermission = true,
+        )
+        val namespaced = McpCore.namespaceTool(diagnostic, "android_")
+        assertEquals("android_run_diagnostic", namespaced.name)
+        assertFalse(namespaced.write)
+        assertFalse(namespaced.readOnlyHint)
+        assertTrue(namespaced.destructiveHint)
+        assertTrue(namespaced.requiresWritePermission)
+        assertEquals("Write actions are disabled in MCP settings",
+            McpCore.writePermissionError(namespaced, allowWrite = false))
+        assertNull(McpCore.writePermissionError(namespaced, allowWrite = true))
+    }
+
     @Test fun writeToolsAreHiddenAndUncallableWithoutAllowWrite() {
         fun names(s: McpCore.Server) = send(s, req(1, "tools/list")).getJSONObject("result").getJSONArray("tools")
             .let { a -> (0 until a.length()).map { a.getJSONObject(it).getString("name") } }
