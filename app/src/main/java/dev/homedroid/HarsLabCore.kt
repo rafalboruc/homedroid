@@ -133,7 +133,7 @@ object HarsLabCore {
     fun taskTools(tools: List<McpCore.Tool>, allowWrite: Boolean): List<McpCore.Tool> =
         tools.filter { allowWrite || !it.requiresWritePermission }
 
-    private val DIAGNOSTIC_TOOLS = setOf("run_diagnostic", "run_diagnostic_sequence")
+    private val DIAGNOSTIC_TOOLS = setOf("run_diagnostic", "run_diagnostic_sequence", "hars.fedora.diagnostics.run")
 
     /**
      * A diagnostic needs an explicit test/diagnostic term and an explicit HARS target.
