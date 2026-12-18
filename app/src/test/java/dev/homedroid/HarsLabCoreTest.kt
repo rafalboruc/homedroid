@@ -366,6 +366,14 @@ class HarsLabCoreTest {
             .exceptionOrNull() is IllegalArgumentException)
     }
 
+    @Test fun onlyExplicitFedoraDiagnosticIntentEnablesTheHostSuite() {
+        assertTrue(HarsLabCore.fedoraDiagnosticsRequested("Uruchom pełną diagnostykę FEDORA"))
+        assertTrue(HarsLabCore.fedoraDiagnosticsRequested("Run diagnostics on Fedora"))
+        assertFalse(HarsLabCore.fedoraDiagnosticsRequested("Przetestuj ZASYP"))
+        assertFalse(HarsLabCore.fedoraDiagnosticsRequested("Pokaż CPU FEDORA"))
+        assertFalse(HarsLabCore.fedoraDiagnosticsRequested("Nie uruchamiaj diagnostyki FEDORA"))
+    }
+
     @Test fun fullFedoraDiagnosticsRequireAnExplicitFedoraDiagnosticRequest() {
         assertTrue(HarsLabCore.diagnosticRequested("Uruchom pełną diagnostykę FEDORA"))
         assertFalse(HarsLabCore.diagnosticRequested("Pokaż CPU FEDORA"))
