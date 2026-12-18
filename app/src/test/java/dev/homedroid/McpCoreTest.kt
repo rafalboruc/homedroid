@@ -52,6 +52,23 @@ class McpCoreTest {
         assertNull(server().handle(JSONArray().put(req(null, "notifications/initialized")).toString()))
     }
 
+    @Test fun pendingApprovalRechecksCurrentWritePermissionForAllSideEffects() {
+        val writeTool = McpCore.TOOLS.first { it.name == "restart_service" }
+        assertEquals("Write actions are disabled in MCP settings",
+            McpCore.writePermissionError(writeTool, allowWrite = false))
+        assertNull(McpCore.writePermissionError(writeTool, allowWrite = true))
+
+        // Fedora diagnostics are not queued as write actions, but still require Allow changes.
+        val diagnostic = McpCore.Tool("run_diagnostic", "Diagnostic", "Bounded diagnostic",
+            JSONObject().put("type", "object"), write = false, requiresWritePermission = true)
+        assertEquals("Write actions are disabled in MCP settings",
+            McpCore.writePermissionError(diagnostic, allowWrite = false))
+        assertNull(McpCore.writePermissionError(diagnostic, allowWrite = true))
+
+        val readOnly = McpCore.TOOLS.first { it.name == "get_status" }
+        assertNull(McpCore.writePermissionError(readOnly, allowWrite = false))
+    }
+
     @Test fun writeToolsAreHiddenAndUncallableWithoutAllowWrite() {
         fun names(s: McpCore.Server) = send(s, req(1, "tools/list")).getJSONObject("result").getJSONArray("tools")
             .let { a -> (0 until a.length()).map { a.getJSONObject(it).getString("name") } }
