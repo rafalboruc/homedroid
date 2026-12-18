@@ -184,12 +184,18 @@ object HarsLabCore {
         return explicitAction && explicitTarget
     }
     /** Enforce diagnostic intent at the execution boundary, not only in the model prompt. */
+    fun fedoraDiagnosticsRequested(prompt: String): Boolean =
+        diagnosticRequested(prompt) && Regex("(?<![\\\\p{L}\\\\p{N}_])FEDORA(?![\\\\p{L}\\\\p{N}_])", RegexOption.IGNORE_CASE).containsMatchIn(prompt)
+
     fun requireExplicitDiagnosticRequest(toolName: String, prompt: String) {
-        if (toolName in DIAGNOSTIC_TOOLS && !diagnosticRequested(prompt)) {
-            throw McpCore.ToolError(
-                "Active HARS diagnostics require an explicit test or diagnostic request in the current message or task",
-            )
+        val allowed = when (toolName) {
+            "hars.fedora.diagnostics.run" -> fedoraDiagnosticsRequested(prompt)
+            in DIAGNOSTIC_TOOLS -> diagnosticRequested(prompt)
+            else -> true
         }
+        if (!allowed) throw McpCore.ToolError(
+            "Active NODE diagnostics require explicit test intent; full Fedora diagnostics require an explicit FEDORA diagnostic request",
+        )
     }
 
     /** Re-check the live permission immediately before a queued task forwards a tool call. */
@@ -208,7 +214,7 @@ object HarsLabCore {
         private val attemptedNodes = HashSet<String>()
 
         @Synchronized fun claim(toolName: String, node: String): Boolean {
-            if (toolName != "get_node_status" && toolName != "get_node_reading") return true
+            if (toolName != "hars.fedora.nodes.status.get" && toolName != "hars.fedora.nodes.reading.get") return true
             val normalized = node.trim().uppercase()
             val targets = when (normalized) {
                 "ALL" -> setOf("SORTOWNIK", "ZASYP")
@@ -235,7 +241,7 @@ object HarsLabCore {
             val description = item.optString("description")
             val schema = item.optJSONObject("parameters")
             val sideEffects = item.optString("side_effects")
-            require((name.matches(Regex("[A-Za-z0-9_]{1,64}")) || name.matches(Regex("hars\\.fedora\\.[a-z][a-z0-9_]*(?:\\.[a-z][a-z0-9_]*)?"))) && names.add(name)) { "Fedora tool name is invalid or duplicated" }
+            require((name.matches(Regex("[A-Za-z0-9_]{1,64}")) || name.matches(Regex("hars\\.fedora\\.[a-z][a-z0-9_]*(?:\\.[a-z][a-z0-9_]*){0,2}"))) && names.add(name)) { "Fedora tool name is invalid or duplicated" }
             require(description.isNotBlank() && schema != null && schema.optString("type") == "object") { "Fedora tool definition is incomplete: $name" }
             require(sideEffects in setOf("none", "diagnostic_network_traffic_only")) { "Fedora tool has unsupported side effects: $name" }
             // A diagnostic that generates network traffic is not read-only. Keep it in the
