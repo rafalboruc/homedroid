@@ -211,7 +211,7 @@ object HarsLabCore {
             val description = item.optString("description")
             val schema = item.optJSONObject("parameters")
             val sideEffects = item.optString("side_effects")
-            require((name.matches(Regex("[A-Za-z0-9_]{1,64}")) || name.matches(Regex("hars\\.fedora\\.[a-z][a-z0-9_]*"))) && names.add(name)) { "Fedora tool name is invalid or duplicated" }
+            require((name.matches(Regex("[A-Za-z0-9_]{1,64}")) || name.matches(Regex("hars\\.fedora\\.[a-z][a-z0-9_]*(?:\\.[a-z][a-z0-9_]*)?"))) && names.add(name)) { "Fedora tool name is invalid or duplicated" }
             require(description.isNotBlank() && schema != null && schema.optString("type") == "object") { "Fedora tool definition is incomplete: $name" }
             require(sideEffects in setOf("none", "diagnostic_network_traffic_only")) { "Fedora tool has unsupported side effects: $name" }
             // A diagnostic that generates network traffic is not read-only. Keep it in the
