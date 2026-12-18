@@ -289,15 +289,16 @@ class McpCoreTest {
         assertFalse(alias.contains("."))
 
         val executed = mutableListOf<String>()
+        var round = 0
         val result = McpCore.agent(
             JSONArray().put(JSONObject().put("role", "user").put("content", "show Fedora CPU")),
             listOf(fedoraTool),
-            complete = { completion(null, alias to "{}") },
+            complete = { if (round++ == 0) completion(null, alias to "{}") else completion("done") },
             execute = { tool, _ -> executed += tool.name; "ok" },
             queue = { _, _ -> "unexpected" },
         )
         assertEquals(listOf("hars.fedora.cpu.get"), executed)
-        assertTrue(result.getString("reply").contains("ok"))
+        assertEquals("done", result.getString("reply"))
     }
 
     @Test fun sshHomeDotFilesAreHiddenFromAssistants() {
