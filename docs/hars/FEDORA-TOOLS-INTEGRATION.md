@@ -1,6 +1,6 @@
 # Fedora diagnostics in HomeDroid HARS AI
 
-Status: implementation in progress; read-only host diagnostics only.
+Status: implementation branch; read-only Fedora host diagnostics and passive NODE monitor observations only.
 
 ## Ownership and route
 
