@@ -133,16 +133,21 @@ test('a release is complete only with the four APKs, SHA256SUMS and the four des
   assert.equal(missingAssets({tag_name: 'v0.9.6.6-beta', assets: (await complete('v0.9.6.5-beta')).assets}).length, 8, "another version's files don't count (SHA256SUMS has the same name in every release)");
 });
 
-test('the README and the website link to exactly the files a complete release must have', async () => {
+test('the README points fork users to fork releases and the website links every complete upstream asset', async () => {
   const {documented, expectedAssets} = await load();
   const root = path.resolve(__dirname, '..');
   const names = expectedAssets(documented(root).name);
-  for (const file of ['README.md', 'site/index.html']) {
-    const text = fs.readFileSync(path.join(root, file), 'utf8');
-    const linked = [...text.matchAll(/releases\/download\/v[^/]+\/([^)"'\s<]+)/g)].map(m => m[1]).filter(n => !/\.mp4$/.test(n));
-    for (const n of linked) assert.ok(names.includes(n), `${file} links ${n}, which release-docs doesn't wait for`);
-    for (const n of names) assert.ok(linked.includes(n), `${file} doesn't link ${n}`);
-  }
+
+  const readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8');
+  assert.match(readme, /github\.com\/rafalboruc\/homedroid\/releases/, 'fork builds must be downloaded from the fork');
+  assert.doesNotMatch(readme, /github\.com\/sudiptacmd\/homedroid\/releases\/download\/[^\s)]*\.apk/i,
+    'the README must not present an upstream APK as a fork build');
+
+  const site = fs.readFileSync(path.join(root, 'site/index.html'), 'utf8');
+  const linked = [...site.matchAll(/releases\/download\/v[^/]+\/([^)"'\s<]+)/g)]
+    .map(m => m[1]).filter(n => !/\.mp4$/.test(n));
+  for (const n of linked) assert.ok(names.includes(n), `site/index.html links ${n}, which release-docs doesn't wait for`);
+  for (const n of names) assert.ok(linked.includes(n), `site/index.html doesn't link ${n}`);
 });
 
 test('the Portuguese routes offer the APKs tracked by release automation', async () => {
