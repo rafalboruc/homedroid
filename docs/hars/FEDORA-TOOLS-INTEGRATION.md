@@ -25,13 +25,15 @@ The Fedora catalogue uses the `hars.fedora.*` namespace. It is separate from And
 - `hars.fedora.logs.get`
 - `hars.fedora.hars.get`
 - `hars.fedora.nodes.list`
+- `hars.fedora.nodes.status.get`
+- `hars.fedora.nodes.reading.get`
 - `hars.fedora.diagnostics.run`
 
-The full diagnostics tool requires an explicit request to run Fedora diagnostics. Individual read-only telemetry tools can be used for ordinary status questions.
+The full diagnostics tool requires an explicit request to run Fedora diagnostics. Individual read-only telemetry tools can be used for ordinary status questions. The two per-NODE tools expose only values currently observed by the Fedora monitor; they are not NODE-owned authenticated tools and do not provide unimplemented physical sensor readings.
 
 ## Authentication
 
-HomeDroid signs every catalogue and tool call using HMAC-SHA256. The signed canonical fields include action, timestamp, Android device ID, one-time nonce, exact tool identifier, call marker and SHA-256 of canonical arguments. Fedora rejects invalid signatures, stale timestamps, replayed nonces, malformed device IDs and requests when the server token is not configured.
+HomeDroid signs every catalogue and tool call using HMAC-SHA256. Fedora signs every response envelope; Android verifies the response against the original device ID, nonce and exact tool identifier before using the payload. The signed canonical fields include action, timestamp, Android device ID, one-time nonce, exact tool identifier, call marker and SHA-256 of canonical arguments. Fedora rejects invalid signatures, stale timestamps, replayed nonces, malformed device IDs and requests when the server token is not configured.
 
 The exact same random token (32–256 characters) must be configured as HomeDroid's HARS Android AI token and in Fedora's protected `HARS_ANDROID_AI_TOKEN` process environment. Never commit or log it. Do not pass it on a process command line.
 
@@ -42,7 +44,7 @@ The exact same random token (32–256 characters) must be configured as HomeDroi
 - Logs are limited to allow-listed HARS units, at most 100 lines and 16 KiB, with common credential patterns redacted.
 - Network output contains host interfaces, addresses and IPv4 routes.
 - Missing sensors and unavailable system services remain explicit; they are not replaced with guessed values.
-- NODE registry observations are never promoted to authenticated identity. HARS LINK v1 does not provide cryptographic NODE authentication.
+- NODE registry and per-NODE status/reading observations are never promoted to authenticated identity. HARS LINK v1 does not provide cryptographic NODE authentication. MOCK observations remain marked simulated and DISCOVERED.
 - No arbitrary shell, arbitrary path access, service restart, configuration change, update, shutdown, NODE command or actuator tool is exposed.
 
 ## Validation
