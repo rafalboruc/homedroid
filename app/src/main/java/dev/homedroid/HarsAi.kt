@@ -418,9 +418,9 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
                 "HARS-LAB owns HARS tool names, schemas, validation and execution. There is no preloaded HARS snapshot; do not ask for a full status JSON. " +
                 "For one NODE use hars.fedora.nodes.status.get or exactly one hars.fedora.nodes.reading.get; for Fedora host diagnostics use the narrowest hars.fedora.* tool (CPU, memory, thermal, storage, network, services, logs, HARS health or NODE registry); use hars.fedora.diagnostics.run only when a full read-only check suite is requested. " +
                 "Make at most one observation tool call total per NODE in this request. Never retry a NODE with the same or another observation tool after a result or error; report unavailable instead. " +
-                "Use the narrowest Fedora tool, do not invent values, and state clearly when a requested reading is unavailable. " +
+                "Per-NODE status and readings are passive Fedora monitor observations, not authenticated NODE-owned execution. No active NODE test or actuator tools are present in this catalogue. Use the narrowest Fedora tool, do not invent values, and state clearly when a requested reading is unavailable. " +
                 "For diagnostics use only the explicitly requested diagnostic tool; never construct raw CAN/Wi-Fi frames or send HARS LINK commands directly. " +
-                "Relay PASS, FAIL, TIMEOUT, PARTIAL, BLOCKED or UNEXPECTED_ACK honestly. Distinguish MOCK from LIVE and observed packets from physical actuation. "
+                "Report Fedora result states OK, PARTIAL, UNAVAILABLE and REJECTED honestly. Distinguish MOCK simulated data from LIVE host observations and never infer physical actuation from observed packets. "
             )
             if (androidEnabled) append(
                 "Android system tools are prefixed android_. Use them for questions about the HomeDroid phone, its services, modules, files or network. " +
@@ -687,7 +687,7 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
             "Fedora owns every HARS tool name, schema, validation rule and execution; Android only discovers and calls those tools. " +
             "For one NODE, use hars.fedora.nodes.status.get or exactly one hars.fedora.nodes.reading.get call; for Fedora host diagnostics use the narrowest hars.fedora.* tool; use hars.fedora.diagnostics.run only for an explicitly requested full read-only check suite. " +
             "Do not invent values and state clearly when a requested sensor value is unavailable. Do not claim completion without returned Fedora results. " +
-            "Relay PASS, FAIL, TIMEOUT, PARTIAL, BLOCKED or UNEXPECTED_ACK honestly. HALL, limit-switch and actuator tests may be unavailable; never claim physical movement or sensor verification unless the returned result proves it. " +
+            "Report OK, PARTIAL, UNAVAILABLE and REJECTED honestly. Per-NODE readings are only those exposed by the Fedora monitor; HALL, ToF, limit-switch and actuator tests may be unavailable. Never claim physical movement or sensor verification unless the returned result proves it. " +
             "Never construct raw CAN/Wi-Fi frames or send HARS LINK commands directly from Android. " +
             "Tool names are technical identifiers: dots separate namespaces and underscores separate words. Select only a tool present in the supplied catalogue and never invent a tool name. " +
             "Distinguish MOCK simulated data from LIVE host-observed traffic and distinguish observed packets from physical actuation."
