@@ -1,6 +1,7 @@
 package dev.homedroid
 
 import org.json.JSONObject
+import java.security.MessageDigest
 import java.net.Inet6Address
 import java.net.InetAddress
 import javax.crypto.Mac
@@ -116,7 +117,7 @@ object HarsLabCore {
 
     fun androidAiToolSignature(token: String, action: String, timestamp: Long, deviceId: String,
         nonce: String, toolName: String, arguments: JSONObject): String {
-        require(action in setOf("TOOL_CATALOG", "TOOL_CALL")) { "Unsupported HARS AI tool action" }
+        require(action in setOf("TOOL_CATALOG", "TOOL_CALL", "TOOL_RESPONSE")) { "Unsupported HARS AI tool action" }
         require(toolName.matches(Regex("[A-Za-z0-9_. -]{1,80}"))) { "Invalid HARS AI tool name" }
         val canonicalArguments = canonicalJson(arguments)
         require(canonicalArguments.length <= 8000) { "HARS AI tool arguments are too long" }
@@ -127,6 +128,29 @@ object HarsLabCore {
         val mac = Mac.getInstance("HmacSHA256")
         mac.init(SecretKeySpec(token.toByteArray(Charsets.UTF_8), "HmacSHA256"))
         return mac.doFinal(canonical.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
+    }
+
+    /** Verify Fedora's response envelope and bind it to this request's device, nonce and tool. */
+    fun verifyFedoraToolResponse(token: String, deviceId: String, nonce: String,
+        toolName: String, envelope: JSONObject): JSONObject {
+        require(envelope.optBoolean("ok")) { "Fedora returned an unsuccessful tool response" }
+        val timestamp = envelope.optLong("timestamp", -1L)
+        require(timestamp > 0L && kotlin.math.abs(System.currentTimeMillis() / 1000L - timestamp) <= 120L) {
+            "Fedora tool response timestamp is outside the accepted window"
+        }
+        require(envelope.optString("device_id") == deviceId &&
+            envelope.optString("nonce") == nonce && envelope.optString("tool") == toolName) {
+            "Fedora tool response does not match the request"
+        }
+        val payload = envelope.optJSONObject("payload")
+            ?: throw IllegalArgumentException("Fedora tool response payload is missing")
+        val supplied = envelope.optString("signature")
+        require(supplied.matches(Regex("[0-9a-f]{64}"))) { "Fedora tool response signature is invalid" }
+        val expected = androidAiToolSignature(token, "TOOL_RESPONSE", timestamp, deviceId, nonce, toolName, payload)
+        require(MessageDigest.isEqual(expected.toByteArray(Charsets.US_ASCII), supplied.toByteArray(Charsets.US_ASCII))) {
+            "Fedora tool response signature verification failed"
+        }
+        return payload
     }
 
     /** Hide Fedora tools that can generate diagnostic CAN/Wi-Fi traffic unless explicitly allowed. */
