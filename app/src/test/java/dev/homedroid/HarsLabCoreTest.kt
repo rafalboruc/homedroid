@@ -217,7 +217,7 @@ class HarsLabCoreTest {
                     .put("side_effects", "diagnostic_network_traffic_only").put("parameters", JSONObject()
                         .put("type", "object").put("properties", JSONObject()).put("additionalProperties", false))))
         val tools = HarsLabCore.parseToolCatalog(catalog)
-        assertEquals(listOf("get_node_status", "run_diagnostic"), tools.map { it.name })
+        assertEquals(listOf("hars.fedora.nodes.status.get", "run_diagnostic"), tools.map { it.name })
         assertTrue(tools[0].json().getJSONObject("annotations").getBoolean("readOnlyHint"))
         assertFalse(tools[1].json().getJSONObject("annotations").getBoolean("readOnlyHint"))
         assertFalse("diagnostics are not destructive write operations", tools[1].write)
@@ -242,7 +242,7 @@ class HarsLabCoreTest {
         assertTrue(guard.claim("hars.fedora.nodes.reading.get", "ZASYP"))
         assertFalse(guard.claim("hars.fedora.nodes.status.get", " ZASYP "))
         assertTrue("diagnostics are governed by their own explicit permission", guard.claim("run_diagnostic", "SORTOWNIK"))
-        assertFalse("observation calls must identify a NODE", guard.claim("get_node_status", ""))
+        assertFalse("observation calls must identify a NODE", guard.claim("hars.fedora.nodes.status.get", ""))
 
         val aggregate = HarsLabCore.NodeObservationGuard()
         assertTrue(aggregate.claim("hars.fedora.nodes.status.get", "ALL"))
@@ -268,7 +268,7 @@ class HarsLabCoreTest {
 
     @Test fun diagnosticExecutionGateRejectsImplicitRequestsButLeavesObservationsAlone() {
         assertNull(runCatching {
-            HarsLabCore.requireExplicitDiagnosticRequest("get_node_status", "Sprawdź status ZASYP")
+            HarsLabCore.requireExplicitDiagnosticRequest("hars.fedora.nodes.status.get", "Sprawdź status ZASYP")
         }.exceptionOrNull())
 
         val implicit = runCatching {
@@ -289,9 +289,9 @@ class HarsLabCoreTest {
     )
 
     @Test fun queuedTaskCatalogueHidesDiagnosticToolsWithoutAllowChanges() {
-        val observer = taskTool("get_node_status", false)
+        val observer = taskTool("hars.fedora.nodes.status.get", false)
         val diagnostic = taskTool("run_diagnostic", true)
-        assertEquals(listOf("get_node_status"), HarsLabCore.taskTools(listOf(observer, diagnostic), false).map { it.name })
+        assertEquals(listOf("hars.fedora.nodes.status.get"), HarsLabCore.taskTools(listOf(observer, diagnostic), false).map { it.name })
         assertEquals(listOf("get_node_status", "run_diagnostic"),
             HarsLabCore.taskTools(listOf(observer, diagnostic), true).map { it.name })
     }
