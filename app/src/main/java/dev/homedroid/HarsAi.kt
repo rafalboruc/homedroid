@@ -209,7 +209,7 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
                 Regex("\\b$node\\b", RegexOption.IGNORE_CASE).containsMatchIn(prompt)
             }.toSet()
             val allowDiagnosticTools = mcp.agentWriteAllowed()
-            val diagnosticRequested = allowDiagnosticTools && HarsLabCore.diagnosticRequested(prompt)
+            val diagnosticRequested = HarsLabCore.fedoraDiagnosticsRequested(prompt)
             val tools = HarsLabCore.taskTools(
                 fetchFedoraTools(host, prefs.getInt("port", HarsLabCore.DEFAULT_PORT), token, deviceId),
                 allowDiagnosticTools,
@@ -217,13 +217,13 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
             val successfulNodeReads = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
             val observationGuard = HarsLabCore.NodeObservationGuard()
             val diagnosticPolicy = if (allowDiagnosticTools) {
-                "Diagnostics may be run only when explicitly requested; they generate constrained CAN/Wi-Fi network traffic."
+                "hars.fedora.diagnostics.run is a read-only Fedora host check suite and requires an explicit FEDORA diagnostic request. No active NODE test or actuator tools are available."
             } else {
-                "Diagnostics are disabled because MCP Allow changes is off. Never call run_diagnostic, run_diagnostic_sequence or hars.fedora.diagnostics.run; use read-only observation tools only."
+                "MCP Allow changes is off. Active NODE diagnostics requiring CAN/Wi-Fi traffic are unavailable; read-only Fedora host diagnostics remain available, including hars.fedora.diagnostics.run when explicitly requested."
             }
             val messages = JSONArray()
                 .put(JSONObject().put("role", "system").put("content", AGENT_PROMPT +
-                    " You are answering a queued HARS task. The tool catalog and execution are owned by Fedora; use get_node_status/get_node_reading for NODE observations and the narrowest hars.fedora.* tool for Fedora host diagnostics. " +
+                    " You are answering a queued HARS task. The tool catalog and execution are owned by Fedora; use hars.fedora.nodes.status.get or exactly one hars.fedora.nodes.reading.get for NODE monitor observations and the narrowest hars.fedora.* tool for Fedora host diagnostics. " +
                     diagnosticPolicy + " " +
                     "When the task names SORTOWNIK or ZASYP, use that exact NODE name; never substitute another NODE. " +
                     "Make at most one observation tool call total per NODE in this task. Never retry a NODE with the same or another observation tool after a result or error; report unavailable instead. " +
@@ -240,7 +240,7 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
                 execute = { tool, args ->
                     HarsLabCore.requireExplicitDiagnosticRequest(tool.name, prompt)
                     val requested = args.optString("node").ifBlank { args.optString("participant") }.uppercase()
-                    if (requiredNodes.isNotEmpty() && tool.name !in setOf("list_nodes", "get_diagnostic_catalog", "run_diagnostic_sequence", "hars.fedora.nodes.list", "hars.fedora.diagnostics.run") &&
+                    if (requiredNodes.isNotEmpty() && tool.name !in setOf("hars.fedora.nodes.list", "hars.fedora.diagnostics.run") &&
                         requested != "ALL" && requested !in requiredNodes) {
                         throw McpCore.ToolError("Task names ${requiredNodes.joinToString()} but requested NODE was $requested")
                     }
@@ -261,7 +261,7 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
                     // The setting can change after the catalogue is fetched; enforce it again at execution time.
                     HarsLabCore.requireTaskToolPermission(tool, mcp.agentWriteAllowed())
                     val result = callFedoraTool(host, prefs.getInt("port", HarsLabCore.DEFAULT_PORT), token, deviceId, tool, args, "ANDROID_AI_TASK")
-                    if (tool.name in setOf("get_node_status", "get_node_reading")) successfulNodeReads.add(requested)
+                    if (tool.name in setOf("hars.fedora.nodes.status.get", "hars.fedora.nodes.reading.get")) successfulNodeReads.add(requested)
                     if (tool.name == "run_diagnostic") {
                         if (requested == "ALL") successfulNodeReads.addAll(requiredNodes) else successfulNodeReads.add(requested)
                     }
@@ -439,7 +439,7 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
             append("Use only tools present in the supplied catalogue; never invent tool names or values. ")
             if (harsEnabled) append(
                 "HARS-LAB owns HARS tool names, schemas, validation and execution. There is no preloaded HARS snapshot; do not ask for a full status JSON. " +
-                "For one NODE use get_node_status or exactly one get_node_reading; for Fedora host diagnostics use the narrowest hars.fedora.* tool (CPU, memory, thermal, storage, network, services, logs, HARS health or NODE registry); use hars.fedora.diagnostics.run only when a full read-only check suite is requested. " +
+                "For one NODE use hars.fedora.nodes.status.get or exactly one hars.fedora.nodes.reading.get; for Fedora host diagnostics use the narrowest hars.fedora.* tool (CPU, memory, thermal, storage, network, services, logs, HARS health or NODE registry); use hars.fedora.diagnostics.run only when a full read-only check suite is requested. " +
                 "Make at most one observation tool call total per NODE in this request. Never retry a NODE with the same or another observation tool after a result or error; report unavailable instead. " +
                 "Use the narrowest Fedora tool, do not invent values, and state clearly when a requested reading is unavailable. " +
                 "For diagnostics use only the explicitly requested diagnostic tool; never construct raw CAN/Wi-Fi frames or send HARS LINK commands directly. " +
@@ -467,7 +467,7 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
         val requiredNodes = if (harsEnabled) setOf("SORTOWNIK", "ZASYP").filter { node ->
             Regex("\\b$node\\b", RegexOption.IGNORE_CASE).containsMatchIn(message)
         }.toSet() else emptySet()
-        val diagnosticRequested = harsEnabled && HarsLabCore.diagnosticRequested(message)
+        val diagnosticRequested = harsEnabled && HarsLabCore.fedoraDiagnosticsRequested(message)
         // Questions about live HARS state must use the live Fedora catalogue, not a conversational guess.
         val requiresLiveHarsTool = harsEnabled && tools.any { !it.name.startsWith("android_") } &&
             Regex("(hars|fedora|node|sortownik|zasyp|status|stan|odczyt|pomiar|tof|can|wifi|cpu|procesor|memory|pamięć|pamiec|ram|thermal|temperatur|storage|dysk|network|sieć|siec|service|usług|uslug|log|sprawdź|sprawdz|test|diagnostyk|narzędzi|narzedzi)",
@@ -496,7 +496,7 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
                         HarsLabCore.requireExplicitDiagnosticRequest(tool.name, message)
                         val requested = args.optString("node").ifBlank { args.optString("participant") }.uppercase()
                         if (requiredNodes.isNotEmpty() &&
-                            tool.name !in setOf("list_nodes", "get_diagnostic_catalog", "run_diagnostic_sequence") &&
+                            tool.name !in setOf("hars.fedora.nodes.list", "hars.fedora.diagnostics.run") &&
                             requested != "ALL" && requested !in requiredNodes) {
                             throw McpCore.ToolError("User explicitly requested " + requiredNodes.joinToString() +
                                 "; tool target " + requested + " is not allowed")
@@ -718,7 +718,7 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
             "There is no preloaded HARS snapshot. Never ask the app to load a full status JSON. " +
             "For any question about current NODE state or telemetry, use the narrowest tool from the Fedora-provided catalogue. " +
             "Fedora owns every HARS tool name, schema, validation rule and execution; Android only discovers and calls those tools. " +
-            "For one NODE, use get_node_status or exactly one get_node_reading call; for Fedora host diagnostics use the narrowest hars.fedora.* tool; use hars.fedora.diagnostics.run only for an explicitly requested full read-only check suite. " +
+            "For one NODE, use hars.fedora.nodes.status.get or exactly one hars.fedora.nodes.reading.get call; for Fedora host diagnostics use the narrowest hars.fedora.* tool; use hars.fedora.diagnostics.run only for an explicitly requested full read-only check suite. " +
             "Do not invent values and state clearly when a requested sensor value is unavailable. Do not claim completion without returned Fedora results. " +
             "Relay PASS, FAIL, TIMEOUT, PARTIAL, BLOCKED or UNEXPECTED_ACK honestly. HALL, limit-switch and actuator tests may be unavailable; never claim physical movement or sensor verification unless the returned result proves it. " +
             "Never construct raw CAN/Wi-Fi frames or send HARS LINK commands directly from Android. " +
