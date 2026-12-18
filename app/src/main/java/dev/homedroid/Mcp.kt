@@ -166,10 +166,17 @@ class Mcp(
             seg == listOf("agent", "pending") && r.method == "GET" ->
                 Response.json(JSONObject().put("pending", JSONArray().apply { pendingList().forEach { put(it.json()) } }))
             seg == listOf("agent", "approve") && r.method == "POST" -> {
-                if (harsAiBridge?.androidSystemToolsEnabled() != true) {
-                    return Response.error(403, "Android system commands are disabled in HARS AI settings")
-                }
                 val p = takePending(body.optString("id")) ?: return Response.error(404, "That action is gone; ask the agent again")
+                if (harsAiBridge?.androidSystemToolsEnabled() != true) {
+                    val reason = "Android system commands are disabled in HARS AI settings"
+                    record(r.client, "agent", p.tool.name, p.args, reason)
+                    return Response.error(403, reason)
+                }
+                McpCore.writePermissionError(p.tool, cfg.mcpAllowWrite)?.let { reason ->
+                    record(r.client, "agent", p.tool.name, p.args, reason)
+                    return Response.json(JSONObject().put("ok", false).put("id", p.id)
+                        .put("name", p.tool.name).put("error", reason))
+                }
                 try {
                     Response.json(JSONObject().put("ok", true).put("id", p.id).put("name", p.tool.name)
                         .put("result", runTool(p.tool, p.args, r.client, "agent (approved)")))
