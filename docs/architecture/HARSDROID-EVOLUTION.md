@@ -29,6 +29,14 @@ The target is a distributed development and operations environment, not simply a
 9. **No single-copy assumption.** Android storage is a central working store, not the only backup. Important repositories and assets need independent backups.
 
 
+### 2.2 HARS Cache
+
+HARS Cache is the planned shared caching and repository-distribution module for the HARS ecosystem. HomeDroid/HARSdroid provides its control plane (health, policy, statistics, storage and authorized service management), while a separately declared and verified service host runs the cache engine. Squid is the initial HTTP proxy/cache candidate; Fedora package caching requires a separate repository-mirror/content-cache design because ordinary HTTPS CONNECT proxying does not cache encrypted response bodies.
+
+The default design is LAN-only, deny-by-default, without implicit TLS interception. Cache-host placement, storage, client enrollment, upstream fallback, repository signature/checksum validation, and operational APIs must be proven before the module is called implemented.
+
+Detailed proposal: [HARSdroid Cache Server](HARSDROID-CACHE-SERVER.md).
+
 ### 2.1 HARS Network Intelligence
 
 HARS Network Intelligence is the shared discovery and service-observability capability for HomeDroid/HARSdroid and the wider HARS ecosystem. It is a read-only monitoring layer by default, not a network configuration manager or an unrestricted port scanner.
@@ -300,6 +308,8 @@ It does not authorize:
 - renaming the current package/repository before a separate migration decision.
 
 ## 11. Related architecture
+
+- [HARSdroid Cache Server](HARSDROID-CACHE-SERVER.md)
 
 - [HomeDroid HARS Android Tool Engine](../hars/ANDROID-NODE-TOOL-ENGINE.md)
 - [HomeDroid HARS AI architecture and implementation status](../design/homedroid-ai-hars-node.md)
