@@ -436,7 +436,7 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
             append("Use only tools present in the supplied catalogue; never invent tool names or values. ")
             if (harsEnabled) append(
                 "HARS-LAB owns HARS tool names, schemas, validation and execution. There is no preloaded HARS snapshot; do not ask for a full status JSON. " +
-                "For one NODE use get_node_status or exactly one get_node_reading; for a test use run_diagnostic; for an ordered test suite use run_diagnostic_sequence. " +
+                "For one NODE use get_node_status or exactly one get_node_reading; for Fedora host diagnostics use the narrowest hars.fedora.* tool (CPU, memory, thermal, storage, network, services, logs, HARS health or NODE registry); use hars.fedora.diagnostics.run only when a full read-only check suite is requested. " +
                 "Make at most one observation tool call total per NODE in this request. Never retry a NODE with the same or another observation tool after a result or error; report unavailable instead. " +
                 "Use the narrowest Fedora tool, do not invent values, and state clearly when a requested reading is unavailable. " +
                 "For diagnostics use only the explicitly requested diagnostic tool; never construct raw CAN/Wi-Fi frames or send HARS LINK commands directly. " +
@@ -446,7 +446,7 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
                 "Android system tools are prefixed android_. Use them for questions about the HomeDroid phone, its services, modules, files or network. " +
                 "Android state-changing tools, when offered, are queued for user approval; never claim they ran before approval. "
             )
-            append("Tool names are technical identifiers: underscores separate ordinary words. Do not invent tool names or claim a tool ran without its returned result.")
+            append("Tool names are technical identifiers: dots separate namespaces and underscores separate words. Do not invent tool names or claim a tool ran without its returned result.")
             if (!harsEnabled && !androidEnabled) append(" No external tools are enabled; answer conversationally without claiming live system access.")
         }
         val messages = JSONArray().put(JSONObject().put("role", "system").put("content", prompt))
@@ -467,7 +467,7 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
         val diagnosticRequested = harsEnabled && HarsLabCore.diagnosticRequested(message)
         // Questions about live HARS state must use the live Fedora catalogue, not a conversational guess.
         val requiresLiveHarsTool = harsEnabled && tools.any { !it.name.startsWith("android_") } &&
-            Regex("(hars|node|sortownik|zasyp|status|stan|odczyt|pomiar|tof|can|wifi|sprawdź|sprawdz|test|diagnostyk|narzędzi|narzedzi)",
+            Regex("(hars|fedora|node|sortownik|zasyp|status|stan|odczyt|pomiar|tof|can|wifi|cpu|procesor|memory|pamięć|pamiec|ram|thermal|temperatur|storage|dysk|network|sieć|siec|service|usług|uslug|log|sprawdź|sprawdz|test|diagnostyk|narzędzi|narzedzi)",
                 RegexOption.IGNORE_CASE).containsMatchIn(message)
         val observationGuard = HarsLabCore.NodeObservationGuard()
         val out = try {
