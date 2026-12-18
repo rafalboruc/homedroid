@@ -247,36 +247,13 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
                     if (!observationGuard.claim(tool.name, requested)) {
                         throw McpCore.ToolError("Only one observation call is allowed for NODE $requested in this task; report the first result or error without retrying")
                     }
-                    if (tool.name == "run_diagnostic_sequence" && requiredNodes.isNotEmpty()) {
-                        val steps = args.optJSONArray("steps")
-                            ?: throw McpCore.ToolError("Diagnostic sequence is missing steps")
-                        for (i in 0 until steps.length()) {
-                            val targetNode = steps.optJSONObject(i)?.optString("participant").orEmpty().uppercase()
-                            val allowed = if (targetNode == "ALL") requiredNodes.size > 1
-                                else targetNode in requiredNodes
-                            if (!allowed) throw McpCore.ToolError(
-                                "Task names ${requiredNodes.joinToString()} but sequence target $targetNode is not allowed")
-                        }
-                    }
                     // The setting can change after the catalogue is fetched; enforce it again at execution time.
                     HarsLabCore.requireTaskToolPermission(tool, mcp.agentWriteAllowed())
                     val result = callFedoraTool(host, prefs.getInt("port", HarsLabCore.DEFAULT_PORT), token, deviceId, tool, args, "ANDROID_AI_TASK")
                     if (tool.name in setOf("hars.fedora.nodes.status.get", "hars.fedora.nodes.reading.get")) successfulNodeReads.add(requested)
-                    if (tool.name == "run_diagnostic") {
-                        if (requested == "ALL") successfulNodeReads.addAll(requiredNodes) else successfulNodeReads.add(requested)
-                    }
-                    if (tool.name == "run_diagnostic_sequence") {
-                        args.optJSONArray("steps")?.let { steps ->
-                            for (i in 0 until steps.length()) {
-                                val participant = steps.optJSONObject(i)?.optString("participant").orEmpty().uppercase()
-                                if (participant == "ALL") successfulNodeReads.addAll(requiredNodes)
-                                else if (participant in requiredNodes) successfulNodeReads.add(participant)
-                            }
-                        }
-                    }
                     result
                 },
-                queue = { _, _ -> throw McpCore.ToolError("HARS AI does not queue physical actions; run only named diagnostics through Fedora's constrained test engine") },
+                queue = { _, _ -> throw McpCore.ToolError("HARS AI does not queue physical NODE actions; this catalogue exposes read-only Fedora and NODE monitor observations only") },
             ).optString("reply").take(8000)
             if (requiredNodes.isNotEmpty() && !successfulNodeReads.containsAll(requiredNodes)) {
                 status = "ERROR"
@@ -503,16 +480,6 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
                         }
                         if (!observationGuard.claim(tool.name, requested)) {
                             throw McpCore.ToolError("Only one observation call is allowed for NODE $requested in a single HARS AI request; report the first result or error without retrying")
-                        }
-                        if (tool.name == "run_diagnostic_sequence" && requiredNodes.isNotEmpty()) {
-                            val steps = args.optJSONArray("steps")
-                                ?: throw McpCore.ToolError("Diagnostic sequence is missing steps")
-                            for (i in 0 until steps.length()) {
-                                val stepTarget = steps.optJSONObject(i)?.optString("participant").orEmpty().uppercase()
-                                val allowed = if (stepTarget == "ALL") requiredNodes.size > 1 else stepTarget in requiredNodes
-                                if (!allowed) throw McpCore.ToolError("User explicitly requested " + requiredNodes.joinToString() +
-                                    "; sequence target " + stepTarget + " is not allowed")
-                            }
                         }
                         if (tool.requiresWritePermission && !mcp.agentWriteAllowed()) {
                             val reason = "Write actions are disabled in MCP settings"
