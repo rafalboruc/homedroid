@@ -86,7 +86,9 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
         val signature = HarsLabCore.androidAiToolSignature(token, "TOOL_CATALOG", timestamp, deviceId, nonce, "CATALOG", arguments)
         val request = JSONObject().put("timestamp", timestamp).put("device_id", deviceId)
             .put("nonce", nonce).put("tool", "CATALOG").put("arguments", arguments).put("signature", signature)
-        return HarsLabCore.parseToolCatalog(postToolJson(host, port, HarsLabCore.ANDROID_AI_TOOL_CATALOG_PATH, request))
+        val envelope = postToolJson(host, port, HarsLabCore.ANDROID_AI_TOOL_CATALOG_PATH, request)
+        val response = HarsLabCore.verifyFedoraToolResponse(token, deviceId, nonce, "CATALOG", envelope)
+        return HarsLabCore.parseToolCatalog(response)
     }
 
     /** The tool name and schema came from Fedora; this signed call makes Fedora execute it. */
@@ -99,7 +101,8 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
         val request = JSONObject().put("timestamp", timestamp).put("device_id", deviceId)
             .put("nonce", nonce).put("tool", tool.name).put("arguments", arguments).put("signature", signature)
         return try {
-            val response = postToolJson(host, port, HarsLabCore.ANDROID_AI_TOOL_CALL_PATH, request)
+            val envelope = postToolJson(host, port, HarsLabCore.ANDROID_AI_TOOL_CALL_PATH, request)
+            val response = HarsLabCore.verifyFedoraToolResponse(token, deviceId, nonce, tool.name, envelope)
             if (!response.optBoolean("ok")) throw McpCore.ToolError(response.optString("error", "Fedora tool call failed"))
             val result = response.optJSONObject("result") ?: throw McpCore.ToolError("Fedora tool response has no result")
             record(client, tool.name, true, null, arguments, result.toString())
