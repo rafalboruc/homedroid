@@ -216,11 +216,11 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
             val diagnosticPolicy = if (allowDiagnosticTools) {
                 "Diagnostics may be run only when explicitly requested; they generate constrained CAN/Wi-Fi network traffic."
             } else {
-                "Diagnostics are disabled because MCP Allow changes is off. Never call run_diagnostic or run_diagnostic_sequence; use read-only observation tools only."
+                "Diagnostics are disabled because MCP Allow changes is off. Never call run_diagnostic, run_diagnostic_sequence or hars.fedora.diagnostics.run; use read-only observation tools only."
             }
             val messages = JSONArray()
                 .put(JSONObject().put("role", "system").put("content", AGENT_PROMPT +
-                    " You are answering a queued HARS task. The tool catalog and execution are owned by Fedora; use get_node_status/get_node_reading for observations. " +
+                    " You are answering a queued HARS task. The tool catalog and execution are owned by Fedora; use get_node_status/get_node_reading for NODE observations and the narrowest hars.fedora.* tool for Fedora host diagnostics. " +
                     diagnosticPolicy + " " +
                     "When the task names SORTOWNIK or ZASYP, use that exact NODE name; never substitute another NODE. " +
                     "Make at most one observation tool call total per NODE in this task. Never retry a NODE with the same or another observation tool after a result or error; report unavailable instead. " +
