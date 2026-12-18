@@ -120,7 +120,13 @@ object HarsLabCore {
         require(toolName.matches(Regex("[A-Za-z0-9_. -]{1,80}"))) { "Invalid HARS AI tool name" }
         val canonicalArguments = canonicalJson(arguments)
         require(canonicalArguments.length <= 8000) { "HARS AI tool arguments are too long" }
-        return androidAiTaskSignature(token, action, timestamp, deviceId, nonce, toolName, "CALL", canonicalArguments)
+        val responseHash = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(canonicalArguments.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
+        val canonical = listOf(action, timestamp.toString(), deviceId, nonce, toolName, "CALL", responseHash)
+            .joinToString("\n")
+        val mac = Mac.getInstance("HmacSHA256")
+        mac.init(SecretKeySpec(token.toByteArray(Charsets.UTF_8), "HmacSHA256"))
+        return mac.doFinal(canonical.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
     }
 
     /** Hide Fedora tools that can generate diagnostic CAN/Wi-Fi traffic unless explicitly allowed. */
@@ -205,7 +211,7 @@ object HarsLabCore {
             val description = item.optString("description")
             val schema = item.optJSONObject("parameters")
             val sideEffects = item.optString("side_effects")
-            require(name.matches(Regex("[A-Za-z0-9_]{1,64}")) && names.add(name)) { "Fedora tool name is invalid or duplicated" }
+            require((name.matches(Regex("[A-Za-z0-9_]{1,64}")) || name.matches(Regex("hars\\.fedora\\.[a-z][a-z0-9_]*"))) && names.add(name)) { "Fedora tool name is invalid or duplicated" }
             require(description.isNotBlank() && schema != null && schema.optString("type") == "object") { "Fedora tool definition is incomplete: $name" }
             require(sideEffects in setOf("none", "diagnostic_network_traffic_only")) { "Fedora tool has unsupported side effects: $name" }
             // A diagnostic that generates network traffic is not read-only. Keep it in the
