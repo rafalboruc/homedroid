@@ -306,4 +306,35 @@ class HarsLabCoreTest {
         assertEquals("Diagnostic network traffic is disabled in MCP settings", denied?.message)
     }
 
+
+    @Test fun acceptsNamespacedFedoraDiagnosticToolsAndRejectsOtherNamespaces() {
+        val catalog = JSONObject().put("ok", true).put("execution_side", "FEDORA")
+            .put("actuation_enabled", false).put("tools", JSONArray()
+                .put(JSONObject().put("name", "hars.fedora.cpu.get").put("description", "Read CPU.")
+                    .put("side_effects", "none").put("parameters", JSONObject()
+                        .put("type", "object").put("properties", JSONObject()).put("additionalProperties", false)))
+                .put(JSONObject().put("name", "hars.fedora.diagnostics.run").put("description", "Run read-only checks.")
+                    .put("side_effects", "none").put("parameters", JSONObject()
+                        .put("type", "object").put("properties", JSONObject()).put("additionalProperties", false))))
+        assertEquals(listOf("hars.fedora.cpu.get", "hars.fedora.diagnostics.run"),
+            HarsLabCore.parseToolCatalog(catalog).map { it.name })
+
+        catalog.getJSONArray("tools").put(JSONObject().put("name", "hars.node.command.run")
+            .put("description", "Not Fedora-owned.").put("side_effects", "none")
+            .put("parameters", JSONObject().put("type", "object").put("properties", JSONObject())))
+        assertTrue(runCatching { HarsLabCore.parseToolCatalog(catalog) }
+            .exceptionOrNull() is IllegalArgumentException)
+    }
+
+    @Test fun fullFedoraDiagnosticsRequireAnExplicitFedoraDiagnosticRequest() {
+        assertTrue(HarsLabCore.diagnosticRequested("Uruchom pełną diagnostykę FEDORA"))
+        assertFalse(HarsLabCore.diagnosticRequested("Pokaż CPU FEDORA"))
+        assertTrue(runCatching {
+            HarsLabCore.requireExplicitDiagnosticRequest("hars.fedora.diagnostics.run", "Pokaż CPU FEDORA")
+        }.exceptionOrNull() is McpCore.ToolError)
+        assertNull(runCatching {
+            HarsLabCore.requireExplicitDiagnosticRequest("hars.fedora.cpu.get", "Pokaż CPU FEDORA")
+        }.exceptionOrNull())
+    }
+
 }
