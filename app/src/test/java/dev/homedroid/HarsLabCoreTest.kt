@@ -291,13 +291,15 @@ class HarsLabCoreTest {
     @Test fun queuedTaskCatalogueHidesDiagnosticToolsWithoutAllowChanges() {
         val observer = taskTool("hars.fedora.nodes.status.get", false)
         val diagnostic = taskTool("run_diagnostic", true)
-        assertEquals(listOf("hars.fedora.nodes.status.get"), HarsLabCore.taskTools(listOf(observer, diagnostic), false).map { it.name })
-        assertEquals(listOf("get_node_status", "run_diagnostic"),
-            HarsLabCore.taskTools(listOf(observer, diagnostic), true).map { it.name })
+        val hostSuite = taskTool("hars.fedora.diagnostics.run", false)
+        assertEquals(listOf("hars.fedora.nodes.status.get", "hars.fedora.diagnostics.run"),
+            HarsLabCore.taskTools(listOf(observer, diagnostic, hostSuite), false).map { it.name })
+        assertEquals(listOf("hars.fedora.nodes.status.get", "run_diagnostic", "hars.fedora.diagnostics.run"),
+            HarsLabCore.taskTools(listOf(observer, diagnostic, hostSuite), true).map { it.name })
     }
 
     @Test fun queuedTaskRechecksAllowChangesImmediatelyBeforeExecution() {
-        val observer = taskTool("get_node_status", false)
+        val observer = taskTool("hars.fedora.nodes.status.get", false)
         val diagnostic = taskTool("run_diagnostic_sequence", true)
         assertNull(runCatching { HarsLabCore.requireTaskToolPermission(observer, false) }.exceptionOrNull())
         assertNull(runCatching { HarsLabCore.requireTaskToolPermission(diagnostic, true) }.exceptionOrNull())
