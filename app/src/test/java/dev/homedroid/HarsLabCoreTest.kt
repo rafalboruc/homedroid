@@ -237,17 +237,17 @@ class HarsLabCoreTest {
 
     @Test fun nodeObservationGuardAllowsOnlyOneStatusOrReadingCallPerNode() {
         val guard = HarsLabCore.NodeObservationGuard()
-        assertTrue(guard.claim("get_node_status", "SORTOWNIK"))
-        assertFalse(guard.claim("get_node_reading", "sortownik"))
-        assertTrue(guard.claim("get_node_reading", "ZASYP"))
-        assertFalse(guard.claim("get_node_status", " ZASYP "))
+        assertTrue(guard.claim("hars.fedora.nodes.status.get", "SORTOWNIK"))
+        assertFalse(guard.claim("hars.fedora.nodes.reading.get", "sortownik"))
+        assertTrue(guard.claim("hars.fedora.nodes.reading.get", "ZASYP"))
+        assertFalse(guard.claim("hars.fedora.nodes.status.get", " ZASYP "))
         assertTrue("diagnostics are governed by their own explicit permission", guard.claim("run_diagnostic", "SORTOWNIK"))
         assertFalse("observation calls must identify a NODE", guard.claim("get_node_status", ""))
 
         val aggregate = HarsLabCore.NodeObservationGuard()
-        assertTrue(aggregate.claim("get_node_status", "ALL"))
-        assertFalse("ALL consumes the single-read allowance for SORTOWNIK", aggregate.claim("get_node_reading", "SORTOWNIK"))
-        assertFalse("ALL consumes the single-read allowance for ZASYP", aggregate.claim("get_node_status", "ZASYP"))
+        assertTrue(aggregate.claim("hars.fedora.nodes.status.get", "ALL"))
+        assertFalse("ALL consumes the single-read allowance for SORTOWNIK", aggregate.claim("hars.fedora.nodes.reading.get", "SORTOWNIK"))
+        assertFalse("ALL consumes the single-read allowance for ZASYP", aggregate.claim("hars.fedora.nodes.status.get", "ZASYP"))
     }
 
     @Test fun diagnosticsRequireExplicitTestOrDiagnosticIntentAndTarget() {
@@ -344,8 +344,19 @@ class HarsLabCoreTest {
                         .put("type", "object").put("properties", JSONObject()).put("additionalProperties", false)))
                 .put(JSONObject().put("name", "hars.fedora.diagnostics.run").put("description", "Run read-only checks.")
                     .put("side_effects", "none").put("parameters", JSONObject()
-                        .put("type", "object").put("properties", JSONObject()).put("additionalProperties", false))))
-        assertEquals(listOf("hars.fedora.cpu.get", "hars.fedora.diagnostics.run"),
+                        .put("type", "object").put("properties", JSONObject()).put("additionalProperties", false)))
+                .put(JSONObject().put("name", "hars.fedora.nodes.status.get").put("description", "Read NODE monitor status.")
+                    .put("side_effects", "none").put("parameters", JSONObject()
+                        .put("type", "object").put("properties", JSONObject().put("node", JSONObject().put("type", "string")))
+                        .put("required", JSONArray().put("node")).put("additionalProperties", false)))
+                .put(JSONObject().put("name", "hars.fedora.nodes.reading.get").put("description", "Read NODE monitor value.")
+                    .put("side_effects", "none").put("parameters", JSONObject()
+                        .put("type", "object").put("properties", JSONObject()
+                            .put("node", JSONObject().put("type", "string"))
+                            .put("reading", JSONObject().put("type", "string")))
+                        .put("required", JSONArray().put("node").put("reading")).put("additionalProperties", false)))
+        assertEquals(listOf("hars.fedora.cpu.get", "hars.fedora.diagnostics.run",
+            "hars.fedora.nodes.status.get", "hars.fedora.nodes.reading.get"),
             HarsLabCore.parseToolCatalog(catalog).map { it.name })
 
         catalog.getJSONArray("tools").put(JSONObject().put("name", "hars.node.command.run")
