@@ -237,7 +237,7 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
                 execute = { tool, args ->
                     HarsLabCore.requireExplicitDiagnosticRequest(tool.name, prompt)
                     val requested = args.optString("node").ifBlank { args.optString("participant") }.uppercase()
-                    if (requiredNodes.isNotEmpty() && tool.name !in setOf("list_nodes", "get_diagnostic_catalog", "run_diagnostic_sequence") &&
+                    if (requiredNodes.isNotEmpty() && tool.name !in setOf("list_nodes", "get_diagnostic_catalog", "run_diagnostic_sequence", "hars.fedora.nodes.list", "hars.fedora.diagnostics.run") &&
                         requested != "ALL" && requested !in requiredNodes) {
                         throw McpCore.ToolError("Task names ${requiredNodes.joinToString()} but requested NODE was $requested")
                     }
