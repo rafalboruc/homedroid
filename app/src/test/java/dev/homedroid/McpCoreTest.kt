@@ -277,6 +277,29 @@ class McpCoreTest {
         assertEquals("object", f.getJSONObject("parameters").getString("type"))
     }
 
+    @Test fun namespacedFedoraToolIdsUseValidFunctionAliasesAndResolveBackToCanonicalIds() {
+        val fedoraTool = McpCore.Tool(
+            "hars.fedora.cpu.get", "Fedora CPU", "Read Fedora CPU telemetry",
+            JSONObject().put("type", "object").put("properties", JSONObject())
+                .put("additionalProperties", false),
+        )
+        val functions = McpCore.openAiTools(listOf(fedoraTool))
+        val alias = functions.getJSONObject(0).getJSONObject("function").getString("name")
+        assertEquals("hars_fedora_cpu_get", alias)
+        assertFalse(alias.contains("."))
+
+        val executed = mutableListOf<String>()
+        val result = McpCore.agent(
+            JSONArray().put(JSONObject().put("role", "user").put("content", "show Fedora CPU")),
+            listOf(fedoraTool),
+            complete = { completion(null, alias to "{}") },
+            execute = { tool, _ -> executed += tool.name; "ok" },
+            queue = { _, _ -> "unexpected" },
+        )
+        assertEquals(listOf("hars.fedora.cpu.get"), executed)
+        assertTrue(result.getString("reply").contains("ok"))
+    }
+
     @Test fun sshHomeDotFilesAreHiddenFromAssistants() {
         for (p in listOf(".ssh/authorized_keys", ".shell_history", "/.ssh", "www/../.ssh/id", "./.env", "a/.hidden/b")) {
             assertTrue(p, McpCore.hiddenPath("home", p))
