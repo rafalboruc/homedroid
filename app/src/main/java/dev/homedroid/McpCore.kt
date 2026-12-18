@@ -119,6 +119,10 @@ object McpCore {
     /** Tools available to the in-app agent, which only offers writes when explicitly enabled. */
     fun tools(allowWrite: Boolean) = TOOLS.filter { allowWrite || !it.write }
 
+    /** Current execution-time permission check for any tool with side effects. */
+    fun writePermissionError(tool: Tool, allowWrite: Boolean): String? =
+        if (tool.requiresWritePermission && !allowWrite) "Write actions are disabled in MCP settings" else null
+
     /** Tool definitions in OpenAI's function-calling format, for the agent. */
     fun openAiTools(tools: List<Tool>) = JSONArray().apply {
         tools.forEach { t ->
