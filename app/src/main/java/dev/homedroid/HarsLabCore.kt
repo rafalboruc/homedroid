@@ -185,7 +185,7 @@ object HarsLabCore {
     }
     /** Enforce diagnostic intent at the execution boundary, not only in the model prompt. */
     fun fedoraDiagnosticsRequested(prompt: String): Boolean =
-        diagnosticRequested(prompt) && Regex("(?<![\\\\p{L}\\\\p{N}_])FEDORA(?![\\\\p{L}\\\\p{N}_])", RegexOption.IGNORE_CASE).containsMatchIn(prompt)
+        diagnosticRequested(prompt) && Regex("\\bFEDORA\\b", RegexOption.IGNORE_CASE).containsMatchIn(prompt)
 
     fun requireExplicitDiagnosticRequest(toolName: String, prompt: String) {
         val allowed = when (toolName) {
