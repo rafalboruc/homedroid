@@ -106,3 +106,60 @@ The foundation is ready for review when:
 - tests prove no network/actuator side effects in the foundation phase.
 
 A passing Android build and device validation are separate gates and must be recorded only after they are run on the ThinkPad and test device.
+
+
+## 10. Three HARS tool domains exposed to the HARS AI agent
+
+The HARS AI tool context will contain three explicitly separated namespaces under the shared ecosystem contract:
+
+- `hars.android.*` — Android/HomeDroid-owned tools, executed on the phone.
+- `hars.fedora.*` — Fedora host and HARS Gateway diagnostics, executed by Fedora through the Gateway/MCP route.
+- `hars.node.*` — physical NODE-owned tools, executed and safety-checked by the target NODE or its approved adapter.
+
+These domains must not be merged into the ordinary Android system MCP catalogue. HomeDroid remains the agent-facing client and policy boundary, but tool ownership and source of truth remain with the device that owns the capability. Route selection must be explicit and included in results/audit.
+
+## 11. Fedora diagnostics catalogue
+
+HomeDroid should consume the following Fedora-owned, initially read-only tools through the Fedora Gateway. It should not implement local shell execution or SSH as the primary mechanism for these diagnostics.
+
+| Tool ID | Returned information |
+|---|---|
+| `hars.fedora.status.get` | Fedora host and Gateway summary |
+| `hars.fedora.cpu.get` | CPU/load and bounded process summary |
+| `hars.fedora.memory.get` | RAM and swap |
+| `hars.fedora.thermal.get` | Available thermal sensors |
+| `hars.fedora.storage.get` | Mounted filesystem capacity/usage |
+| `hars.fedora.network.get` | Interfaces, addresses, routes and link state |
+| `hars.fedora.services.list` | Allow-listed HARS-related service states |
+| `hars.fedora.logs.get` | Bounded, filtered and redacted diagnostic excerpts |
+| `hars.fedora.hars.get` | Gateway, MCP, HARS transport and collector health |
+| `hars.fedora.nodes.list` | NODE registry, liveness, route and identity states |
+| `hars.fedora.diagnostics.run` | Fixed read-only diagnostics suite |
+
+The Fedora Gateway is the execution owner for these tools. Android must display the source as Fedora and preserve timestamp, freshness, source and status metadata. Unknown, stale, partial, permission-denied and unavailable values must remain explicit; never substitute phone measurements or inferred values.
+
+Process summaries must be bounded and avoid leaking command-line secrets. Log retrieval must have strict time/line/byte limits, approved component filters and secret redaction. Do not expose unrestricted journal access or arbitrary file reads. NODE registry results must distinguish OBSERVED from AUTHENTICATED; Gateway connectivity is not proof of NODE authentication or physical health.
+
+The initial catalogue is read-only. `hars.fedora.diagnostics.run` collects checks and never performs auto-fix/remediation. Restart, reconfiguration, updates, shutdown and other mutations are out of scope and require separately named privileged tools, explicit approval, audit and review.
+
+## 12. Fedora adapter and test requirements
+
+Extend the GatewayTransport/catalogue mapping to expose Fedora-owned definitions without moving their execution into Android. Preserve the existing Android MCP permission model and do not silently publish these tools as ordinary phone system tools.
+
+Mock tests must cover:
+- all canonical Fedora tool IDs and bounded input schemas;
+- result source, timestamp, freshness and route metadata;
+- stale, partial, unavailable, permission-denied and transport-error outcomes;
+- process/log output bounds and secret redaction;
+- NODE identity-state preservation (OBSERVED is not AUTHENTICATED);
+- read-only diagnostics with no remediation/write side effects;
+- separation between Android system tools, Fedora tools and NODE tools.
+
+## 13. Revised staged implementation
+
+1. **Foundation:** shared domain/result/catalogue contracts and mock transport; no NODE network I/O.
+2. **Fedora diagnostics adapter:** map the read-only Fedora tool family through GatewayTransport and add the tests above.
+3. **Conformance:** validate namespace ownership, schemas, identity states, routing and fail-closed behavior.
+4. **Security protocol:** align with HARS-LAB before implementing Direct Wi-Fi NODE requests.
+5. **Direct NODE read-only:** discovery and authenticated identity/capability/status/readings.
+6. **Expanded diagnostics:** add individually approved NODE and host diagnostics after owner-side implementation and acceptance tests.
