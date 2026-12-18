@@ -109,8 +109,7 @@ class Mcp(
             if (McpCore.TOOLS.none { it.name == tool.name }) {
                 throw McpCore.ToolError("Unknown HomeDroid system tool ${tool.name}")
             }
-            if (tool.requiresWritePermission && !cfg.mcpAllowWrite) {
-                val reason = "Write actions are disabled in MCP settings"
+            McpCore.writePermissionError(tool, cfg.mcpAllowWrite)?.let { reason ->
                 record(client, "mcp", tool.name, args, reason)
                 throw McpCore.ToolError(reason)
             }
