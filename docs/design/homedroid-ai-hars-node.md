@@ -58,7 +58,7 @@ The implementation distinguishes passive observations from diagnostics that can 
 - HARS node status and reading calls are classified as observations.
 - Diagnostic operations that can generate bounded CAN/Wi-Fi diagnostic traffic are marked as requiring the user's explicit **Allow write** permission.
 - The permission is checked when tools are exposed and re-checked immediately before a queued task forwards a call.
-- A separate execution-time intent gate permits `run_diagnostic` and `run_diagnostic_sequence` only when the current HARS AI message/task explicitly contains a test or diagnostic term and names a HARS target (`SORTOWNIK`, `ZASYP`, `FEDORA`, all nodes, or the supported `choinka` target). Generic requests such as “check the status of ZASYP” do not authorize active diagnostics.
+- A separate execution-time intent gate permits `run_diagnostic` and `run_diagnostic_sequence` only when the current HARS AI message/task explicitly contains a test or diagnostic term and names a HARS target (`SORTOWNIK`, `ZASYP`, `FEDORA`, all nodes, or the supported `choinka` target). Generic requests such as “check the status of ZASYP” do not authorize active diagnostics. Negated requests (for example, “do not test ZASYP”) and past-tense reports (for example, “I tested ZASYP yesterday”) do not grant diagnostic intent.
 - The intent gate is enforced in both interactive HARS AI and queued Android AI task execution; model prompt wording is not treated as an authorization boundary.
 - Disabling the permission prevents the diagnostic call; it does not turn a diagnostic into a passive read.
 - Physical actuator control remains disabled and is rejected if Fedora reports it enabled.

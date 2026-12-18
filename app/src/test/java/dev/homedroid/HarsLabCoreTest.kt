@@ -260,6 +260,10 @@ class HarsLabCoreTest {
         assertFalse(HarsLabCore.diagnosticRequested("Sprawdź ZASYP"))
         assertFalse(HarsLabCore.diagnosticRequested("Uruchom ZASYP"))
         assertFalse(HarsLabCore.diagnosticRequested("Pokaż diagnostykę bez wskazania celu"))
+        assertFalse("a negated request is not permission", HarsLabCore.diagnosticRequested("Nie testuj ZASYP"))
+        assertFalse("an English negation is not permission", HarsLabCore.diagnosticRequested("Do not run diagnostic on ZASYP"))
+        assertFalse("a past-tense report is not a current request", HarsLabCore.diagnosticRequested("Wczoraj testowałem ZASYP"))
+        assertFalse("an English past-tense report is not a current request", HarsLabCore.diagnosticRequested("I tested ZASYP yesterday"))
     }
 
     @Test fun diagnosticExecutionGateRejectsImplicitRequestsButLeavesObservationsAlone() {

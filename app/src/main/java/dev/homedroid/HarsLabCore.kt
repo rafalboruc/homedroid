@@ -134,8 +134,17 @@ object HarsLabCore {
      * Generic requests such as "check the status of ZASYP" remain passive observations.
      */
     fun diagnosticRequested(prompt: String): Boolean {
+        // Fail closed when the same request negates the diagnostic action. This check is
+        // deliberately independent of the model prompt: "do not test ZASYP" is not consent.
+        val negatedAction = Regex(
+            """(?<![\p{L}\p{N}_])(?:nie|not|never|don't|dont|do\s+not|bez|without)(?:\W+\p{L}+){0,3}\W+(?:test\p{L}*|diagnostyk\p{L}*|diagnostic\p{L}*)(?![\p{L}\p{N}_])""",
+            RegexOption.IGNORE_CASE,
+        ).containsMatchIn(prompt)
+        if (negatedAction) return false
+
+        // Accept command/infinitive forms, not past-tense reports such as "I tested ZASYP".
         val explicitAction = Regex(
-            """(?<![\p{L}\p{N}_])(?:test\p{L}*|przetest\p{L}*|diagnostyk\p{L}*|diagnostic\p{L}*)(?![\p{L}\p{N}_])""",
+            """(?<![\p{L}\p{N}_])(?:przetestuj|przetestować|testuj|test|testować|diagnostyk\p{L}*|diagnostic(?:s)?)(?![\p{L}\p{N}_])""",
             RegexOption.IGNORE_CASE,
         ).containsMatchIn(prompt)
         val explicitTarget = Regex(
@@ -144,7 +153,6 @@ object HarsLabCore {
         ).containsMatchIn(prompt)
         return explicitAction && explicitTarget
     }
-
     /** Enforce diagnostic intent at the execution boundary, not only in the model prompt. */
     fun requireExplicitDiagnosticRequest(toolName: String, prompt: String) {
         if (toolName in DIAGNOSTIC_TOOLS && !diagnosticRequested(prompt)) {
