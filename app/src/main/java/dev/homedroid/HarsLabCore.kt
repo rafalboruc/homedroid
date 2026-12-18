@@ -127,6 +127,33 @@ object HarsLabCore {
     fun taskTools(tools: List<McpCore.Tool>, allowWrite: Boolean): List<McpCore.Tool> =
         tools.filter { allowWrite || !it.requiresWritePermission }
 
+    private val DIAGNOSTIC_TOOLS = setOf("run_diagnostic", "run_diagnostic_sequence")
+
+    /**
+     * A diagnostic needs an explicit test/diagnostic term and an explicit HARS target.
+     * Generic requests such as "check the status of ZASYP" remain passive observations.
+     */
+    fun diagnosticRequested(prompt: String): Boolean {
+        val explicitAction = Regex(
+            """(?<![\p{L}\p{N}_])(?:test\p{L}*|przetest\p{L}*|diagnostyk\p{L}*|diagnostic\p{L}*)(?![\p{L}\p{N}_])""",
+            RegexOption.IGNORE_CASE,
+        ).containsMatchIn(prompt)
+        val explicitTarget = Regex(
+            """(?<![\p{L}\p{N}_])(?:SORTOWNIK|ZASYP|FEDORA|ALL|wszystk\p{L}*|choink\p{L}*)(?![\p{L}\p{N}_])""",
+            RegexOption.IGNORE_CASE,
+        ).containsMatchIn(prompt)
+        return explicitAction && explicitTarget
+    }
+
+    /** Enforce diagnostic intent at the execution boundary, not only in the model prompt. */
+    fun requireExplicitDiagnosticRequest(toolName: String, prompt: String) {
+        if (toolName in DIAGNOSTIC_TOOLS && !diagnosticRequested(prompt)) {
+            throw McpCore.ToolError(
+                "Active HARS diagnostics require an explicit test or diagnostic request in the current message or task",
+            )
+        }
+    }
+
     /** Re-check the live permission immediately before a queued task forwards a tool call. */
     fun requireTaskToolPermission(tool: McpCore.Tool, allowWrite: Boolean) {
         if (tool.requiresWritePermission && !allowWrite) {

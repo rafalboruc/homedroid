@@ -206,10 +206,7 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
                 Regex("\\b$node\\b", RegexOption.IGNORE_CASE).containsMatchIn(prompt)
             }.toSet()
             val allowDiagnosticTools = mcp.agentWriteAllowed()
-            val diagnosticRequested = allowDiagnosticTools &&
-                Regex("(test|przetest|diagnostyk|sprawdź|sprawdz|uruchom|choink)",
-                    RegexOption.IGNORE_CASE).containsMatchIn(prompt) &&
-                (requiredNodes.isNotEmpty() || Regex("(FEDORA|wszystk|all|choink)", RegexOption.IGNORE_CASE).containsMatchIn(prompt))
+            val diagnosticRequested = allowDiagnosticTools && HarsLabCore.diagnosticRequested(prompt)
             val tools = HarsLabCore.taskTools(
                 fetchFedoraTools(host, prefs.getInt("port", HarsLabCore.DEFAULT_PORT), token, deviceId),
                 allowDiagnosticTools,
@@ -238,6 +235,7 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
                         .put("tool_choice", choice).put("stream", false).put("max_tokens", 700).put("temperature", 0.2))
                 },
                 execute = { tool, args ->
+                    HarsLabCore.requireExplicitDiagnosticRequest(tool.name, prompt)
                     val requested = args.optString("node").ifBlank { args.optString("participant") }.uppercase()
                     if (requiredNodes.isNotEmpty() && tool.name !in setOf("list_nodes", "get_diagnostic_catalog", "run_diagnostic_sequence") &&
                         requested != "ALL" && requested !in requiredNodes) {
@@ -466,9 +464,7 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
         val requiredNodes = if (harsEnabled) setOf("SORTOWNIK", "ZASYP").filter { node ->
             Regex("\\b$node\\b", RegexOption.IGNORE_CASE).containsMatchIn(message)
         }.toSet() else emptySet()
-        val diagnosticRequested = harsEnabled &&
-            Regex("(test|przetest|diagnostyk|sprawdź|sprawdz|uruchom|choink)", RegexOption.IGNORE_CASE).containsMatchIn(message) &&
-            (requiredNodes.isNotEmpty() || Regex("(FEDORA|wszystk|all|choink)", RegexOption.IGNORE_CASE).containsMatchIn(message))
+        val diagnosticRequested = harsEnabled && HarsLabCore.diagnosticRequested(message)
         // Questions about live HARS state must use the live Fedora catalogue, not a conversational guess.
         val requiresLiveHarsTool = harsEnabled && tools.any { !it.name.startsWith("android_") } &&
             Regex("(hars|node|sortownik|zasyp|status|stan|odczyt|pomiar|tof|can|wifi|sprawdź|sprawdz|test|diagnostyk|narzędzi|narzedzi)",
@@ -494,6 +490,7 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
                         }
                         mcp.runHarsAgentTool(tool, args, remote)
                     } else {
+                        HarsLabCore.requireExplicitDiagnosticRequest(tool.name, message)
                         val requested = args.optString("node").ifBlank { args.optString("participant") }.uppercase()
                         if (requiredNodes.isNotEmpty() &&
                             tool.name !in setOf("list_nodes", "get_diagnostic_catalog", "run_diagnostic_sequence") &&

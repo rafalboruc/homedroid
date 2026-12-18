@@ -41,6 +41,10 @@ object McpCore {
         return kept.any { it.startsWith('.') }
     }
 
+    /** Check both the caller-visible path and the resolved target (including symlink targets). */
+    fun hiddenPath(rootId: String, requestedRel: String, resolvedRel: String): Boolean =
+        hiddenPath(rootId, requestedRel) || hiddenPath(rootId, resolvedRel)
+
     /** [listing] (the file browser's JSON for a folder) without the entries [hiddenPath] covers. */
     fun filterListing(rootId: String, listing: String): String {
         if (rootId != "home") return listing
