@@ -222,18 +222,24 @@ class Mcp(
     }
 
     /** HARS AI receives namespaced Android tools, avoiding collisions with Fedora's catalogue. */
-    fun agentTools(): List<McpCore.Tool> = McpCore.tools(cfg.mcpAllowWrite).map { tool ->
-        McpCore.namespaceTool(tool, "android_").let { namespaced ->
-            McpCore.Tool(namespaced.name, "Android · ${tool.title}",
-                "Android system command. ${tool.description}", namespaced.schema,
-                write = namespaced.write, readOnlyHint = namespaced.readOnlyHint,
-                destructiveHint = namespaced.destructiveHint,
-                requiresWritePermission = namespaced.requiresWritePermission)
+    fun agentTools(): List<McpCore.Tool> {
+        if (harsAiBridge?.androidSystemToolsEnabled() != true) return emptyList()
+        return McpCore.tools(cfg.mcpAllowWrite).map { tool ->
+            McpCore.namespaceTool(tool, "android_").let { namespaced ->
+                McpCore.Tool(namespaced.name, "Android · ${tool.title}",
+                    "Android system command. ${tool.description}", namespaced.schema,
+                    write = namespaced.write, readOnlyHint = namespaced.readOnlyHint,
+                    destructiveHint = namespaced.destructiveHint,
+                    requiresWritePermission = namespaced.requiresWritePermission)
+            }
         }
     }
 
     /** Execute through the same validation, permission check and audit path as the MCP server. */
     fun runHarsAgentTool(tool: McpCore.Tool, args: JSONObject, client: String): String {
+        if (harsAiBridge?.androidSystemToolsEnabled() != true) {
+            throw McpCore.ToolError("Android system commands are disabled in HARS AI settings")
+        }
         if (!tool.name.startsWith("android_")) {
             throw McpCore.ToolError("Unknown Android system tool ${tool.name}")
         }
@@ -250,6 +256,9 @@ class Mcp(
 
     /** Android write actions use MCP's existing user-approval queue. */
     fun queueHarsAgentTool(tool: McpCore.Tool, args: JSONObject): String {
+        if (harsAiBridge?.androidSystemToolsEnabled() != true) {
+            throw McpCore.ToolError("Android system commands are disabled in HARS AI settings")
+        }
         if (!tool.name.startsWith("android_")) {
             throw McpCore.ToolError("Unknown Android system tool ${tool.name}")
         }
