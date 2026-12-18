@@ -307,6 +307,35 @@ class HarsLabCoreTest {
     }
 
 
+    @Test fun verifiesSignedFedoraToolResponsesAreBoundToRequest() {
+        val token = "0123456789abcdef0123456789abcdef"
+        val deviceId = "homedroid-a16-001"
+        val nonce = "0123456789abcdef"
+        val toolName = "hars.fedora.cpu.get"
+        val timestamp = System.currentTimeMillis() / 1000L
+        val payload = JSONObject().put("ok", true).put("result",
+            JSONObject().put("status", "OK").put("source", "FEDORA_PROCFS"))
+        val signature = HarsLabCore.androidAiToolSignature(
+            token, "TOOL_RESPONSE", timestamp, deviceId, nonce, toolName, payload)
+        val envelope = JSONObject().put("ok", true).put("timestamp", timestamp)
+            .put("device_id", deviceId).put("nonce", nonce).put("tool", toolName)
+            .put("payload", payload).put("signature", signature)
+        assertEquals("OK", HarsLabCore.verifyFedoraToolResponse(
+            token, deviceId, nonce, toolName, envelope).getJSONObject("result").getString("status"))
+
+        val wrongNonce = runCatching {
+            HarsLabCore.verifyFedoraToolResponse(token, deviceId, "fedcba9876543210", toolName, envelope)
+        }.exceptionOrNull()
+        assertTrue(wrongNonce is IllegalArgumentException)
+
+        val tampered = JSONObject(envelope.toString())
+        tampered.getJSONObject("payload").put("source", "ANDROID")
+        val invalidSignature = runCatching {
+            HarsLabCore.verifyFedoraToolResponse(token, deviceId, nonce, toolName, tampered)
+        }.exceptionOrNull()
+        assertTrue(invalidSignature is IllegalArgumentException)
+    }
+
     @Test fun acceptsNamespacedFedoraDiagnosticToolsAndRejectsOtherNamespaces() {
         val catalog = JSONObject().put("ok", true).put("execution_side", "FEDORA")
             .put("actuation_enabled", false).put("tools", JSONArray()
