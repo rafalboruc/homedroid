@@ -28,6 +28,50 @@ The target is a distributed development and operations environment, not simply a
 8. **Offline and partial operation are normal states.** The Hub represents unavailable nodes, stale data, failed sync, conflicts, and incomplete tests explicitly.
 9. **No single-copy assumption.** Android storage is a central working store, not the only backup. Important repositories and assets need independent backups.
 
+
+### 2.1 HARS Network Intelligence
+
+HARS Network Intelligence is the shared discovery and service-observability capability for HomeDroid/HARSdroid and the wider HARS ecosystem. It is a read-only monitoring layer by default, not a network configuration manager or an unrestricted port scanner.
+
+Its purpose is to distinguish the presence of a device on a network from the reachability of that device and the availability of individual services. An IP address or ARP entry alone must never be treated as proof that the device's application services are operational.
+
+#### Independent observation layers
+
+1. **Device Discovery** — discover network-visible devices and record observed IPv4/IPv6 addresses, MAC addresses where available, interface, subnet, discovery method, vendor hint, and observation time. IP-to-device associations are time-bound observations: addresses may change, MAC randomization may occur, and vendor identification is not authenticated identity.
+2. **Device Reachability** — determine whether a device responds through the available network mechanisms (for example ARP/neighbor state, ICMP where permitted, or a bounded TCP connection probe). Record the method and result; do not assume every device responds to ping.
+3. **Service Availability** — probe only configured or explicitly approved service endpoints, such as HTTP/HTTPS, SSH, IPP, MQTT, or HARS Gateway endpoints. Record protocol, endpoint, result, response/error class, latency, and observation time. A service failure must not automatically mark the whole device offline.
+
+#### State model and freshness
+
+Device state and service state are separate dimensions. The shared contract should preserve the existing freshness vocabulary — `ONLINE`, `OFFLINE`, `STALE`, `UNKNOWN`, and `UNAVAILABLE` — while retaining the underlying evidence and probe method. A service may be `UNAVAILABLE` while its host remains `ONLINE`; an old successful observation becomes `STALE`, not current availability. Absence of a response is not proof of power-off or sleep.
+
+The UI and APIs must expose last-seen/last-checked timestamps, observation source, interface/route, and confidence or evidence where relevant. Vendor/OUI matches and IP addresses are hints only. Cryptographic device identity and HARS NODE authentication remain separate from network discovery.
+
+#### Ownership and data flow
+
+- **HomeDroid / HARSdroid local adapter:** discovers devices on networks and interfaces actually available to Android under platform permissions; performs bounded, policy-controlled reachability and service checks; caches observations for local/offline use. Android limitations (background execution, permissions, Wi-Fi isolation, VPN/tethering, and restricted network APIs) must be reported rather than bypassed.
+- **Fedora / HARS-LAB central Machine Monitor:** remains the authoritative shared registry, aggregation, history, and API for enrolled HARS machines and ecosystem observations. HARSdroid is a client/local observer, not a competing second fleet registry.
+- **Fedora and other machine agents:** contribute their own interface and service observations with source identity and timestamps.
+- **HARS NODE:** reports its own authenticated identity, network status, capabilities, and local diagnostics; discovery alone never authorizes NODE operations.
+- **MCP / HARS AI:** receives typed, permission-checked read tools for device inventory, reachability, service status, and history. Network discovery does not grant AI permission to change network settings, scan arbitrary external ranges, or invoke discovered services.
+
+Observations from different machines must retain provenance and must not be merged as if they were measured from the same network vantage point. The contract should include observer identity, observed device identity (if authenticated), interface/network context, timestamp, method, and correlation ID.
+
+#### Operational and safety policy
+
+- Default to passive discovery and read-only checks on explicitly configured local networks.
+- Use bounded timeouts, concurrency, retry rates, and polling intervals; avoid aggressive full-port scans.
+- Service checks use a configured allowlist and safe protocol handshakes; do not submit credentials, print jobs, commands, or state-changing requests.
+- Respect network boundaries and Android platform permissions; no silent route, tethering, firewall, or adapter changes.
+- Require explicit authorization for active scans beyond the configured local subnet or for any state-changing interaction.
+- Report `UNKNOWN` when the available Android/network vantage point cannot establish a result; do not invent device or service states.
+
+#### Example: sleeping printer
+
+A printer may retain its IP/MAC neighbor entry and answer local discovery while its HTTP management interface is not yet available. HARSdroid should report the device as discovered/reachable (with the evidence and timestamp) and its HTTP service as unavailable or unknown. After the printer wakes and HTTP responds, only the HTTP service state changes. The device's identity and network presence are not recreated, and the earlier failure must not be misreported as the printer being offline.
+
+This capability is an architectural target; it must not be described as implemented until the relevant adapters, shared contract, UI, and tests exist.
+
 ## 3. HARS Hub storage and project workspace
 
 Proposed Android-owned layout (logical layout; final paths depend on Android storage permissions and implementation):
@@ -164,6 +208,7 @@ The HARS AI agent may orchestrate explicit typed tools:
 - **hars.build.*** — build scheduling, task status, safe cancellation, logs and artifact retrieval.
 - **hars.fedora.*** — Fedora host and Gateway-owned diagnostics/build-agent capabilities.
 - **hars.node.*** — physical NODE identity, capabilities, readings, diagnostics and approved device operations.
+- **hars.network.*** — read-only device inventory/discovery, reachability observations, configured service availability, and observation history; each result includes observer, interface/network context, method, freshness, timestamp, and evidence.
 
 Tool definitions declare owner, execution side, schema/version, side-effect class, permission, and audit requirements. Results report source, target, route, freshness, correlation ID and status.
 
@@ -188,6 +233,7 @@ The existing Fedora Gateway remains authoritative for its HARS tool catalogue an
 - Adopt HARSdroid as the working name for the long-term direction.
 - Map existing HomeDroid HARS AI, MCP, Fedora Gateway and HARS-LAB capabilities.
 - Document what is implemented, experimental, planned, and unavailable.
+- Define the shared Network Intelligence observation contract and map existing Android/Fedora discovery and monitoring capabilities; keep discovery, reachability, and per-service availability separate.
 - Keep HomeDroid and HARS-LAB as separate repositories and preserve current working product behavior.
 
 ### Phase 1 — Android HARS Hub storage
@@ -238,6 +284,7 @@ The direction is materially established only when:
 - HARS AI orchestrates the workflow through typed, permission-checked tools.
 - A hardware test runs only against a verified target identity and approved test profile.
 - Failures, unavailable nodes, stale data, skipped tests and incomplete workflows are reported honestly.
+- Network inventory distinguishes discovered devices, reachability evidence, and individual service availability; stale observations retain timestamps/provenance, and discovery never grants device-control authority.
 
 ## 10. Scope and non-goals
 
