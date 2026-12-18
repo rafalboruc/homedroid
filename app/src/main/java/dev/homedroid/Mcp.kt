@@ -223,25 +223,42 @@ class Mcp(
 
     /** HARS AI receives namespaced Android tools, avoiding collisions with Fedora's catalogue. */
     fun agentTools(): List<McpCore.Tool> = McpCore.tools(cfg.mcpAllowWrite).map { tool ->
-        McpCore.Tool("android_${tool.name}", "Android · ${tool.title}",
-            "Android system command. ${tool.description}", tool.schema, write = tool.write)
+        McpCore.namespaceTool(tool, "android_").let { namespaced ->
+            McpCore.Tool(namespaced.name, "Android · ${tool.title}",
+                "Android system command. ${tool.description}", namespaced.schema,
+                write = namespaced.write, readOnlyHint = namespaced.readOnlyHint,
+                destructiveHint = namespaced.destructiveHint,
+                requiresWritePermission = namespaced.requiresWritePermission)
+        }
     }
 
     /** Execute through the same validation, permission check and audit path as the MCP server. */
     fun runHarsAgentTool(tool: McpCore.Tool, args: JSONObject, client: String): String {
+        if (!tool.name.startsWith("android_")) {
+            throw McpCore.ToolError("Unknown Android system tool ${tool.name}")
+        }
         val name = tool.name.removePrefix("android_")
         val original = McpCore.TOOLS.firstOrNull { it.name == name }
             ?: throw McpCore.ToolError("Unknown Android system tool ${tool.name}")
-        if (original.write && !cfg.mcpAllowWrite) throw McpCore.ToolError("Android changes are disabled in MCP settings")
+        McpCore.validate(original.schema, args)?.let { throw McpCore.ToolError(it) }
+        McpCore.writePermissionError(original, cfg.mcpAllowWrite)?.let { reason ->
+            record(client, "hars-ai agent", original.name, args, reason)
+            throw McpCore.ToolError(reason)
+        }
         return runTool(original, args, client, "hars-ai agent")
     }
 
     /** Android write actions use MCP's existing user-approval queue. */
     fun queueHarsAgentTool(tool: McpCore.Tool, args: JSONObject): String {
+        if (!tool.name.startsWith("android_")) {
+            throw McpCore.ToolError("Unknown Android system tool ${tool.name}")
+        }
         val name = tool.name.removePrefix("android_")
         val original = McpCore.TOOLS.firstOrNull { it.name == name }
             ?: throw McpCore.ToolError("Unknown Android system tool ${tool.name}")
-        if (!original.write || !cfg.mcpAllowWrite) throw McpCore.ToolError("Android changes are not allowed")
+        if (!original.write) throw McpCore.ToolError("Android action does not require user approval")
+        McpCore.validate(original.schema, args)?.let { throw McpCore.ToolError(it) }
+        McpCore.writePermissionError(original, cfg.mcpAllowWrite)?.let { throw McpCore.ToolError(it) }
         return addPending(original, args)
     }
 
