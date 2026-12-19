@@ -116,11 +116,44 @@ object HarsLabCore {
 
     fun androidAiToolSignature(token: String, action: String, timestamp: Long, deviceId: String,
         nonce: String, toolName: String, arguments: JSONObject): String {
-        require(action in setOf("TOOL_CATALOG", "TOOL_CALL")) { "Unsupported HARS AI tool action" }
-        require(toolName.matches(Regex("[A-Za-z0-9_. -]{1,80}"))) { "Invalid HARS AI tool name" }
+        require(token.length in 32..256) { "HARS-LAB token must contain 32–256 characters" }
+        require(action in setOf("TOOL_CATALOG", "TOOL_CALL", "TOOL_RESPONSE")) { "Unsupported HARS AI tool action" }
+        require(deviceId.matches(Regex("[A-Za-z0-9._:-]{8,80}"))) { "Invalid Android AI device ID" }
+        require(nonce.matches(Regex("[A-Za-z0-9._:-]{16,80}"))) { "Invalid request nonce" }
+        require(toolName.matches(Regex("[A-Za-z0-9_.-]{1,128}"))) { "Invalid HARS AI tool name" }
         val canonicalArguments = canonicalJson(arguments)
-        require(canonicalArguments.length <= 8000) { "HARS AI tool arguments are too long" }
-        return androidAiTaskSignature(token, action, timestamp, deviceId, nonce, toolName, "CALL", canonicalArguments)
+        require(canonicalArguments.length <= MAX_RESPONSE_BYTES) { "HARS AI tool payload is too large" }
+        val responseHash = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(canonicalArguments.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
+        val canonical = listOf(action, timestamp.toString(), deviceId, nonce, toolName, "CALL", responseHash)
+            .joinToString("\n")
+        val mac = Mac.getInstance("HmacSHA256")
+        mac.init(SecretKeySpec(token.toByteArray(Charsets.UTF_8), "HmacSHA256"))
+        return mac.doFinal(canonical.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
+    }
+
+    /** Verify the Fedora-signed response envelope and return only its authenticated payload. */
+    fun verifyFedoraToolResponse(token: String, deviceId: String, nonce: String,
+        toolName: String, envelope: JSONObject): JSONObject {
+        require(envelope.optBoolean("ok")) { "Fedora tool response was not successful" }
+        val timestampValue = envelope.opt("timestamp")
+        require(timestampValue is Number && timestampValue !is Boolean) { "Fedora tool response timestamp is missing" }
+        val timestamp = (timestampValue as Number).toLong()
+        require(timestamp > 0 && kotlin.math.abs(System.currentTimeMillis() / 1000L - timestamp) <= 120L) {
+            "Fedora tool response timestamp is outside the accepted window"
+        }
+        require(envelope.optString("device_id") == deviceId) { "Fedora tool response device ID does not match" }
+        require(envelope.optString("nonce") == nonce) { "Fedora tool response nonce does not match" }
+        require(envelope.optString("tool") == toolName) { "Fedora tool response name does not match" }
+        val payload = envelope.optJSONObject("payload")
+            ?: throw IllegalArgumentException("Fedora tool response payload is missing")
+        val signature = envelope.optString("signature")
+        require(signature.matches(Regex("[0-9a-f]{64}"))) { "Fedora tool response signature is missing" }
+        val expected = androidAiToolSignature(token, "TOOL_RESPONSE", timestamp, deviceId, nonce, toolName, payload)
+        require(java.security.MessageDigest.isEqual(
+            expected.toByteArray(Charsets.US_ASCII), signature.toByteArray(Charsets.US_ASCII)
+        )) { "Fedora tool response signature verification failed" }
+        return payload
     }
 
     /** Hide Fedora tools that can generate diagnostic CAN/Wi-Fi traffic unless explicitly allowed. */
@@ -205,14 +238,14 @@ object HarsLabCore {
             val description = item.optString("description")
             val schema = item.optJSONObject("parameters")
             val sideEffects = item.optString("side_effects")
-            require(name.matches(Regex("[A-Za-z0-9_]{1,64}")) && names.add(name)) { "Fedora tool name is invalid or duplicated" }
+            require(name.matches(Regex("[A-Za-z0-9_.-]{1,128}")) && names.add(name)) { "Fedora tool name is invalid or duplicated" }
             require(description.isNotBlank() && schema != null && schema.optString("type") == "object") { "Fedora tool definition is incomplete: $name" }
             require(sideEffects in setOf("none", "diagnostic_network_traffic_only")) { "Fedora tool has unsupported side effects: $name" }
             // A diagnostic that generates network traffic is not read-only. Keep it in the
             // published catalogue, mark it as a write-class action, and let the MCP gateway
             // enforce the user's explicit allow-write setting before execution.
             val hasSideEffects = sideEffects != "none"
-            result.add(McpCore.Tool(name, name.replace('_', ' '), description, JSONObject(schema.toString()),
+            result.add(McpCore.Tool(name, name.replace('_', ' ').replace('.', ' ').replace('-', ' '), description, JSONObject(schema.toString()),
                 write = false, readOnlyHint = !hasSideEffects, destructiveHint = false,
                 requiresWritePermission = hasSideEffects))
         }
