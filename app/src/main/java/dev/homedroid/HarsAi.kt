@@ -223,7 +223,7 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
             }
             val messages = JSONArray()
                 .put(JSONObject().put("role", "system").put("content", AGENT_PROMPT +
-                    " You are answering a queued HARS task. The tool catalog and execution are owned by Fedora; use get_node_status/get_node_reading for observations. " +
+                    " You are answering a queued HARS task. The tool catalog and execution are owned by Fedora; use only exact tool names from the supplied catalog. For observations use hars.fedora.nodes.status.get or exactly one hars.fedora.nodes.reading.get call. " +
                     diagnosticPolicy + " " +
                     "When the task names SORTOWNIK or ZASYP, use that exact NODE name; never substitute another NODE. " +
                     "Make at most one observation tool call total per NODE in this task. Never retry a NODE with the same or another observation tool after a result or error; report unavailable instead. " +
@@ -439,7 +439,7 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
             append("Use only tools present in the supplied catalogue; never invent tool names or values. ")
             if (harsEnabled) append(
                 "HARS-LAB owns HARS tool names, schemas, validation and execution. There is no preloaded HARS snapshot; do not ask for a full status JSON. " +
-                "For one NODE use get_node_status or exactly one get_node_reading; for a test use run_diagnostic; for an ordered test suite use run_diagnostic_sequence. " +
+                "For one NODE use hars.fedora.nodes.status.get or exactly one hars.fedora.nodes.reading.get call. Use hars.fedora.diagnostics.run only when the user explicitly requests diagnostics. Invoke only exact tool names present in Fedora's current catalogue. " +
                 "Make at most one observation tool call total per NODE in this request. Never retry a NODE with the same or another observation tool after a result or error; report unavailable instead. " +
                 "Use the narrowest Fedora tool, do not invent values, and state clearly when a requested reading is unavailable. " +
                 "For diagnostics use only the explicitly requested diagnostic tool; never construct raw CAN/Wi-Fi frames or send HARS LINK commands directly. " +
@@ -718,7 +718,7 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
             "There is no preloaded HARS snapshot. Never ask the app to load a full status JSON. " +
             "For any question about current NODE state or telemetry, use the narrowest tool from the Fedora-provided catalogue. " +
             "Fedora owns every HARS tool name, schema, validation rule and execution; Android only discovers and calls those tools. " +
-            "For one NODE, use get_node_status or exactly one get_node_reading call; for a test use run_diagnostic; for an ordered test suite use run_diagnostic_sequence. " +
+            "For one NODE, use hars.fedora.nodes.status.get or exactly one hars.fedora.nodes.reading.get call. Use hars.fedora.diagnostics.run only when the user explicitly requests diagnostics. Invoke only exact tool names present in Fedora's current catalogue. " +
             "Do not invent values and state clearly when a requested sensor value is unavailable. Do not claim completion without returned Fedora results. " +
             "Relay PASS, FAIL, TIMEOUT, PARTIAL, BLOCKED or UNEXPECTED_ACK honestly. HALL, limit-switch and actuator tests may be unavailable; never claim physical movement or sensor verification unless the returned result proves it. " +
             "Never construct raw CAN/Wi-Fi frames or send HARS LINK commands directly from Android. " +
