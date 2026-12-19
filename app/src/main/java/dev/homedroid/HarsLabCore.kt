@@ -161,6 +161,13 @@ object HarsLabCore {
         tools.filter { allowWrite || !it.requiresWritePermission }
 
     private val DIAGNOSTIC_TOOLS = setOf("run_diagnostic", "run_diagnostic_sequence")
+    private val NODE_OBSERVATION_TOOLS = setOf(
+        "get_node_status", "get_node_reading",
+        "hars.fedora.nodes.status.get", "hars.fedora.nodes.reading.get",
+    )
+
+    /** Match both legacy local aliases and the namespaced names published by Fedora. */
+    fun isNodeObservationTool(toolName: String): Boolean = toolName in NODE_OBSERVATION_TOOLS
 
     /**
      * A diagnostic needs an explicit test/diagnostic term and an explicit HARS target.
@@ -211,7 +218,7 @@ object HarsLabCore {
         private val attemptedNodes = HashSet<String>()
 
         @Synchronized fun claim(toolName: String, node: String): Boolean {
-            if (toolName != "get_node_status" && toolName != "get_node_reading") return true
+            if (!isNodeObservationTool(toolName)) return true
             val normalized = node.trim().uppercase()
             val targets = when (normalized) {
                 "ALL" -> setOf("SORTOWNIK", "ZASYP")
