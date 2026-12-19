@@ -245,7 +245,6 @@ object HarsLabCore {
             // canonical Fedora namespace before publishing or signing subsequent calls.
             val name = when (suppliedName) {
                 "get_node_status" -> "hars.fedora.nodes.status.get"
-                "run_diagnostic" -> "hars.fedora.diagnostics.run"
                 else -> suppliedName
             }
             val description = item.optString("description")
