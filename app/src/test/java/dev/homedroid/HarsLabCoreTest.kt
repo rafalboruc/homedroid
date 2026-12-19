@@ -388,6 +388,23 @@ class HarsLabCoreTest {
     }
 
 
+
+    @Test fun toolSignaturesRejectInvalidTokenDeviceAndNonce() {
+        val arguments = JSONObject()
+        assertTrue(runCatching {
+            HarsLabCore.androidAiToolSignature("short", "TOOL_CALL", 1797440000L,
+                "homedroid-a16-001", "0123456789abcdef", "hars.fedora.cpu.get", arguments)
+        }.exceptionOrNull() is IllegalArgumentException)
+        assertTrue(runCatching {
+            HarsLabCore.androidAiToolSignature("0123456789abcdef0123456789abcdef", "TOOL_CALL", 1797440000L,
+                "bad id", "0123456789abcdef", "hars.fedora.cpu.get", arguments)
+        }.exceptionOrNull() is IllegalArgumentException)
+        assertTrue(runCatching {
+            HarsLabCore.androidAiToolSignature("0123456789abcdef0123456789abcdef", "TOOL_CALL", 1797440000L,
+                "homedroid-a16-001", "short", "hars.fedora.cpu.get", arguments)
+        }.exceptionOrNull() is IllegalArgumentException)
+    }
+
     @Test fun rejectsFedoraToolResponsesWithMismatchedToolOrStaleTimestamp() {
         val token = "0123456789abcdef0123456789abcdef"
         val deviceId = "homedroid-a16-001"
