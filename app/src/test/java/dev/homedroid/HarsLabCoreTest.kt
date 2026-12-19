@@ -240,6 +240,13 @@ class HarsLabCoreTest {
         }.exceptionOrNull() is IllegalArgumentException)
     }
 
+    @Test fun requiresExplicitIntentForNamespacedFedoraDiagnosticTool() {
+        assertTrue(runCatching {
+            HarsLabCore.requireExplicitDiagnosticRequest("hars.fedora.diagnostics.run", "status sortownik")
+        }.exceptionOrNull() is McpCore.ToolError)
+        HarsLabCore.requireExplicitDiagnosticRequest("hars.fedora.diagnostics.run", "test sortownik")
+    }
+
     @Test fun recognizesNamespacedFedoraNodeObservationToolsAndGuardsDuplicates() {
         assertTrue(HarsLabCore.isNodeObservationTool("hars.fedora.nodes.status.get"))
         assertTrue(HarsLabCore.isNodeObservationTool("hars.fedora.nodes.reading.get"))
