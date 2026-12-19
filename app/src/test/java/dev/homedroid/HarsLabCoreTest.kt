@@ -240,6 +240,19 @@ class HarsLabCoreTest {
         }.exceptionOrNull() is IllegalArgumentException)
     }
 
+    @Test fun recognizesNamespacedFedoraNodeObservationToolsAndGuardsDuplicates() {
+        assertTrue(HarsLabCore.isNodeObservationTool("hars.fedora.nodes.status.get"))
+        assertTrue(HarsLabCore.isNodeObservationTool("hars.fedora.nodes.reading.get"))
+        assertTrue(HarsLabCore.isNodeObservationTool("get_node_status"))
+        assertTrue(HarsLabCore.isNodeObservationTool("get_node_reading"))
+        assertFalse(HarsLabCore.isNodeObservationTool("hars.fedora.nodes.list"))
+
+        val guard = HarsLabCore.NodeObservationGuard()
+        assertTrue(guard.claim("hars.fedora.nodes.status.get", "SORTOWNIK"))
+        assertFalse(guard.claim("hars.fedora.nodes.reading.get", "SORTOWNIK"))
+        assertTrue(guard.claim("hars.fedora.nodes.status.get", "ZASYP"))
+    }
+
     @Test fun acceptsOnlyFedoraOwnedToolCatalogAndPreservesDiagnosticSideEffects() {
         val catalog = JSONObject().put("ok", true).put("execution_side", "FEDORA")
             .put("actuation_enabled", false).put("tools", JSONArray()
