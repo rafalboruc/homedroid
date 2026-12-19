@@ -207,6 +207,39 @@ class HarsLabCoreTest {
             "homedroid-a16-001", "0123456789abcdef", "get_node_reading", second))
     }
 
+    @Test fun verifiesSignedFedoraCatalogEnvelopeAndNamespacedToolNames() {
+        val token = "0123456789abcdef0123456789abcdef"
+        val deviceId = "homedroid-a16-001"
+        val nonce = "0123456789abcdef"
+        val timestamp = System.currentTimeMillis() / 1000L
+        val payload = JSONObject().put("ok", true).put("execution_side", "FEDORA")
+            .put("actuation_enabled", false).put("tools", JSONArray().put(JSONObject()
+                .put("name", "hars.fedora.nodes.status.get")
+                .put("description", "Read one NODE status.")
+                .put("side_effects", "none")
+                .put("parameters", JSONObject().put("type", "object")
+                    .put("properties", JSONObject()).put("additionalProperties", false))))
+        val signature = HarsLabCore.androidAiToolSignature(
+            token, "TOOL_RESPONSE", timestamp, deviceId, nonce, "CATALOG", payload)
+        val envelope = JSONObject().put("ok", true).put("timestamp", timestamp)
+            .put("device_id", deviceId).put("nonce", nonce).put("tool", "CATALOG")
+            .put("payload", payload).put("signature", signature)
+
+        val verified = HarsLabCore.verifyFedoraToolResponse(token, deviceId, nonce, "CATALOG", envelope)
+        assertEquals("FEDORA", verified.getString("execution_side"))
+        assertEquals("hars.fedora.nodes.status.get", HarsLabCore.parseToolCatalog(verified).single().name)
+
+        val tampered = JSONObject(envelope.toString())
+        tampered.getJSONObject("payload").put("execution_side", "ANDROID")
+        assertTrue(runCatching {
+            HarsLabCore.verifyFedoraToolResponse(token, deviceId, nonce, "CATALOG", tampered)
+        }.exceptionOrNull() is IllegalArgumentException)
+
+        assertTrue(runCatching {
+            HarsLabCore.verifyFedoraToolResponse(token, deviceId, "fedcba9876543210", "CATALOG", envelope)
+        }.exceptionOrNull() is IllegalArgumentException)
+    }
+
     @Test fun acceptsOnlyFedoraOwnedToolCatalogAndPreservesDiagnosticSideEffects() {
         val catalog = JSONObject().put("ok", true).put("execution_side", "FEDORA")
             .put("actuation_enabled", false).put("tools", JSONArray()
