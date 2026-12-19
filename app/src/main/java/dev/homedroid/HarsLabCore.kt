@@ -240,7 +240,14 @@ object HarsLabCore {
         val names = HashSet<String>()
         for (index in 0 until entries.length()) {
             val item = entries.optJSONObject(index) ?: throw IllegalArgumentException("Invalid Fedora tool entry")
-            val name = item.optString("name")
+            val suppliedName = item.optString("name")
+            // Older Fedora builds exposed these short aliases; normalize them to the
+            // canonical Fedora namespace before publishing or signing subsequent calls.
+            val name = when (suppliedName) {
+                "get_node_status" -> "hars.fedora.nodes.status.get"
+                "run_diagnostic" -> "hars.fedora.diagnostics.run"
+                else -> suppliedName
+            }
             val description = item.optString("description")
             val schema = item.optJSONObject("parameters")
             val sideEffects = item.optString("side_effects")
