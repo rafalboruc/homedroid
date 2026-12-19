@@ -117,7 +117,10 @@ object HarsLabCore {
 
     fun androidAiToolSignature(token: String, action: String, timestamp: Long, deviceId: String,
         nonce: String, toolName: String, arguments: JSONObject): String {
+        require(token.length in 32..256) { "HARS-LAB token must contain 32–256 characters" }
         require(action in setOf("TOOL_CATALOG", "TOOL_CALL", "TOOL_RESPONSE")) { "Unsupported HARS AI tool action" }
+        require(deviceId.matches(Regex("[A-Za-z0-9._:-]{8,80}"))) { "Invalid Android AI device ID" }
+        require(nonce.matches(Regex("[A-Za-z0-9._:-]{16,80}"))) { "Invalid Android AI tool nonce" }
         require(toolName.matches(Regex("[A-Za-z0-9_. -]{1,80}"))) { "Invalid HARS AI tool name" }
         val canonicalArguments = canonicalJson(arguments)
         require(canonicalArguments.length <= 8000) { "HARS AI tool arguments are too long" }
