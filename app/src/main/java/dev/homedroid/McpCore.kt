@@ -127,7 +127,7 @@ object McpCore {
     fun openAiTools(tools: List<Tool>) = JSONArray().apply {
         tools.forEach { t ->
             put(JSONObject().put("type", "function").put("function", JSONObject()
-                .put("name", t.name.replace('.', '_')).put("description", t.description + " Tool identifier: ${t.name}. Tool name words: ${t.name.replace('.', ' ')}; underscore means a space. Dots are namespace separators; the function-call alias uses underscores in place of dots. When calling a function, use the exact function name shown in this tool list." + (if (t.write) " Needs the user's approval." else "") + (if (t.requiresWritePermission) " Requires HomeDroid MCP Allow write permission." else ""))
+                .put("name", t.name.replace('.', '_')).put("description", t.description + " Tool identifier: ${t.name}. Tool name words: ${t.name.replace('_', ' ').replace('.', ' ')}; underscore means a space. Dots are namespace separators; the function-call alias uses underscores in place of dots. When calling a function, use the exact function name shown in this tool list." + (if (t.write) " Needs the user's approval." else "") + (if (t.requiresWritePermission) " Requires HomeDroid MCP Allow write permission." else ""))
                 .put("parameters", t.schema)))
         }
     }
