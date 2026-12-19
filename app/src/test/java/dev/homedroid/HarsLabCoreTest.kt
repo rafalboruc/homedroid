@@ -387,4 +387,33 @@ class HarsLabCoreTest {
         }.exceptionOrNull())
     }
 
+
+    @Test fun rejectsFedoraToolResponsesWithMismatchedToolOrStaleTimestamp() {
+        val token = "0123456789abcdef0123456789abcdef"
+        val deviceId = "homedroid-a16-001"
+        val nonce = "0123456789abcdef"
+        val toolName = "hars.fedora.cpu.get"
+        val payload = JSONObject().put("ok", true).put("result", JSONObject().put("status", "OK"))
+
+        val currentTimestamp = System.currentTimeMillis() / 1000L
+        val validSignature = HarsLabCore.androidAiToolSignature(
+            token, "TOOL_RESPONSE", currentTimestamp, deviceId, nonce, toolName, payload)
+        val wrongToolEnvelope = JSONObject().put("ok", true).put("timestamp", currentTimestamp)
+            .put("device_id", deviceId).put("nonce", nonce).put("tool", "hars.fedora.memory.get")
+            .put("payload", payload).put("signature", validSignature)
+        assertTrue(runCatching {
+            HarsLabCore.verifyFedoraToolResponse(token, deviceId, nonce, toolName, wrongToolEnvelope)
+        }.exceptionOrNull() is IllegalArgumentException)
+
+        val staleTimestamp = currentTimestamp - 300L
+        val staleSignature = HarsLabCore.androidAiToolSignature(
+            token, "TOOL_RESPONSE", staleTimestamp, deviceId, nonce, toolName, payload)
+        val staleEnvelope = JSONObject().put("ok", true).put("timestamp", staleTimestamp)
+            .put("device_id", deviceId).put("nonce", nonce).put("tool", toolName)
+            .put("payload", payload).put("signature", staleSignature)
+        assertTrue(runCatching {
+            HarsLabCore.verifyFedoraToolResponse(token, deviceId, nonce, toolName, staleEnvelope)
+        }.exceptionOrNull() is IllegalArgumentException)
+    }
+
 }
