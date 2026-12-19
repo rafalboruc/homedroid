@@ -268,15 +268,51 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
             status = "ERROR"
             answer = (e.message ?: e.javaClass.simpleName).take(500)
         }
-        val resultTimestamp = System.currentTimeMillis() / 1000L
-        val resultNonce = UUID.randomUUID().toString().replace("-", "")
-        val resultSignature = HarsLabCore.androidAiTaskSignature(token, "TASK_RESULT", resultTimestamp,
-            deviceId, resultNonce, taskId, status, answer)
-        postTaskJson(host, HarsLabCore.ANDROID_AI_TASK_RESULT_PATH,
-            JSONObject().put("timestamp", resultTimestamp).put("device_id", deviceId)
-                .put("nonce", resultNonce).put("task_id", taskId).put("status", status)
-                .put("response", answer).put("signature", resultSignature))
+        submitAndroidAiTaskResult(host, token, deviceId, taskId, status, answer)
         record("HARS-LAB", "android_ai_task_$status", status == "DONE", if (status == "ERROR") answer else null)
+    }
+
+    private class TaskHttpException(val statusCode: Int, message: String) : IOException(message)
+
+    /**
+     * Deliver a completed task reliably. Each retry gets a fresh timestamp, nonce and HMAC.
+     * Fedora accepts an identical result idempotently if the previous response was lost.
+     */
+    private fun submitAndroidAiTaskResult(
+        host: String, token: String, deviceId: String, taskId: String, status: String, answer: String,
+    ): JSONObject {
+        var lastError: Exception? = null
+        for (attempt in 1..3) {
+            val timestamp = System.currentTimeMillis() / 1000L
+            val nonce = UUID.randomUUID().toString().replace("-", "")
+            val signature = HarsLabCore.androidAiTaskSignature(
+                token, "TASK_RESULT", timestamp, deviceId, nonce, taskId, status, answer,
+            )
+            val body = JSONObject().put("timestamp", timestamp).put("device_id", deviceId)
+                .put("nonce", nonce).put("task_id", taskId).put("status", status)
+                .put("response", answer).put("signature", signature)
+            try {
+                val result = postTaskJson(host, HarsLabCore.ANDROID_AI_TASK_RESULT_PATH, body)
+                if (!result.optBoolean("ok")) throw IOException("MONITOR did not acknowledge the task result")
+                Jobs.line("HARS Android task $taskId result $status accepted by MONITOR (attempt $attempt/3)")
+                return result
+            } catch (e: TaskHttpException) {
+                lastError = e
+                Jobs.line("HARS Android task $taskId result delivery failed: ${e.message} (attempt $attempt/3)")
+                if (e.statusCode in 400..499 && e.statusCode !in setOf(408, 429)) throw e
+            } catch (e: Exception) {
+                lastError = e
+                Jobs.line("HARS Android task $taskId result delivery failed: ${e.message ?: e.javaClass.simpleName} (attempt $attempt/3)")
+            }
+            if (attempt < 3) {
+                try { Thread.sleep(1000L * attempt) }
+                catch (e: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                    throw IOException("Interrupted while retrying HARS Android task result delivery", e)
+                }
+            }
+        }
+        throw IOException("Could not deliver HARS Android task result after 3 attempts", lastError)
     }
 
     private fun postTaskJson(host: String, path: String, body: JSONObject): JSONObject {
@@ -285,7 +321,7 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
         val connection = (URL(endpoint).openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
             connectTimeout = 2500
-            readTimeout = 3500
+            readTimeout = 15_000
             instanceFollowRedirects = false
             doOutput = true
             setRequestProperty("Content-Type", "application/json; charset=utf-8")
@@ -298,7 +334,12 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
             val stream = if (status in 200..299) connection.inputStream else connection.errorStream
             val response = stream?.use { it.readBytes() } ?: ByteArray(0)
             if (response.size > 24 * 1024) throw IOException("HARS-LAB task response is too large")
-            if (status !in 200..299) throw IOException("MONITOR task API HTTP $status")
+            if (status !in 200..299) {
+                val bodyText = response.toString(Charsets.UTF_8)
+                val detail = try { JSONObject(bodyText).optString("error") } catch (_: Exception) { bodyText }
+                throw TaskHttpException(status, "MONITOR task API HTTP $status" +
+                    if (detail.isBlank()) "" else ": ${detail.take(300)}")
+            }
             return JSONObject(response.toString(Charsets.UTF_8))
         } finally { connection.disconnect() }
     }
