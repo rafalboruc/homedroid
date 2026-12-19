@@ -261,7 +261,7 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
                     // The setting can change after the catalogue is fetched; enforce it again at execution time.
                     HarsLabCore.requireTaskToolPermission(tool, mcp.agentWriteAllowed())
                     val result = callFedoraTool(host, prefs.getInt("port", HarsLabCore.DEFAULT_PORT), token, deviceId, tool, args, "ANDROID_AI_TASK")
-                    if (tool.name in setOf("get_node_status", "get_node_reading")) successfulNodeReads.add(requested)
+                    if (HarsLabCore.isNodeObservationTool(tool.name)) successfulNodeReads.add(requested)
                     if (tool.name == "run_diagnostic") {
                         if (requested == "ALL") successfulNodeReads.addAll(requiredNodes) else successfulNodeReads.add(requested)
                     }
