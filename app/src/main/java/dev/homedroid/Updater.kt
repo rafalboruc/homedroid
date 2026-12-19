@@ -27,7 +27,8 @@ import java.net.URL
  * Android 12 and later once Homedroid itself installed the version being replaced.
  */
 object Updater {
-    private const val REPO = "sudiptacmd/homedroid"
+    // Updates are published only by our maintained repository; never fall back to upstream releases.
+    private const val REPO = "rafalboruc/homedroid"
     private const val CHANNEL = "updates"
     private const val NOTIFICATION_ID = 2
     private const val CHECK_EVERY_MS = 6 * 3600_000L
