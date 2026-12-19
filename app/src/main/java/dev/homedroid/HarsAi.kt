@@ -158,7 +158,7 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
         val connection = (URL(endpoint).openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
             connectTimeout = 2500
-            readTimeout = 15_000
+            readTimeout = 3500
             instanceFollowRedirects = false
             doOutput = true
             setRequestProperty("Content-Type", "application/json; charset=utf-8")
@@ -321,7 +321,7 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
         val connection = (URL(endpoint).openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
             connectTimeout = 2500
-            readTimeout = 3500
+            readTimeout = 15_000
             instanceFollowRedirects = false
             doOutput = true
             setRequestProperty("Content-Type", "application/json; charset=utf-8")
