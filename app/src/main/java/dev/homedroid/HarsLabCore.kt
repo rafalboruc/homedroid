@@ -160,7 +160,9 @@ object HarsLabCore {
     fun taskTools(tools: List<McpCore.Tool>, allowWrite: Boolean): List<McpCore.Tool> =
         tools.filter { allowWrite || !it.requiresWritePermission }
 
-    private val DIAGNOSTIC_TOOLS = setOf("run_diagnostic", "run_diagnostic_sequence")
+    private val DIAGNOSTIC_TOOLS = setOf(
+        "run_diagnostic", "run_diagnostic_sequence", "hars.fedora.diagnostics.run",
+    )
     private val NODE_OBSERVATION_TOOLS = setOf(
         "get_node_status", "get_node_reading",
         "hars.fedora.nodes.status.get", "hars.fedora.nodes.reading.get",
