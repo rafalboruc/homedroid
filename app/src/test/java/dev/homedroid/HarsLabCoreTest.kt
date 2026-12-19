@@ -217,7 +217,7 @@ class HarsLabCoreTest {
                     .put("side_effects", "diagnostic_network_traffic_only").put("parameters", JSONObject()
                         .put("type", "object").put("properties", JSONObject()).put("additionalProperties", false))))
         val tools = HarsLabCore.parseToolCatalog(catalog)
-        assertEquals(listOf("get_node_status", "run_diagnostic"), tools.map { it.name })
+        assertEquals(listOf("hars.fedora.nodes.status.get", "run_diagnostic"), tools.map { it.name })
         assertTrue(tools[0].json().getJSONObject("annotations").getBoolean("readOnlyHint"))
         assertFalse(tools[1].json().getJSONObject("annotations").getBoolean("readOnlyHint"))
         assertFalse("diagnostics are not destructive write operations", tools[1].write)
@@ -237,17 +237,17 @@ class HarsLabCoreTest {
 
     @Test fun nodeObservationGuardAllowsOnlyOneStatusOrReadingCallPerNode() {
         val guard = HarsLabCore.NodeObservationGuard()
-        assertTrue(guard.claim("get_node_status", "SORTOWNIK"))
-        assertFalse(guard.claim("get_node_reading", "sortownik"))
-        assertTrue(guard.claim("get_node_reading", "ZASYP"))
-        assertFalse(guard.claim("get_node_status", " ZASYP "))
+        assertTrue(guard.claim("hars.fedora.nodes.status.get", "SORTOWNIK"))
+        assertFalse(guard.claim("hars.fedora.nodes.reading.get", "sortownik"))
+        assertTrue(guard.claim("hars.fedora.nodes.reading.get", "ZASYP"))
+        assertFalse(guard.claim("hars.fedora.nodes.status.get", " ZASYP "))
         assertTrue("diagnostics are governed by their own explicit permission", guard.claim("run_diagnostic", "SORTOWNIK"))
-        assertFalse("observation calls must identify a NODE", guard.claim("get_node_status", ""))
+        assertFalse("observation calls must identify a NODE", guard.claim("hars.fedora.nodes.status.get", ""))
 
         val aggregate = HarsLabCore.NodeObservationGuard()
-        assertTrue(aggregate.claim("get_node_status", "ALL"))
-        assertFalse("ALL consumes the single-read allowance for SORTOWNIK", aggregate.claim("get_node_reading", "SORTOWNIK"))
-        assertFalse("ALL consumes the single-read allowance for ZASYP", aggregate.claim("get_node_status", "ZASYP"))
+        assertTrue(aggregate.claim("hars.fedora.nodes.status.get", "ALL"))
+        assertFalse("ALL consumes the single-read allowance for SORTOWNIK", aggregate.claim("hars.fedora.nodes.reading.get", "SORTOWNIK"))
+        assertFalse("ALL consumes the single-read allowance for ZASYP", aggregate.claim("hars.fedora.nodes.status.get", "ZASYP"))
     }
 
     @Test fun diagnosticsRequireExplicitTestOrDiagnosticIntentAndTarget() {
@@ -268,7 +268,7 @@ class HarsLabCoreTest {
 
     @Test fun diagnosticExecutionGateRejectsImplicitRequestsButLeavesObservationsAlone() {
         assertNull(runCatching {
-            HarsLabCore.requireExplicitDiagnosticRequest("get_node_status", "Sprawdź status ZASYP")
+            HarsLabCore.requireExplicitDiagnosticRequest("hars.fedora.nodes.status.get", "Sprawdź status ZASYP")
         }.exceptionOrNull())
 
         val implicit = runCatching {
@@ -289,21 +289,148 @@ class HarsLabCoreTest {
     )
 
     @Test fun queuedTaskCatalogueHidesDiagnosticToolsWithoutAllowChanges() {
-        val observer = taskTool("get_node_status", false)
+        val observer = taskTool("hars.fedora.nodes.status.get", false)
         val diagnostic = taskTool("run_diagnostic", true)
-        assertEquals(listOf("get_node_status"), HarsLabCore.taskTools(listOf(observer, diagnostic), false).map { it.name })
-        assertEquals(listOf("get_node_status", "run_diagnostic"),
-            HarsLabCore.taskTools(listOf(observer, diagnostic), true).map { it.name })
+        val hostSuite = taskTool("hars.fedora.diagnostics.run", false)
+        assertEquals(listOf("hars.fedora.nodes.status.get", "hars.fedora.diagnostics.run"),
+            HarsLabCore.taskTools(listOf(observer, diagnostic, hostSuite), false).map { it.name })
+        assertEquals(listOf("hars.fedora.nodes.status.get", "run_diagnostic", "hars.fedora.diagnostics.run"),
+            HarsLabCore.taskTools(listOf(observer, diagnostic, hostSuite), true).map { it.name })
     }
 
     @Test fun queuedTaskRechecksAllowChangesImmediatelyBeforeExecution() {
-        val observer = taskTool("get_node_status", false)
+        val observer = taskTool("hars.fedora.nodes.status.get", false)
         val diagnostic = taskTool("run_diagnostic_sequence", true)
         assertNull(runCatching { HarsLabCore.requireTaskToolPermission(observer, false) }.exceptionOrNull())
         assertNull(runCatching { HarsLabCore.requireTaskToolPermission(diagnostic, true) }.exceptionOrNull())
         val denied = runCatching { HarsLabCore.requireTaskToolPermission(diagnostic, false) }.exceptionOrNull()
         assertTrue(denied is McpCore.ToolError)
         assertEquals("Diagnostic network traffic is disabled in MCP settings", denied?.message)
+    }
+
+
+    @Test fun verifiesSignedFedoraToolResponsesAreBoundToRequest() {
+        val token = "0123456789abcdef0123456789abcdef"
+        val deviceId = "homedroid-a16-001"
+        val nonce = "0123456789abcdef"
+        val toolName = "hars.fedora.cpu.get"
+        val timestamp = System.currentTimeMillis() / 1000L
+        val payload = JSONObject().put("ok", true).put("result",
+            JSONObject().put("status", "OK").put("source", "FEDORA_PROCFS"))
+        val signature = HarsLabCore.androidAiToolSignature(
+            token, "TOOL_RESPONSE", timestamp, deviceId, nonce, toolName, payload)
+        val envelope = JSONObject().put("ok", true).put("timestamp", timestamp)
+            .put("device_id", deviceId).put("nonce", nonce).put("tool", toolName)
+            .put("payload", payload).put("signature", signature)
+        assertEquals("OK", HarsLabCore.verifyFedoraToolResponse(
+            token, deviceId, nonce, toolName, envelope).getJSONObject("result").getString("status"))
+
+        val wrongNonce = runCatching {
+            HarsLabCore.verifyFedoraToolResponse(token, deviceId, "fedcba9876543210", toolName, envelope)
+        }.exceptionOrNull()
+        assertTrue(wrongNonce is IllegalArgumentException)
+
+        val tampered = JSONObject(envelope.toString())
+        tampered.getJSONObject("payload").put("source", "ANDROID")
+        val invalidSignature = runCatching {
+            HarsLabCore.verifyFedoraToolResponse(token, deviceId, nonce, toolName, tampered)
+        }.exceptionOrNull()
+        assertTrue(invalidSignature is IllegalArgumentException)
+    }
+
+    @Test fun acceptsNamespacedFedoraDiagnosticToolsAndRejectsOtherNamespaces() {
+        val catalog = JSONObject().put("ok", true).put("execution_side", "FEDORA")
+            .put("actuation_enabled", false).put("tools", JSONArray()
+                .put(JSONObject().put("name", "hars.fedora.cpu.get").put("description", "Read CPU.")
+                    .put("side_effects", "none").put("parameters", JSONObject()
+                        .put("type", "object").put("properties", JSONObject()).put("additionalProperties", false)))
+                .put(JSONObject().put("name", "hars.fedora.diagnostics.run").put("description", "Run read-only checks.")
+                    .put("side_effects", "none").put("parameters", JSONObject()
+                        .put("type", "object").put("properties", JSONObject()).put("additionalProperties", false)))
+                .put(JSONObject().put("name", "hars.fedora.nodes.status.get").put("description", "Read NODE monitor status.")
+                    .put("side_effects", "none").put("parameters", JSONObject()
+                        .put("type", "object").put("properties", JSONObject().put("node", JSONObject().put("type", "string")))
+                        .put("required", JSONArray().put("node")).put("additionalProperties", false)))
+                .put(JSONObject().put("name", "hars.fedora.nodes.reading.get").put("description", "Read NODE monitor value.")
+                    .put("side_effects", "none").put("parameters", JSONObject()
+                        .put("type", "object").put("properties", JSONObject()
+                            .put("node", JSONObject().put("type", "string"))
+                            .put("reading", JSONObject().put("type", "string")))
+                        .put("required", JSONArray().put("node").put("reading")).put("additionalProperties", false))))
+        assertEquals(listOf("hars.fedora.cpu.get", "hars.fedora.diagnostics.run",
+            "hars.fedora.nodes.status.get", "hars.fedora.nodes.reading.get"),
+            HarsLabCore.parseToolCatalog(catalog).map { it.name })
+
+        catalog.getJSONArray("tools").put(JSONObject().put("name", "hars.node.command.run")
+            .put("description", "Not Fedora-owned.").put("side_effects", "none")
+            .put("parameters", JSONObject().put("type", "object").put("properties", JSONObject())))
+        assertTrue(runCatching { HarsLabCore.parseToolCatalog(catalog) }
+            .exceptionOrNull() is IllegalArgumentException)
+    }
+
+    @Test fun onlyExplicitFedoraDiagnosticIntentEnablesTheHostSuite() {
+        assertTrue(HarsLabCore.fedoraDiagnosticsRequested("Uruchom pełną diagnostykę FEDORA"))
+        assertTrue(HarsLabCore.fedoraDiagnosticsRequested("Run diagnostics on Fedora"))
+        assertFalse(HarsLabCore.fedoraDiagnosticsRequested("Przetestuj ZASYP"))
+        assertFalse(HarsLabCore.fedoraDiagnosticsRequested("Pokaż CPU FEDORA"))
+        assertFalse(HarsLabCore.fedoraDiagnosticsRequested("Nie uruchamiaj diagnostyki FEDORA"))
+    }
+
+    @Test fun fullFedoraDiagnosticsRequireAnExplicitFedoraDiagnosticRequest() {
+        assertTrue(HarsLabCore.diagnosticRequested("Uruchom pełną diagnostykę FEDORA"))
+        assertFalse(HarsLabCore.diagnosticRequested("Pokaż CPU FEDORA"))
+        assertTrue(runCatching {
+            HarsLabCore.requireExplicitDiagnosticRequest("hars.fedora.diagnostics.run", "Pokaż CPU FEDORA")
+        }.exceptionOrNull() is McpCore.ToolError)
+        assertNull(runCatching {
+            HarsLabCore.requireExplicitDiagnosticRequest("hars.fedora.cpu.get", "Pokaż CPU FEDORA")
+        }.exceptionOrNull())
+    }
+
+
+
+    @Test fun toolSignaturesRejectInvalidTokenDeviceAndNonce() {
+        val arguments = JSONObject()
+        assertTrue(runCatching {
+            HarsLabCore.androidAiToolSignature("short", "TOOL_CALL", 1797440000L,
+                "homedroid-a16-001", "0123456789abcdef", "hars.fedora.cpu.get", arguments)
+        }.exceptionOrNull() is IllegalArgumentException)
+        assertTrue(runCatching {
+            HarsLabCore.androidAiToolSignature("0123456789abcdef0123456789abcdef", "TOOL_CALL", 1797440000L,
+                "bad id", "0123456789abcdef", "hars.fedora.cpu.get", arguments)
+        }.exceptionOrNull() is IllegalArgumentException)
+        assertTrue(runCatching {
+            HarsLabCore.androidAiToolSignature("0123456789abcdef0123456789abcdef", "TOOL_CALL", 1797440000L,
+                "homedroid-a16-001", "short", "hars.fedora.cpu.get", arguments)
+        }.exceptionOrNull() is IllegalArgumentException)
+    }
+
+    @Test fun rejectsFedoraToolResponsesWithMismatchedToolOrStaleTimestamp() {
+        val token = "0123456789abcdef0123456789abcdef"
+        val deviceId = "homedroid-a16-001"
+        val nonce = "0123456789abcdef"
+        val toolName = "hars.fedora.cpu.get"
+        val payload = JSONObject().put("ok", true).put("result", JSONObject().put("status", "OK"))
+
+        val currentTimestamp = System.currentTimeMillis() / 1000L
+        val validSignature = HarsLabCore.androidAiToolSignature(
+            token, "TOOL_RESPONSE", currentTimestamp, deviceId, nonce, toolName, payload)
+        val wrongToolEnvelope = JSONObject().put("ok", true).put("timestamp", currentTimestamp)
+            .put("device_id", deviceId).put("nonce", nonce).put("tool", "hars.fedora.memory.get")
+            .put("payload", payload).put("signature", validSignature)
+        assertTrue(runCatching {
+            HarsLabCore.verifyFedoraToolResponse(token, deviceId, nonce, toolName, wrongToolEnvelope)
+        }.exceptionOrNull() is IllegalArgumentException)
+
+        val staleTimestamp = currentTimestamp - 300L
+        val staleSignature = HarsLabCore.androidAiToolSignature(
+            token, "TOOL_RESPONSE", staleTimestamp, deviceId, nonce, toolName, payload)
+        val staleEnvelope = JSONObject().put("ok", true).put("timestamp", staleTimestamp)
+            .put("device_id", deviceId).put("nonce", nonce).put("tool", toolName)
+            .put("payload", payload).put("signature", staleSignature)
+        assertTrue(runCatching {
+            HarsLabCore.verifyFedoraToolResponse(token, deviceId, nonce, toolName, staleEnvelope)
+        }.exceptionOrNull() is IllegalArgumentException)
     }
 
 }

@@ -1,6 +1,7 @@
 package dev.homedroid
 
 import org.json.JSONObject
+import java.security.MessageDigest
 import java.net.Inet6Address
 import java.net.InetAddress
 import javax.crypto.Mac
@@ -116,18 +117,50 @@ object HarsLabCore {
 
     fun androidAiToolSignature(token: String, action: String, timestamp: Long, deviceId: String,
         nonce: String, toolName: String, arguments: JSONObject): String {
-        require(action in setOf("TOOL_CATALOG", "TOOL_CALL")) { "Unsupported HARS AI tool action" }
+        require(token.length in 32..256) { "HARS-LAB token must contain 32–256 characters" }
+        require(action in setOf("TOOL_CATALOG", "TOOL_CALL", "TOOL_RESPONSE")) { "Unsupported HARS AI tool action" }
+        require(deviceId.matches(Regex("[A-Za-z0-9._:-]{8,80}"))) { "Invalid Android AI device ID" }
+        require(nonce.matches(Regex("[A-Za-z0-9._:-]{16,80}"))) { "Invalid Android AI tool nonce" }
         require(toolName.matches(Regex("[A-Za-z0-9_. -]{1,80}"))) { "Invalid HARS AI tool name" }
         val canonicalArguments = canonicalJson(arguments)
         require(canonicalArguments.length <= 8000) { "HARS AI tool arguments are too long" }
-        return androidAiTaskSignature(token, action, timestamp, deviceId, nonce, toolName, "CALL", canonicalArguments)
+        val responseHash = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(canonicalArguments.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
+        val canonical = listOf(action, timestamp.toString(), deviceId, nonce, toolName, "CALL", responseHash)
+            .joinToString("\n")
+        val mac = Mac.getInstance("HmacSHA256")
+        mac.init(SecretKeySpec(token.toByteArray(Charsets.UTF_8), "HmacSHA256"))
+        return mac.doFinal(canonical.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
+    }
+
+    /** Verify Fedora's response envelope and bind it to this request's device, nonce and tool. */
+    fun verifyFedoraToolResponse(token: String, deviceId: String, nonce: String,
+        toolName: String, envelope: JSONObject): JSONObject {
+        require(envelope.optBoolean("ok")) { "Fedora returned an unsuccessful tool response" }
+        val timestamp = envelope.optLong("timestamp", -1L)
+        require(timestamp > 0L && kotlin.math.abs(System.currentTimeMillis() / 1000L - timestamp) <= 120L) {
+            "Fedora tool response timestamp is outside the accepted window"
+        }
+        require(envelope.optString("device_id") == deviceId &&
+            envelope.optString("nonce") == nonce && envelope.optString("tool") == toolName) {
+            "Fedora tool response does not match the request"
+        }
+        val payload = envelope.optJSONObject("payload")
+            ?: throw IllegalArgumentException("Fedora tool response payload is missing")
+        val supplied = envelope.optString("signature")
+        require(supplied.matches(Regex("[0-9a-f]{64}"))) { "Fedora tool response signature is invalid" }
+        val expected = androidAiToolSignature(token, "TOOL_RESPONSE", timestamp, deviceId, nonce, toolName, payload)
+        require(MessageDigest.isEqual(expected.toByteArray(Charsets.US_ASCII), supplied.toByteArray(Charsets.US_ASCII))) {
+            "Fedora tool response signature verification failed"
+        }
+        return payload
     }
 
     /** Hide Fedora tools that can generate diagnostic CAN/Wi-Fi traffic unless explicitly allowed. */
     fun taskTools(tools: List<McpCore.Tool>, allowWrite: Boolean): List<McpCore.Tool> =
         tools.filter { allowWrite || !it.requiresWritePermission }
 
-    private val DIAGNOSTIC_TOOLS = setOf("run_diagnostic", "run_diagnostic_sequence")
+    private val DIAGNOSTIC_TOOLS = setOf("run_diagnostic", "run_diagnostic_sequence", "hars.fedora.diagnostics.run")
 
     /**
      * A diagnostic needs an explicit test/diagnostic term and an explicit HARS target.
@@ -154,12 +187,18 @@ object HarsLabCore {
         return explicitAction && explicitTarget
     }
     /** Enforce diagnostic intent at the execution boundary, not only in the model prompt. */
+    fun fedoraDiagnosticsRequested(prompt: String): Boolean =
+        diagnosticRequested(prompt) && Regex("\\bFEDORA\\b", RegexOption.IGNORE_CASE).containsMatchIn(prompt)
+
     fun requireExplicitDiagnosticRequest(toolName: String, prompt: String) {
-        if (toolName in DIAGNOSTIC_TOOLS && !diagnosticRequested(prompt)) {
-            throw McpCore.ToolError(
-                "Active HARS diagnostics require an explicit test or diagnostic request in the current message or task",
-            )
+        val allowed = when (toolName) {
+            "hars.fedora.diagnostics.run" -> fedoraDiagnosticsRequested(prompt)
+            in DIAGNOSTIC_TOOLS -> diagnosticRequested(prompt)
+            else -> true
         }
+        if (!allowed) throw McpCore.ToolError(
+            "Active NODE diagnostics require explicit test intent; full Fedora diagnostics require an explicit FEDORA diagnostic request",
+        )
     }
 
     /** Re-check the live permission immediately before a queued task forwards a tool call. */
@@ -178,7 +217,7 @@ object HarsLabCore {
         private val attemptedNodes = HashSet<String>()
 
         @Synchronized fun claim(toolName: String, node: String): Boolean {
-            if (toolName != "get_node_status" && toolName != "get_node_reading") return true
+            if (toolName != "hars.fedora.nodes.status.get" && toolName != "hars.fedora.nodes.reading.get") return true
             val normalized = node.trim().uppercase()
             val targets = when (normalized) {
                 "ALL" -> setOf("SORTOWNIK", "ZASYP")
@@ -201,11 +240,17 @@ object HarsLabCore {
         val names = HashSet<String>()
         for (index in 0 until entries.length()) {
             val item = entries.optJSONObject(index) ?: throw IllegalArgumentException("Invalid Fedora tool entry")
-            val name = item.optString("name")
+            val suppliedName = item.optString("name")
+            // Older Fedora builds exposed these short aliases; normalize them to the
+            // canonical Fedora namespace before publishing or signing subsequent calls.
+            val name = when (suppliedName) {
+                "get_node_status" -> "hars.fedora.nodes.status.get"
+                else -> suppliedName
+            }
             val description = item.optString("description")
             val schema = item.optJSONObject("parameters")
             val sideEffects = item.optString("side_effects")
-            require(name.matches(Regex("[A-Za-z0-9_]{1,64}")) && names.add(name)) { "Fedora tool name is invalid or duplicated" }
+            require((name.matches(Regex("[A-Za-z0-9_]{1,64}")) || name.matches(Regex("hars\\.fedora\\.[a-z][a-z0-9_]*(?:\\.[a-z][a-z0-9_]*){0,2}"))) && names.add(name)) { "Fedora tool name is invalid or duplicated" }
             require(description.isNotBlank() && schema != null && schema.optString("type") == "object") { "Fedora tool definition is incomplete: $name" }
             require(sideEffects in setOf("none", "diagnostic_network_traffic_only")) { "Fedora tool has unsupported side effects: $name" }
             // A diagnostic that generates network traffic is not read-only. Keep it in the
