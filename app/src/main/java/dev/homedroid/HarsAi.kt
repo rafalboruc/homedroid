@@ -33,6 +33,7 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
     @Volatile private var nsdManager: NsdManager? = null
     @Volatile private var discoveryListener: NsdManager.DiscoveryListener? = null
     @Volatile private var resolvedDiscoveryHost: String? = null
+    @Volatile private var discoveryEnabled = false
 
     @Synchronized fun start() {
         startDiscovery()
@@ -81,6 +82,7 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
 
     /** Discover the session-scoped Fedora HARS service without a fixed LAN address. */
     @Synchronized private fun startDiscovery() {
+        discoveryEnabled = true
         if (discoveryListener != null) return
         val manager = (ctx.getSystemService(Context.NSD_SERVICE) as? NsdManager) ?: return
         nsdManager = manager
@@ -145,7 +147,7 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
                 Jobs.line("HARS discovery: start failed ($errorCode)")
                 Thread({
                     try { Thread.sleep(5_000L) } catch (_: InterruptedException) { return@Thread }
-                    startDiscovery()
+                    if (discoveryEnabled) startDiscovery()
                 }, "hars-discovery-retry").apply { isDaemon = true; start() }
             }
             override fun onStopDiscoveryFailed(serviceType: String, errorCode: Int) {
@@ -163,7 +165,8 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
     }
 
     @Synchronized private fun stopDiscovery() {
-        val listener = discoveryListener ?: return
+        discoveryEnabled = false
+        val listener = discoveryListener ?: run { nsdManager = null; resolvedDiscoveryHost = null; return }
         discoveryListener = null
         runCatching { nsdManager?.stopServiceDiscovery(listener) }
         nsdManager = null
