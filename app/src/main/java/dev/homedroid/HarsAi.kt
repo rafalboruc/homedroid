@@ -1,6 +1,7 @@
 package dev.homedroid
 
 import android.content.Context
+import android.net.Network
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
 import org.json.JSONArray
@@ -40,9 +41,11 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
     @Volatile private var discoveryListener: NsdManager.DiscoveryListener? = null
     @Volatile private var resolvedDiscoveryHost: String? = null
     @Volatile private var discoveryEnabled = false
+    @Volatile private var udpDiscovery: HarsUdpDiscovery? = null
 
     @Synchronized fun start() {
         startDiscovery()
+        startUdpDiscovery()
         if (heartbeatThread?.isAlive != true) {
             heartbeatThread = Thread({
                 while (!Thread.currentThread().isInterrupted) {
@@ -88,6 +91,8 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
 
     @Synchronized fun stop() {
         stopDiscovery()
+        udpDiscovery?.stop()
+        udpDiscovery = null
         heartbeatThread?.interrupt()
         heartbeatThread = null
         taskThread?.interrupt()
@@ -189,6 +194,32 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
         resolvedDiscoveryHost = null
     }
 
+    /** HDS1 supplements DNS-SD when multicast is filtered by a Wi-Fi repeater. */
+    @Synchronized private fun startUdpDiscovery() {
+        if (udpDiscovery != null) return
+        udpDiscovery = HarsUdpDiscovery(ctx) { network, host, port ->
+            Thread({
+                try {
+                    val token = secrets.get("android_ai_token").orEmpty()
+                    if (token.length !in 32..256) {
+                        prefs.edit().putString("discovery_state", "TOKEN_REQUIRED").apply()
+                        return@Thread
+                    }
+                    // HDS1 is only a locator. Persist this route only after both authenticated
+                    // HAI1 UDP presence and the existing signed HTTP heartbeat are accepted.
+                    sendAndroidUdpHeartbeat(host, HarsLabCore.ANDROID_AI_UDP_PORT, network)
+                    sendAndroidHeartbeatIfConfigured(host, port, network)
+                    prefs.edit().putString("host", host).putInt("port", port)
+                        .putString("discovery_state", "CONNECTED").apply()
+                    resolvedDiscoveryHost = host
+                    Jobs.line("HARS HDS1: authenticated Fedora route $host:$port via Wi-Fi")
+                } catch (e: Exception) {
+                    Jobs.line("HARS HDS1: candidate $host rejected (${e.message ?: e.javaClass.simpleName})")
+                }
+            }, "hars-hds1-auth").apply { isDaemon = true; start() }
+        }.also { it.start() }
+    }
+
     private fun androidDeviceId(): String = synchronized(this) {
         prefs.getString("android_ai_device_id", null) ?: ("homedroid-" + UUID.randomUUID().toString()).also {
             prefs.edit().putString("android_ai_device_id", it).commit()
@@ -234,7 +265,7 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
     private fun postToolJson(host: String, port: Int, path: String, body: JSONObject): JSONObject {
         val endpoint = HarsLabCore.toolEndpoint(host, port, path)
         val bytes = body.toString().toByteArray(Charsets.UTF_8)
-        val connection = (URL(endpoint).openConnection() as HttpURLConnection).apply {
+        val connection = ((network?.openConnection(URL(endpoint)) ?: URL(endpoint).openConnection()) as HttpURLConnection).apply {
             requestMethod = "POST"
             connectTimeout = 2500
             readTimeout = 360_000
@@ -267,7 +298,7 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
         sendAndroidUdpHeartbeat(host, HarsLabCore.ANDROID_AI_UDP_PORT)
     }
 
-    private fun sendAndroidUdpHeartbeat(host: String, udpPort: Int) {
+    private fun sendAndroidUdpHeartbeat(host: String, udpPort: Int, network: Network? = null) {
         val token = secrets.get("android_ai_token").orEmpty()
         if (token.length !in 32..256) throw IOException("HARS Android pairing token is not configured")
         val deviceId = androidDeviceId()
@@ -287,6 +318,7 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
         val wire = "HAI1".toByteArray(Charsets.US_ASCII) + packet.toString().toByteArray(Charsets.UTF_8)
         if (wire.size > 1200) throw IOException("HARS Android UDP heartbeat exceeds datagram limit")
         DatagramSocket().use { socket ->
+            network?.bindSocket(socket)
             socket.soTimeout = 2500
             val endpoint = InetAddress.getByName(host)
             socket.send(DatagramPacket(wire, wire.size, endpoint, udpPort))
@@ -315,7 +347,7 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
             .joinToString("") { "%02x".format(it) }
     }
 
-    private fun sendAndroidHeartbeatIfConfigured(hostOverride: String? = null, portOverride: Int? = null) {
+    private fun sendAndroidHeartbeatIfConfigured(hostOverride: String? = null, portOverride: Int? = null, network: Network? = null) {
         val host = hostOverride ?: prefs.getString("host", "").orEmpty()
         val token = secrets.get("android_ai_token").orEmpty()
         if (host.isBlank() || token.isBlank()) return
