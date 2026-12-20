@@ -96,8 +96,14 @@ internal class HarsUdpDiscovery(
                             candidates.forEach { host ->
                                 val key = "${network}-${host}:${port}"
                                 val now = System.currentTimeMillis()
-                                val previous = lastAttempt.put(key, now) ?: 0L
-                                if (now - previous >= 10_000L) onCandidate(network, host, port)
+                                val shouldAttempt = synchronized(lastAttempt) {
+                                    val previous = lastAttempt[key] ?: 0L
+                                    if (now - previous >= 10_000L) {
+                                        lastAttempt[key] = now
+                                        true
+                                    } else false
+                                }
+                                if (shouldAttempt) onCandidate(network, host, port)
                             }
                         }
                 } catch (_: java.net.SocketTimeoutException) {
