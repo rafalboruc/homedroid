@@ -10,7 +10,13 @@ import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import java.net.DatagramSocket
+import java.net.DatagramPacket
+import java.net.InetAddress
 import java.util.UUID
+import javax.crypto.Mac
+import javax.crypto.spec.SecretKeySpec
+import java.security.MessageDigest
 
 /**
  * HARS-only assistant surface. Fedora owns the HARS tool catalog, schemas, validation and execution;
@@ -40,12 +46,20 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
         if (heartbeatThread?.isAlive != true) {
             heartbeatThread = Thread({
                 while (!Thread.currentThread().isInterrupted) {
+                    try { sendAndroidUdpHeartbeatIfConfigured() }
+                    catch (e: Exception) {
+                        val now = System.currentTimeMillis()
+                        if (now - lastHeartbeatLogAt >= 60_000L) {
+                            lastHeartbeatLogAt = now
+                            Jobs.line("HARS Android UDP heartbeat: ${e.message ?: e.javaClass.simpleName}")
+                        }
+                    }
                     try { sendAndroidHeartbeatIfConfigured() }
                     catch (e: Exception) {
                         val now = System.currentTimeMillis()
                         if (now - lastHeartbeatLogAt >= 60_000L) {
                             lastHeartbeatLogAt = now
-                            Jobs.line("HARS Android heartbeat: ${e.message ?: e.javaClass.simpleName}")
+                            Jobs.line("HARS Android HTTP task gateway: ${e.message ?: e.javaClass.simpleName}")
                         }
                     }
                     try { Thread.sleep(HarsLabCore.ANDROID_AI_HEARTBEAT_INTERVAL_MS) }
@@ -114,9 +128,11 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
                                 try {
                                     // A DNS-SD announcement is only a locator. The signed heartbeat
                                     // must be accepted by Fedora before the endpoint is persisted.
-                                    sendAndroidHeartbeatIfConfigured(address, info.port)
+                                    sendAndroidUdpHeartbeat(address, HarsLabCore.ANDROID_AI_UDP_PORT)
                                     prefs.edit().putString("host", address).putInt("port", info.port)
                                         .putString("discovery_state", "CONNECTED").apply()
+                                    // Keep the HTTP gateway for the existing Fedora task/tool API;
+                                    // HARS UDP is the independent participant-presence transport.
                                     resolvedDiscoveryHost = address
                                     Jobs.line("HARS discovery: authenticated Fedora at $address:${info.port}")
                                 } catch (e: Exception) {
@@ -240,6 +256,65 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
             return json
         } finally { connection.disconnect() }
     }
+    /**
+     * Authenticated Android participant heartbeat over the shared HARS UDP transport.
+     * This is not a NODE frame: the HAI1 application frame has its own device identity,
+     * HMAC and replay nonce, and never claims a CAN address.
+     */
+    private fun sendAndroidUdpHeartbeatIfConfigured(hostOverride: String? = null) {
+        val host = hostOverride ?: prefs.getString("host", "").orEmpty()
+        if (host.isBlank()) return
+        sendAndroidUdpHeartbeat(host, HarsLabCore.ANDROID_AI_UDP_PORT)
+    }
+
+    private fun sendAndroidUdpHeartbeat(host: String, udpPort: Int) {
+        val token = secrets.get("android_ai_token").orEmpty()
+        if (token.length !in 32..256) throw IOException("HARS Android pairing token is not configured")
+        val deviceId = androidDeviceId()
+        val (model, state) = ai.harsHeartbeatSnapshot()
+        val appVersion = runCatching {
+            @Suppress("DEPRECATION")
+            ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName.orEmpty()
+        }.getOrDefault("")
+        val timestamp = System.currentTimeMillis() / 1000L
+        val nonce = UUID.randomUUID().toString().replace("-", "") + UUID.randomUUID().toString().take(8)
+        val canonical = """{"app_version":${JSONObject.quote(appVersion.take(40))},"device_id":${JSONObject.quote(deviceId)},"local_ai_state":${JSONObject.quote(state)},"model":${JSONObject.quote(model.take(100))},"nonce":${JSONObject.quote(nonce)},"timestamp":$timestamp,"type":"HEARTBEAT","version":1}"""
+        val signature = hmacSha256(token, canonical)
+        val packet = JSONObject().put("version", 1).put("type", "HEARTBEAT")
+            .put("device_id", deviceId).put("timestamp", timestamp).put("nonce", nonce)
+            .put("model", model.take(100)).put("local_ai_state", state)
+            .put("app_version", appVersion.take(40)).put("signature", signature)
+        val wire = "HAI1".toByteArray(Charsets.US_ASCII) + packet.toString().toByteArray(Charsets.UTF_8)
+        if (wire.size > 1200) throw IOException("HARS Android UDP heartbeat exceeds datagram limit")
+        DatagramSocket().use { socket ->
+            socket.soTimeout = 2500
+            val endpoint = InetAddress.getByName(host)
+            socket.send(DatagramPacket(wire, wire.size, endpoint, udpPort))
+            val response = ByteArray(1200)
+            val received = DatagramPacket(response, response.size)
+            socket.receive(received)
+            val ack = JSONObject(String(received.data, received.offset, received.length, Charsets.UTF_8).removePrefix("HAI1"))
+            val ackTimestamp = ack.optLong("timestamp", -1L)
+            val ackCanonical = """{"device_id":${JSONObject.quote(deviceId)},"nonce":${JSONObject.quote(nonce)},"status":"ONLINE","timestamp":$ackTimestamp,"type":"HEARTBEAT_ACK","version":1}"""
+            val expected = hmacSha256(token, ackCanonical)
+            val supplied = ack.optString("signature")
+            if (ack.optInt("version") != 1 || ack.optString("type") != "HEARTBEAT_ACK" ||
+                ack.optString("device_id") != deviceId || ack.optString("nonce") != nonce ||
+                ack.optString("status") != "ONLINE" || ackTimestamp < 0 ||
+                kotlin.math.abs(System.currentTimeMillis() / 1000L - ackTimestamp) > 60L ||
+                !MessageDigest.isEqual(expected.toByteArray(Charsets.US_ASCII), supplied.toByteArray(Charsets.US_ASCII))) {
+                throw IOException("HARS UDP heartbeat acknowledgement failed authentication")
+            }
+        }
+    }
+
+    private fun hmacSha256(token: String, canonical: String): String {
+        val mac = Mac.getInstance("HmacSHA256")
+        mac.init(SecretKeySpec(token.toByteArray(Charsets.UTF_8), "HmacSHA256"))
+        return mac.doFinal(canonical.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+    }
+
     private fun sendAndroidHeartbeatIfConfigured(hostOverride: String? = null, portOverride: Int? = null) {
         val host = hostOverride ?: prefs.getString("host", "").orEmpty()
         val token = secrets.get("android_ai_token").orEmpty()
