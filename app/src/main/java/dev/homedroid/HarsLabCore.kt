@@ -15,6 +15,7 @@ import javax.crypto.spec.SecretKeySpec
  */
 object HarsLabCore {
     const val DEFAULT_PORT = 8080
+    const val ANDROID_AI_UDP_PORT = 4211
     const val DISCOVERY_SERVICE_TYPE = "_hars-ai._tcp."
     const val DISCOVERY_SERVICE_NAME = "HARS AI"
     const val MAX_RESPONSE_BYTES = 128 * 1024
