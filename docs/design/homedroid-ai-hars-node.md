@@ -1,6 +1,6 @@
 # HomeDroid HARS AI — architecture and implementation status
 
-Status: **implemented Android/Fedora tool bridge; bounded observation and diagnostic permission controls are implemented.** A shared diagnostic-run event stream, live Protocol Testbench mirroring, and actuator control are not established by the current HomeDroid implementation.
+Status: **implemented Android/Fedora HTTP tool bridge plus authenticated HAI1 UDP participant heartbeat.** Android-originated NODE command execution, coordinator election/fencing, failover state reconciliation, and actuator control are not established by this change.
 
 Last reviewed: 2026-12-18
 Source of truth: `main` in `rafalboruc/homedroid`. HARS-LAB server and NODE firmware are a separate repository/runtime and must be checked independently.
@@ -117,7 +117,26 @@ Changes to regular AI or the Android MCP catalogue require separate review from 
 
 These controls do not establish that the Fedora service or NODE firmware currently deployed on a particular machine is up to date. Runtime deployment must be verified separately.
 
-## 7. Not established by this implementation
+## 7. Authenticated HARS UDP participant presence
+
+HomeDroid sends an HAI1 v1 signed heartbeat to the HARS-LAB UDP participant listener
+(default port 4211), independently of the HTTP task/tool gateway.
+
+- HAI1 is a companion participant frame, not an HLNK NODE envelope.
+- The stable `homedroid-...` device ID is the participant identity; it never claims
+  a NODE HWID or CAN address.
+- Every datagram carries a timestamp, fresh nonce, local model/state, app version and
+  HMAC-SHA256 using the paired Android AI secret.
+- HomeDroid accepts only an acknowledgement signed with the same secret and bound to
+  the same device ID and nonce.
+- mDNS continues to locate the Fedora session; UDP authentication, not the advertised
+  address, confirms the participant endpoint.
+- HTTP remains the existing task/tool gateway during this transport migration.
+
+HAI1 presence does not itself grant coordinator authority or physical actuator access.
+Those require the coordinator lease/fencing protocol and NODE-side authorization.
+
+## 8. Not established by this implementation
 
 The following design goals must not be described as completed without separate implementation and acceptance evidence:
 
@@ -129,7 +148,7 @@ The following design goals must not be described as completed without separate i
 
 The GET event endpoints provide observer data, but their existence alone does not prove a correlated live diagnostic-run stream.
 
-## 8. Verification guidance
+## 9. Verification guidance
 
 For a code change affecting this boundary, verify on the ThinkPad from the exact branch under review:
 
@@ -145,7 +164,7 @@ Also inspect the changed-file diff and run `git diff --check`. Runtime acceptanc
 
 Do not install an APK on the test phone unless explicitly requested.
 
-## 9. Change-control rules
+## 10. Change-control rules
 
 - Keep HARS AI changes isolated from regular AI, Android MCP, and RouterCore unless a task explicitly requires otherwise.
 - Keep HomeDroid and HARS-LAB as separate repositories; changes to Fedora server or NODE firmware require their own review and verification.
