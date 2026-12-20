@@ -1,6 +1,8 @@
 package dev.homedroid
 
 import android.content.Context
+import android.net.nsd.NsdManager
+import android.net.nsd.NsdServiceInfo
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
@@ -28,8 +30,12 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
     @Volatile private var heartbeatThread: Thread? = null
     @Volatile private var taskThread: Thread? = null
     @Volatile private var lastHeartbeatLogAt = 0L
+    @Volatile private var nsdManager: NsdManager? = null
+    @Volatile private var discoveryListener: NsdManager.DiscoveryListener? = null
+    @Volatile private var resolvedDiscoveryHost: String? = null
 
     @Synchronized fun start() {
+        startDiscovery()
         if (heartbeatThread?.isAlive != true) {
             heartbeatThread = Thread({
                 while (!Thread.currentThread().isInterrupted) {
@@ -66,10 +72,96 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
     }
 
     @Synchronized fun stop() {
+        stopDiscovery()
         heartbeatThread?.interrupt()
         heartbeatThread = null
         taskThread?.interrupt()
         taskThread = null
+    }
+
+    /** Discover the session-scoped Fedora HARS service without a fixed LAN address. */
+    @Synchronized private fun startDiscovery() {
+        if (discoveryListener != null) return
+        val manager = (ctx.getSystemService(Context.NSD_SERVICE) as? NsdManager) ?: return
+        nsdManager = manager
+        val listener = object : NsdManager.DiscoveryListener {
+            override fun onDiscoveryStarted(serviceType: String) {
+                prefs.edit().putString("discovery_state", "SEARCHING").apply()
+                Jobs.line("HARS discovery: searching for ${HarsLabCore.DISCOVERY_SERVICE_TYPE}")
+            }
+            override fun onServiceFound(service: NsdServiceInfo) {
+                val type = service.serviceType.trimEnd('.')
+                if (type != HarsLabCore.DISCOVERY_SERVICE_TYPE.trimEnd('.') ||
+                    !service.serviceName.equals(HarsLabCore.DISCOVERY_SERVICE_NAME, ignoreCase = true)) return
+                try {
+                    manager.resolveService(service, object : NsdManager.ResolveListener {
+                        override fun onResolveFailed(info: NsdServiceInfo, errorCode: Int) {
+                            Jobs.line("HARS discovery: service resolution failed ($errorCode)")
+                        }
+                        override fun onServiceResolved(info: NsdServiceInfo) {
+                            val address = info.host?.hostAddress?.substringBefore('%') ?: return
+                            val resolved = info.host
+                            if (!(resolved.isSiteLocalAddress || resolved.isLinkLocalAddress) ||
+                                info.port != HarsLabCore.DEFAULT_PORT) return
+                            val token = secrets.get("android_ai_token").orEmpty()
+                            if (token.isBlank()) {
+                                prefs.edit().putString("discovery_state", "TOKEN_REQUIRED").apply()
+                                return
+                            }
+                            try {
+                                // A DNS-SD announcement is only a locator. The signed heartbeat
+                                // must be accepted by Fedora before the endpoint is persisted.
+                                sendAndroidHeartbeatIfConfigured(address, info.port)
+                                prefs.edit().putString("host", address).putInt("port", info.port)
+                                    .putString("discovery_state", "CONNECTED").apply()
+                                resolvedDiscoveryHost = address
+                                Jobs.line("HARS discovery: authenticated Fedora at $address:${info.port}")
+                            } catch (e: Exception) {
+                                prefs.edit().putString("discovery_state", "AUTHENTICATION_FAILED").apply()
+                                Jobs.line("HARS discovery: candidate rejected (${e.message ?: e.javaClass.simpleName})")
+                            }
+                        }
+                    })
+                } catch (e: Exception) {
+                    Jobs.line("HARS discovery: resolve request failed (${e.message ?: e.javaClass.simpleName})")
+                }
+            }
+            override fun onServiceLost(service: NsdServiceInfo) {
+                val previous = resolvedDiscoveryHost
+                if (previous != null) {
+                    prefs.edit().remove("host").putString("discovery_state", "SEARCHING").apply()
+                    resolvedDiscoveryHost = null
+                }
+            }
+            override fun onDiscoveryStopped(serviceType: String) {
+                prefs.edit().putString("discovery_state", "STOPPED").apply()
+            }
+            override fun onStartDiscoveryFailed(serviceType: String, errorCode: Int) {
+                prefs.edit().putString("discovery_state", "UNAVAILABLE").apply()
+                runCatching { manager.stopServiceDiscovery(this) }
+                synchronized(this@HarsAi) { if (discoveryListener === this) discoveryListener = null }
+                Jobs.line("HARS discovery: start failed ($errorCode)")
+            }
+            override fun onStopDiscoveryFailed(serviceType: String, errorCode: Int) {
+                Jobs.line("HARS discovery: stop failed ($errorCode)")
+            }
+        }
+        discoveryListener = listener
+        try {
+            manager.discoverServices(HarsLabCore.DISCOVERY_SERVICE_TYPE, NsdManager.PROTOCOL_DNS_SD, listener)
+        } catch (e: Exception) {
+            discoveryListener = null
+            prefs.edit().putString("discovery_state", "UNAVAILABLE").apply()
+            Jobs.line("HARS discovery: ${e.message ?: e.javaClass.simpleName}")
+        }
+    }
+
+    @Synchronized private fun stopDiscovery() {
+        val listener = discoveryListener ?: return
+        discoveryListener = null
+        runCatching { nsdManager?.stopServiceDiscovery(listener) }
+        nsdManager = null
+        resolvedDiscoveryHost = null
     }
 
     private fun androidDeviceId(): String = synchronized(this) {
@@ -139,11 +231,12 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
             return json
         } finally { connection.disconnect() }
     }
-    private fun sendAndroidHeartbeatIfConfigured() {
-        val host = prefs.getString("host", "").orEmpty()
+    private fun sendAndroidHeartbeatIfConfigured(hostOverride: String? = null, portOverride: Int? = null) {
+        val host = hostOverride ?: prefs.getString("host", "").orEmpty()
         val token = secrets.get("android_ai_token").orEmpty()
         if (host.isBlank() || token.isBlank()) return
-        val endpoint = HarsLabCore.heartbeatEndpoint(host, prefs.getInt("port", HarsLabCore.DEFAULT_PORT))
+        val port = portOverride ?: prefs.getInt("port", HarsLabCore.DEFAULT_PORT)
+        val endpoint = HarsLabCore.heartbeatEndpoint(host, port)
         val deviceId = androidDeviceId()
         val (model, state) = ai.harsHeartbeatSnapshot()
         val appVersion = runCatching {
@@ -168,7 +261,16 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
         try {
             connection.outputStream.use { it.write(payload) }
             val status = connection.responseCode
+            val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+            val response = stream?.use { it.readBytes() } ?: ByteArray(0)
+            if (response.size > 16 * 1024) throw IOException("MONITOR heartbeat response is too large")
             if (status !in 200..299) throw IOException("MONITOR heartbeat HTTP $status")
+            val acknowledgement = try { JSONObject(response.toString(Charsets.UTF_8)) }
+                catch (_: Exception) { throw IOException("MONITOR returned invalid heartbeat acknowledgement") }
+            if (!acknowledgement.optBoolean("ok") ||
+                acknowledgement.optString("participant") != "ANDROID_AI") {
+                throw IOException("Discovered endpoint did not authenticate this Android AI heartbeat")
+            }
         } finally { connection.disconnect() }
     }
 
@@ -367,6 +469,8 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
         .put("port", prefs.getInt("port", HarsLabCore.DEFAULT_PORT))
         .put("configured", prefs.getString("host", "").orEmpty().isNotBlank())
         .put("heartbeatConfigured", secrets.get("android_ai_token").orEmpty().isNotBlank())
+        .put("automaticDiscovery", true)
+        .put("discoveryState", prefs.getString("discovery_state", "SEARCHING"))
         .put("harsToolsEnabled", prefs.getBoolean("hars_tools_enabled", true))
         .put("androidToolsEnabled", prefs.getBoolean("android_tools_enabled", false))
         .put("androidWriteAllowed", mcp.agentWriteAllowed())
