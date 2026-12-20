@@ -265,7 +265,7 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
     private fun postToolJson(host: String, port: Int, path: String, body: JSONObject): JSONObject {
         val endpoint = HarsLabCore.toolEndpoint(host, port, path)
         val bytes = body.toString().toByteArray(Charsets.UTF_8)
-        val connection = ((network?.openConnection(URL(endpoint)) ?: URL(endpoint).openConnection()) as HttpURLConnection).apply {
+        val connection = (URL(endpoint).openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
             connectTimeout = 2500
             readTimeout = 360_000
@@ -364,7 +364,7 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
         val payload = JSONObject().put("timestamp", timestamp).put("device_id", deviceId)
             .put("model", model).put("local_ai_state", state).put("app_version", appVersion)
             .put("signature", signature).toString().toByteArray(Charsets.UTF_8)
-        val connection = (URL(endpoint).openConnection() as HttpURLConnection).apply {
+        val connection = ((network?.openConnection(URL(endpoint)) ?: URL(endpoint).openConnection()) as HttpURLConnection).apply {
             requestMethod = "POST"
             connectTimeout = 2500
             readTimeout = 3500
