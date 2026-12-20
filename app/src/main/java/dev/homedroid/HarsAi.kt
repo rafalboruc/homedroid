@@ -94,7 +94,7 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
             override fun onServiceFound(service: NsdServiceInfo) {
                 val type = service.serviceType.orEmpty().trimEnd('.')
                 if (type != HarsLabCore.DISCOVERY_SERVICE_TYPE.trimEnd('.') ||
-                    !service.serviceName.equals(HarsLabCore.DISCOVERY_SERVICE_NAME, ignoreCase = true)) return
+                    !service.serviceName.orEmpty().equals(HarsLabCore.DISCOVERY_SERVICE_NAME, ignoreCase = true)) return
                 try {
                     manager.resolveService(service, object : NsdManager.ResolveListener {
                         override fun onResolveFailed(info: NsdServiceInfo, errorCode: Int) {
