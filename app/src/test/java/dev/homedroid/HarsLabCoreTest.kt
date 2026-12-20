@@ -6,6 +6,11 @@ import org.json.JSONObject
 import org.junit.Test
 
 class HarsLabCoreTest {
+    @Test fun advertisesTheSharedFedoraDnsSdServiceType() {
+        assertEquals("_hars-ai._tcp.", HarsLabCore.DISCOVERY_SERVICE_TYPE)
+        assertEquals("HARS AI", HarsLabCore.DISCOVERY_SERVICE_NAME)
+    }
+
     @Test fun keepsHeartbeatFrequentAndTaskPollingLessFrequent() {
         assertEquals(5_000L, HarsLabCore.ANDROID_AI_HEARTBEAT_INTERVAL_MS)
         assertEquals(10_000L, HarsLabCore.ANDROID_AI_TASK_POLL_INTERVAL_MS)
