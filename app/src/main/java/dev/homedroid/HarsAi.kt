@@ -108,18 +108,20 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
                                 prefs.edit().putString("discovery_state", "TOKEN_REQUIRED").apply()
                                 return
                             }
-                            try {
-                                // A DNS-SD announcement is only a locator. The signed heartbeat
-                                // must be accepted by Fedora before the endpoint is persisted.
-                                sendAndroidHeartbeatIfConfigured(address, info.port)
-                                prefs.edit().putString("host", address).putInt("port", info.port)
-                                    .putString("discovery_state", "CONNECTED").apply()
-                                resolvedDiscoveryHost = address
-                                Jobs.line("HARS discovery: authenticated Fedora at $address:${info.port}")
-                            } catch (e: Exception) {
-                                prefs.edit().putString("discovery_state", "AUTHENTICATION_FAILED").apply()
-                                Jobs.line("HARS discovery: candidate rejected (${e.message ?: e.javaClass.simpleName})")
-                            }
+                            Thread({
+                                try {
+                                    // A DNS-SD announcement is only a locator. The signed heartbeat
+                                    // must be accepted by Fedora before the endpoint is persisted.
+                                    sendAndroidHeartbeatIfConfigured(address, info.port)
+                                    prefs.edit().putString("host", address).putInt("port", info.port)
+                                        .putString("discovery_state", "CONNECTED").apply()
+                                    resolvedDiscoveryHost = address
+                                    Jobs.line("HARS discovery: authenticated Fedora at $address:${info.port}")
+                                } catch (e: Exception) {
+                                    prefs.edit().putString("discovery_state", "AUTHENTICATION_FAILED").apply()
+                                    Jobs.line("HARS discovery: candidate rejected (${e.message ?: e.javaClass.simpleName})")
+                                }
+                            }, "hars-discovery-auth").apply { isDaemon = true; start() }
                         }
                     })
                 } catch (e: Exception) {
@@ -128,7 +130,7 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
             }
             override fun onServiceLost(service: NsdServiceInfo) {
                 val previous = resolvedDiscoveryHost
-                if (previous != null) {
+                if (previous != null && prefs.getString("host", "").orEmpty() == previous) {
                     prefs.edit().remove("host").putString("discovery_state", "SEARCHING").apply()
                     resolvedDiscoveryHost = null
                 }
