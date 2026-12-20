@@ -143,6 +143,10 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
                 runCatching { manager.stopServiceDiscovery(this) }
                 synchronized(this@HarsAi) { if (discoveryListener === this) discoveryListener = null }
                 Jobs.line("HARS discovery: start failed ($errorCode)")
+                Thread({
+                    try { Thread.sleep(5_000L) } catch (_: InterruptedException) { return@Thread }
+                    startDiscovery()
+                }, "hars-discovery-retry").apply { isDaemon = true; start() }
             }
             override fun onStopDiscoveryFailed(serviceType: String, errorCode: Int) {
                 Jobs.line("HARS discovery: stop failed ($errorCode)")
@@ -509,6 +513,12 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
         when {
             clearToken -> secrets.remove("android_ai_token")
             token.isNotEmpty() -> secrets.put("android_ai_token", token)
+        }
+        // Re-run discovery after credentials are entered so an already-advertised service
+        // is resolved and authenticated without requiring a phone or server restart.
+        if (token.isNotEmpty() || clearToken) {
+            stopDiscovery()
+            startDiscovery()
         }
         return Response.json(settings())
     }
