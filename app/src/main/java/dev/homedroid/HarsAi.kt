@@ -92,7 +92,7 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
                 Jobs.line("HARS discovery: searching for ${HarsLabCore.DISCOVERY_SERVICE_TYPE}")
             }
             override fun onServiceFound(service: NsdServiceInfo) {
-                val type = service.serviceType.trimEnd('.')
+                val type = service.serviceType.orEmpty().trimEnd('.')
                 if (type != HarsLabCore.DISCOVERY_SERVICE_TYPE.trimEnd('.') ||
                     !service.serviceName.equals(HarsLabCore.DISCOVERY_SERVICE_NAME, ignoreCase = true)) return
                 try {
@@ -101,8 +101,8 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
                             Jobs.line("HARS discovery: service resolution failed ($errorCode)")
                         }
                         override fun onServiceResolved(info: NsdServiceInfo) {
-                            val address = info.host?.hostAddress?.substringBefore('%') ?: return
-                            val resolved = info.host
+                            val resolved = info.host ?: return
+                            val address = resolved.hostAddress?.substringBefore('%') ?: return
                             if (!(resolved.isSiteLocalAddress || resolved.isLinkLocalAddress) ||
                                 info.port != HarsLabCore.DEFAULT_PORT) return
                             val token = secrets.get("android_ai_token").orEmpty()
