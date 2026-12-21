@@ -566,7 +566,6 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
                 }
                 return JSONObject(response.toString(Charsets.UTF_8))
             } catch (e: Exception) {
-                if (e is TaskHttpException && e.status in 400..499) throw e
                 lastError = e
             } finally { connection?.disconnect() }
         }
