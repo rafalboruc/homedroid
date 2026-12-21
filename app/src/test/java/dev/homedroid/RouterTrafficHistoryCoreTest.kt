@@ -44,6 +44,20 @@ class RouterTrafficHistoryCoreTest {
         assertTrue(snapshot.events.any { it.type == "COUNTER_RESET" && it.interfaceName == "rmnet0" })
     }
 
+    @Test fun restoredHistoryKeepsEventIdsMonotonic() {
+        val first = RouterTrafficHistoryCore()
+        first.observe(1L, emptyList())
+        first.observe(2L, listOf(RouterTrafficHistoryCore.Counter("wlan0", 0L, 0L)))
+        val saved = first.events(100)
+        val restored = RouterTrafficHistoryCore()
+        restored.restore(saved)
+        restored.observe(3L, listOf(
+            RouterTrafficHistoryCore.Counter("wlan0", 1L, 1L),
+            RouterTrafficHistoryCore.Counter("rmnet0", 0L, 0L),
+        ))
+        assertTrue(restored.events(100).any { it.id > saved.maxOf { event -> event.id } })
+    }
+
     @Test fun eventHistoryIsNewestFirstAndBounded() {
         val monitor = RouterTrafficHistoryCore(maxEvents = 3)
         monitor.observe(1L, emptyList())
