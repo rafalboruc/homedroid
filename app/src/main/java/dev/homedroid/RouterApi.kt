@@ -83,8 +83,9 @@ class RouterApi(context: android.content.Context) {
             } else null
             RouterTrafficHistoryCore.Counter(netdev.name, rxBytes, txBytes)
         }
+        val previousEventId = trafficHistory.events(1).firstOrNull()?.id
         val observed = trafficHistory.observe(now, counters)
-        persistTrafficEvents()
+        if (observed.events.firstOrNull()?.id != previousEventId) persistTrafficEvents()
         val ratesByName = observed.rates.associateBy { it.name }
         val items = JSONArray()
 
