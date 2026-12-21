@@ -24,7 +24,7 @@ internal object RouterNoRootPolicy {
     ): List<Capability> {
         require(androidApi >= 26)
 
-        val tetherInventory = androidApi >= 30
+        val tetherInventory = androidApi >= 36
         val tetherControl = androidApi >= 36
         val tetherPermission = writeSettingsGranted || tetherPrivilegedGranted
 
@@ -50,7 +50,7 @@ internal object RouterNoRootPolicy {
             Capability(
                 "tethering.control",
                 "UNAVAILABLE",
-                if (tetherControl) "USER_CONSENT" else "UNAVAILABLE",
+                "UNAVAILABLE",
                 "NONE",
                 when {
                     !tetherControl -> "Public startTethering/stopTethering control requires Android 16 (API 36) or newer."
