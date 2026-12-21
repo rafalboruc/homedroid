@@ -30,14 +30,17 @@ class RouterNoRootPolicyTest {
         val api30 = capabilities(api = 30)
         assertEquals("UNAVAILABLE", api30.getValue("tethering.inventory").status)
         assertEquals("UNAVAILABLE", api30.getValue("tethering.control").status)
-        val api35 = capabilities(api = 35)
-        assertEquals("UNAVAILABLE", api35.getValue("tethering.inventory").status)
         val api31 = capabilities(api = 31)
         assertEquals("AVAILABLE", api31.getValue("traffic.interface_counters").status)
-        assertEquals("UNAVAILABLE", capabilities(api = 36).getValue("tethering.control").status)
+        val api35 = capabilities(api = 35)
+        assertEquals("UNAVAILABLE", api35.getValue("tethering.inventory").status)
+        assertEquals("UNAVAILABLE", api35.getValue("tethering.control").status)
+        val api36 = capabilities(api = 36)
+        assertEquals("AVAILABLE", api36.getValue("tethering.inventory").status)
+        assertEquals("UNAVAILABLE", api36.getValue("tethering.control").status)
     }
 
-    @Test fun tetheringControlRequiresSupportedApiAndPermissionPath() {
+    @Test fun tetheringControlRemainsUnavailableEvenWhenPermissionPathExists() {
         assertEquals("UNAVAILABLE", capabilities(api = 36, writeSettings = true).getValue("tethering.control").status)
         assertEquals("UNAVAILABLE", capabilities(api = 36, tetherPrivileged = true).getValue("tethering.control").status)
         assertEquals("UNAVAILABLE", capabilities(api = 35, writeSettings = true).getValue("tethering.control").status)
