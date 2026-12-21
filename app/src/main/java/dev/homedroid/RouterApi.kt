@@ -18,7 +18,12 @@ import java.util.Collections
 class RouterApi(context: android.content.Context) {
     private val appContext = context.applicationContext
     private val interfaces = RouterInterfaceManager(appContext)
-    private val trafficHistory = RouterTrafficHistoryCore()
+    private val trafficHistoryPreferences = appContext.getSharedPreferences(
+        "router_traffic_history", android.content.Context.MODE_PRIVATE
+    )
+    private val trafficHistory = RouterTrafficHistoryCore().apply {
+        restore(loadTrafficEvents())
+    }
 
     fun handle(request: Request, path: List<String>): Response {
         if (request.method != "GET") return Response.error(405, "Router inventory API is read-only")
@@ -79,6 +84,7 @@ class RouterApi(context: android.content.Context) {
             RouterTrafficHistoryCore.Counter(netdev.name, rxBytes, txBytes)
         }
         val observed = trafficHistory.observe(now, counters)
+        persistTrafficEvents()
         val ratesByName = observed.rates.associateBy { it.name }
         val items = JSONArray()
 
@@ -95,15 +101,40 @@ class RouterApi(context: android.content.Context) {
         return Response.json(JSONObject()
             .put("observedAtEpochMs", now)
             .put("rateWindow", "since_previous_sample")
-            .put("historyPersistence", "PROCESS_MEMORY")
+            .put("historyPersistence", "APP_PRIVATE_PREFERENCES")
             .put("items", items)
             .put("events", trafficHistory.events(20).toJsonArray()))
     }
 
     private fun trafficEvents(): Response = Response.json(JSONObject()
-        .put("historyPersistence", "PROCESS_MEMORY")
+        .put("historyPersistence", "APP_PRIVATE_PREFERENCES")
         .put("retentionLimit", 100)
         .put("items", trafficHistory.events(100).toJsonArray()))
+
+    private fun loadTrafficEvents(): List<RouterTrafficHistoryCore.Event> {
+        val stored = trafficHistoryPreferences.getString("events", null) ?: return emptyList()
+        return runCatching {
+            val array = JSONArray(stored)
+            buildList {
+                for (index in 0 until array.length()) {
+                    val item = array.getJSONObject(index)
+                    add(RouterTrafficHistoryCore.Event(
+                        id = item.getLong("id"),
+                        observedAtEpochMs = item.getLong("observedAtEpochMs"),
+                        type = item.getString("type"),
+                        interfaceName = item.optString("interfaceName").takeIf { it.isNotBlank() && it != "null" },
+                        message = item.getString("message"),
+                    ))
+                }
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    private fun persistTrafficEvents() {
+        trafficHistoryPreferences.edit()
+            .putString("events", trafficHistory.events(100).toJsonArray().toString())
+            .apply()
+    }
 
     private fun List<RouterTrafficHistoryCore.Event>.toJsonArray() = JSONArray().also { out ->
         forEach { event ->
