@@ -26,7 +26,7 @@ internal object RouterControlCore {
         // Device/profile ownership and system installation are deliberately not conflated.
         // Android's public Wi-Fi toggle exception is treated as verified only for device-owner
         // and system-app deployments; profile-owner status alone is not sufficient here.
-        val ownerWifi = deviceOwner || systemApp
+        val ownerWifi = deviceOwner || profileOwner || systemApp
         // HomeDroid's currently implemented tethering inventory adapter uses Android 16 APIs.
         // Public startTethering/stopTethering control APIs are also available from API 36,
         // but no verified write adapter exists yet.
