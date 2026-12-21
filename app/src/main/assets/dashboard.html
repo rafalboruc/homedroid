@@ -9082,13 +9082,21 @@ function routerControlAvailabilityHtml(data,c) {
     SUPPORTED:c.controlSupported,
     USER_ACTION_REQUIRED:c.controlUserAction,
     REQUIRES_PERMISSION:c.controlPermission,
-    UNAVAILABLE:c.controlUnavailable
+    UNAVAILABLE:c.controlUnavailable,
+    AVAILABLE:'Available',
+    USER_ACTION_REQUIRED:c.controlUserAction,
+    REQUIRES_PERMISSION:c.controlPermission
   };
   const rows = (data.operations || []).map(op =>
     '<div class="router-line"><b>'+esc(labels[op.id] || op.title || op.id)+'</b><span class="badge '+(op.status === 'SUPPORTED' ? 'running' : 'plain')+'">'+esc(statusText[op.status] || op.status || '—')+'</span>'+
     (op.execution ? '<div class="hint">'+esc(c.controlExecution)+': '+esc(op.execution)+'</div>' : '')+
     (op.permission ? '<div class="hint">'+esc(c.controlPermissionName)+': '+esc(op.permission)+'</div>' : '')+
     (op.reason ? '<div class="hint">'+esc(op.reason)+'</div>' : '')+'</div>'
+  ).join('');
+  const capabilityRows = (data.noRootCapabilities || []).map(cap =>
+    '<div class="router-line"><b class="mono">'+esc(cap.id)+'</b><span class="badge '+(cap.status === 'AVAILABLE' ? 'running' : 'plain')+'">'+esc(statusText[cap.status] || cap.status || '—')+'</span>'+
+    '<div class="hint">'+esc(cap.accessLevel || '—')+' · '+esc(cap.adapterId || '—')+'</div>'+
+    (cap.reason ? '<div class="hint">'+esc(cap.reason)+'</div>' : '')+'</div>'
   ).join('');
   const ctx = data.appContext || {};
   const contextRows = [
@@ -9099,6 +9107,7 @@ function routerControlAvailabilityHtml(data,c) {
   ].map(([label,value]) => '<div class="router-line"><span>'+esc(label)+'</span><b>'+esc(value === true ? c.controlYes : value === false ? c.controlNo : c.unknown)+'</b></div>').join('');
   return '<div class="card pad" style="margin-top:16px"><div class="job-head"><h2 class="grow">'+esc(c.controlAvailability)+'</h2><span class="badge plain">READ ONLY</span></div>'+
     '<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(230px,1fr))"><div>'+rows+'</div><div><h3>'+esc(c.controlContext)+'</h3>'+contextRows+'</div></div>'+
+    (capabilityRows ? '<h3>No-root capability catalog</h3>'+capabilityRows : '')+
     '<p class="hint">'+esc(data.warning || c.controlReadOnly)+'</p></div>';
 }
 
