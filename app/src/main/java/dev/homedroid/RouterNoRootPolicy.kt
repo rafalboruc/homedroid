@@ -45,7 +45,7 @@ internal object RouterNoRootPolicy {
                 if (tetherInventory) "AVAILABLE" else "UNAVAILABLE",
                 "APP_API", "TETHERING_MANAGER",
                 if (tetherInventory) "Public tethering inventory callbacks are available; client enumeration is not implied."
-                else "Public TetheringManager inventory requires Android 11 (API 30) or newer.",
+                else "The currently implemented public TetheringManager inventory adapter requires Android 16 (API 36) or newer.",
             ),
             Capability(
                 "tethering.control",
