@@ -96,6 +96,7 @@ internal class RouterNetworkMonitor(context: Context) {
         }
     }
 
+    @Synchronized
     fun start() {
         if (registered) return
         val connectivity = appContext.getSystemService(ConnectivityManager::class.java) ?: return
@@ -109,6 +110,7 @@ internal class RouterNetworkMonitor(context: Context) {
         }
     }
 
+    @Synchronized
     fun stop() {
         if (!registered) return
         val connectivity = appContext.getSystemService(ConnectivityManager::class.java)
