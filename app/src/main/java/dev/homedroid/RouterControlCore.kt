@@ -23,9 +23,9 @@ internal object RouterControlCore {
         }.getOrDefault(false)
         val privileged = app.checkSelfPermission("android.permission.TETHER_PRIVILEGED") == android.content.pm.PackageManager.PERMISSION_GRANTED
         val writeSettings = runCatching { Settings.System.canWrite(app) }.getOrDefault(false)
-        // Device/profile ownership and system installation are deliberately not conflated.
-        // Android's public Wi-Fi toggle exception is treated as verified only for device-owner
-        // and system-app deployments; profile-owner status alone is not sufficient here.
+        // Android documents the Wi-Fi toggle exemption for device owners, profile owners,
+        // and system apps. This only describes the platform policy exception; it does not
+        // mean HomeDroid has an executable adapter for those deployments.
         val ownerWifi = deviceOwner || profileOwner || systemApp
         // HomeDroid's currently implemented tethering inventory adapter uses Android 16 APIs.
         // Public startTethering/stopTethering control APIs are also available from API 36,
