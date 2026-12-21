@@ -5,6 +5,19 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 
 const html = fs.readFileSync('app/src/main/assets/dashboard.html', 'utf8');
+
+test('all inline dashboard JavaScript parses as valid JavaScript', () => {
+  const scripts = [...html.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script\\s*>/gi)]
+    .filter(([, attributes]) => !/\\bsrc\\s*=/i.test(attributes))
+    .map(([, , source]) => source);
+  assert.ok(scripts.length > 0, 'dashboard contains inline JavaScript');
+  scripts.forEach((source, index) => {
+    assert.doesNotThrow(
+      () => new vm.Script(source, {filename: `dashboard-inline-${index + 1}.js`}),
+      `inline dashboard script ${index + 1} parses`,
+    );
+  });
+});
 assert.match(html, /controlSupported:'Available'/, 'available capabilities use a neutral availability label');
 assert.match(html, /controlSupported:'Dostępne'/, 'Polish availability label is neutral');
 assert.match(html, /controlUnavailable:'Unavailable'/, 'unavailable capabilities do not imply an Android-version limitation');
