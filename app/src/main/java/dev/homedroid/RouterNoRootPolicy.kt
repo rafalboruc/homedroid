@@ -60,16 +60,12 @@ internal object RouterNoRootPolicy {
             ),
             Capability(
                 "wifi.station.control",
-                when {
-                    ownerOrSystemWifiControl -> "AVAILABLE"
-                    androidApi >= 29 -> "USER_ACTION_REQUIRED"
-                    else -> "AVAILABLE"
-                },
-                if (ownerOrSystemWifiControl || androidApi < 29) "APP_API" else "USER_CONSENT",
-                if (ownerOrSystemWifiControl || androidApi < 29) "WIFI_MANAGER" else "SYSTEM_SETTINGS",
+                if (androidApi >= 29 && !ownerOrSystemWifiControl) "USER_ACTION_REQUIRED" else "UNAVAILABLE",
+                if (androidApi >= 29 && !ownerOrSystemWifiControl) "USER_CONSENT" else "UNAVAILABLE",
+                if (androidApi >= 29 && !ownerOrSystemWifiControl) "SYSTEM_SETTINGS" else "NONE",
                 if (androidApi >= 29 && !ownerOrSystemWifiControl)
-                    "Android 10+ prevents ordinary apps from toggling Wi-Fi directly; open system Wi-Fi settings."
-                else "Wi-Fi radio control is exposed by this installation; verify the resulting radio state.",
+                    "Android 10+ prevents ordinary apps from toggling Wi-Fi directly; open system Wi-Fi settings. No direct Wi-Fi execution adapter is implemented."
+                else "A privileged Wi-Fi execution path may exist on this installation, but HomeDroid has no verified write adapter yet.",
             ),
             Capability(
                 "lan.client_inventory", "UNAVAILABLE", "UNAVAILABLE", "NONE",
