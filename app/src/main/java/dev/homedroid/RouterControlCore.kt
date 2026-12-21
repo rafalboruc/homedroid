@@ -27,26 +27,35 @@ internal object RouterControlCore {
         // Android's public Wi-Fi toggle exception is treated as verified only for device-owner
         // and system-app deployments; profile-owner status alone is not sufficient here.
         val ownerWifi = deviceOwner || systemApp
-        // TetheringManager inventory/callback APIs exist from Android 11 (API 30).
-        // Public startTethering/stopTethering control APIs are available from Android 16 (API 36).
-        val tetheringInventoryApiAvailable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+        // HomeDroid's currently implemented tethering inventory adapter uses Android 16 APIs.
+        // Public startTethering/stopTethering control APIs are also available from API 36,
+        // but no verified write adapter exists yet.
+        val tetheringInventoryApiAvailable = Build.VERSION.SDK_INT >= 36
         val tetheringControlApiAvailable = Build.VERSION.SDK_INT >= 36
-        val tetherAllowed = privileged || writeSettings
         fun item(id: String, title: String, status: String, execution: String, permission: String? = null, action: String? = null, reason: String? = null) = JSONObject()
             .put("id", id).put("title", title).put("status", status).put("execution", execution)
             .put("permission", permission ?: JSONObject.NULL).put("settingsAction", action ?: JSONObject.NULL)
             .put("reason", reason ?: JSONObject.NULL).put("observedAtEpochMs", now)
         val operations = JSONArray()
         listOf("wifi.sta.enable" to "Enable Wi-Fi client", "wifi.sta.disable" to "Disable Wi-Fi client").forEach { (id, title) ->
-            operations.put(if (ownerWifi) item(id, title, "SUPPORTED", "WIFI_MANAGER", reason = "Owner/system execution path detected; runtime state must still be verified.")
-            else item(id, title, "USER_ACTION_REQUIRED", "OPEN_SYSTEM_SETTINGS", action = Settings.ACTION_WIFI_SETTINGS, reason = "Android 10+ blocks direct Wi-Fi enable/disable for ordinary apps."))
+            operations.put(if (!ownerWifi) {
+                item(id, title, "USER_ACTION_REQUIRED", "OPEN_SYSTEM_SETTINGS",
+                    action = Settings.ACTION_WIFI_SETTINGS,
+                    reason = "Android 10+ blocks direct Wi-Fi enable/disable for ordinary apps.")
+            } else {
+                item(id, title, "UNAVAILABLE", "NONE",
+                    reason = "Privileged owner/system access is detected, but HomeDroid has no verified Wi-Fi write adapter.")
+            })
         }
         listOf("wifi.ap.enable" to "Enable Wi-Fi hotspot", "wifi.ap.disable" to "Disable Wi-Fi hotspot").forEach { (id, title) ->
-            operations.put(when {
-                !tetheringControlApiAvailable -> item(id, title, "UNAVAILABLE", "NONE", reason = "Public TetheringManager start/stop control requires Android 16 (API 36) or newer.")
-                tetherAllowed -> item(id, title, "SUPPORTED", "TETHERING_MANAGER", permission = if (privileged) "TETHER_PRIVILEGED" else "WRITE_SETTINGS", reason = "Permission path present; verify callback and resulting interface state.")
-                else -> item(id, title, "REQUIRES_PERMISSION", "REQUEST_WRITE_SETTINGS", permission = "WRITE_SETTINGS", action = Settings.ACTION_MANAGE_WRITE_SETTINGS, reason = "Tethering requires TETHER_PRIVILEGED or special WRITE_SETTINGS access." )
-            })
+            operations.put(item(
+                id, title, "UNAVAILABLE", "NONE",
+                reason = if (!tetheringControlApiAvailable) {
+                    "Public TetheringManager start/stop control requires Android 16 (API 36) or newer."
+                } else {
+                    "Android exposes a tethering control API, but HomeDroid has no implemented and verified execution adapter; permissions alone do not make this operation available."
+                }
+            ))
         }
         val noRootCapabilities = JSONArray().also { out ->
             RouterNoRootPolicy.evaluate(
