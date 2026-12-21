@@ -9060,7 +9060,7 @@ async function updateRouterEventHistory() {
       (events.length ? events.map(event =>
         '<div class="router-line"><b>'+esc(event.type.replace(/_/g,' '))+'</b><span class="hint">'+esc(event.interfaceName || 'system')+' · '+esc(new Date(event.observedAtEpochMs).toLocaleString())+'</span><div class="hint">'+esc(event.message)+'</div></div>'
       ).join('') : '<p class="hint">No network changes observed in this session.</p>')+
-      '<p class="hint">Bounded in-memory session history; cleared when the dashboard process restarts.</p>';
+      '<p class="hint">Saved in app-private storage; cleared when app data is cleared. Sampling runs while the Router dashboard polls.</p>';
   } catch (_) {
     target.innerHTML = '<h2>Recent network events</h2><p class="hint">Event history is temporarily unavailable.</p>';
   }
