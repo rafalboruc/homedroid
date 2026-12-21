@@ -58,6 +58,23 @@ class RouterTrafficHistoryCoreTest {
         assertTrue(restored.events(100).any { it.id > saved.maxOf { event -> event.id } })
     }
 
+
+    @Test fun restoreSkipsMalformedPersistedEventsInsteadOfFailingTheRouterApi() {
+        val monitor = RouterTrafficHistoryCore()
+        monitor.restore(listOf(
+            RouterTrafficHistoryCore.Event(1L, 10L, "VALID", "wlan0", "valid event"),
+            RouterTrafficHistoryCore.Event(0L, 11L, "INVALID_ID", null, "bad id"),
+            RouterTrafficHistoryCore.Event(2L, -1L, "INVALID_TIME", null, "bad time"),
+            RouterTrafficHistoryCore.Event(3L, 12L, " ", null, "blank type"),
+            RouterTrafficHistoryCore.Event(4L, 13L, "INVALID_MESSAGE", null, " "),
+            RouterTrafficHistoryCore.Event(1L, 14L, "DUPLICATE", null, "duplicate id"),
+        ))
+        assertEquals(1, monitor.events(10).size)
+        assertEquals("VALID", monitor.events(10).single().type)
+        monitor.observe(20L, emptyList())
+        assertTrue(monitor.events(10).any { it.id == 2L })
+    }
+
     @Test fun eventHistoryIsNewestFirstAndBounded() {
         val monitor = RouterTrafficHistoryCore(maxEvents = 3)
         monitor.observe(1L, emptyList())
