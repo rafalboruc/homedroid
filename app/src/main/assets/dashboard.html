@@ -9061,20 +9061,21 @@ function updateRouterTraffic(data) {
 async function updateRouterEventHistory() {
   const target = document.querySelector('#routerEventHistory');
   if (!target) return;
+  const copy = routerText();
   try {
     const data = await api('router/v1/events');
     const events = data.items || [];
-    target.innerHTML = '<div class="job-head"><h2 class="grow">Recent network events</h2><span class="badge plain">'+events.length+' / '+(data.retentionLimit || 100)+'</span></div>'+
+    target.innerHTML = '<div class="job-head"><h2 class="grow">'+esc(copy.eventHistory)+'</h2><span class="badge plain">'+events.length+' / '+(data.retentionLimit || 100)+'</span></div>'+
       (events.length ? events.map(event => {
         const type = String(event.type || 'NETWORK_EVENT').replace(/_/g,' ');
         const source = event.interfaceName || event.networkKey || 'system';
         const when = Number.isFinite(Number(event.observedAtEpochMs))
           ? new Date(Number(event.observedAtEpochMs)).toLocaleString() : '—';
         return '<div class="router-line"><b>'+esc(type)+'</b><span class="hint">'+esc(source)+' · '+esc(when)+'</span><div class="hint">'+esc(event.message || '')+'</div></div>';
-      }).join('') : '<p class="hint">No network changes recorded yet.</p>')+
-      '<p class="hint">Network-state events are collected while the server service is running. Byte-rate samples are collected while the Router dashboard polls. History is stored in app-private storage and cleared when app data is cleared.</p>';
+      }).join('') : '<p class="hint">'+esc(copy.noNetworkEvents)+'</p>')+
+      '<p class="hint">'+esc(copy.networkEventsService+' '+copy.trafficSamplingDashboard+' '+copy.eventHistoryStorage)+'</p>';
   } catch (_) {
-    target.innerHTML = '<h2>Recent network events</h2><p class="hint">Event history is temporarily unavailable.</p>';
+    target.innerHTML = '<h2>'+esc(copy.eventHistory)+'</h2><p class="hint">'+esc(copy.controlLoadFailed)+'</p>';
   }
 }
 async function pollRouterTraffic() {
