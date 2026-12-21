@@ -66,6 +66,7 @@ class RouterApi(context: android.content.Context) {
      * Lightweight read-only counter sample. This deliberately avoids rebuilding the full
      * Android network inventory (routes, telephony, tethering and hardware capabilities).
      */
+    @Synchronized
     private fun trafficSnapshot(): Response {
         val now = System.currentTimeMillis()
         val netdevs = runCatching {
