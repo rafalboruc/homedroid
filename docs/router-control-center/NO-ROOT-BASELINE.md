@@ -19,7 +19,8 @@ A phone cannot become a transparent, general-purpose IP router merely because An
 - Shared read-only inventory of Android Networks, LinkProperties and visible kernel interfaces.
 - Per-interface TrafficStats where supported (Android 12 / API 31+).
 - Tethering inventory callbacks (Android 11 / API 30+), without assuming that this reveals connected client identities.
-- Wi-Fi and tethering control only through a verified public API/permission path or a user handoff to Android Settings.
+- Wi-Fi control falls back to Android Settings for ordinary apps; HomeDroid does not yet include a direct write adapter.
+- Tethering control is advertised as unavailable until a real execution adapter is implemented, even on Android 16+ or when a permission path exists.
 - Existing proxy/repeater services remain application-level forwarding paths; they are not transparent IP forwarding.
 
 ## Explicitly not promised
@@ -39,6 +40,6 @@ The ordinary-app build does not apply system routes, configure kernel NAT, toggl
 
 1. Expose the no-root capability catalog from the Router API and use it in both clients.
 2. Add a real VpnService adapter with a consent flow only if the product needs app-scoped VPN routing.
-3. Implement and verify the public tethering controller on Android 16+ where supported, with settings fallback elsewhere.
+3. Implement and verify a public tethering controller on Android 16+ where supported, with a settings handoff elsewhere; keep it unavailable until callback and read-back verification pass.
 4. Add an event/history service and persistent monitoring without overstating per-client visibility.
 5. Validate behavior on the target handset and OEM firmware before enabling write controls.
