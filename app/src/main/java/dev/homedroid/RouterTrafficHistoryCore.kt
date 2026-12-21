@@ -98,6 +98,7 @@ internal class RouterTrafficHistoryCore(
             }
             .distinctBy { it.id }
             .sortedBy { it.id }
+            .toList()
             .takeLast(maxEvents)
             .forEach(history::addLast)
         nextEventId = (history.lastOrNull()?.id ?: 0L) + 1L
