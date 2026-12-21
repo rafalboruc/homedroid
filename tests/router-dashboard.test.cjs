@@ -5,6 +5,10 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 
 const html = fs.readFileSync('app/src/main/assets/dashboard.html', 'utf8');
+assert.match(html, /controlSupported:'Available'/, 'available capabilities use a neutral availability label');
+assert.match(html, /controlSupported:'Dostępne'/, 'Polish availability label is neutral');
+assert.match(html, /controlUnavailable:'Unavailable'/, 'unavailable capabilities do not imply an Android-version limitation');
+assert.match(html, /controlUnavailable:'Niedostępne'/, 'Polish unavailable label is generic');
 const start = html.indexOf('async function updateRouterEventHistory()');
 const end = html.indexOf('\nasync function pollRouterTraffic()', start);
 assert.ok(start >= 0 && end > start, 'Router event renderer is present');
