@@ -46,9 +46,11 @@ class RouterNoRootPolicyTest {
         assertEquals("UNAVAILABLE", capabilities(api = 35, writeSettings = true).getValue("tethering.control").status)
     }
 
-    @Test fun ownerWifiPathDoesNotGrantRoutingNatOrFirewallCapabilities() {
+    @Test fun ownerWifiExemptionDoesNotClaimAnUnimplementedAdapterOrGrantRouterPrivileges() {
         val result = capabilities(ownerWifi = true)
         assertEquals("UNAVAILABLE", result.getValue("wifi.station.control").status)
+        assertEquals("UNAVAILABLE", result.getValue("wifi.station.control").accessLevel)
+        assertEquals("NONE", result.getValue("wifi.station.control").adapterId)
         assertEquals("UNAVAILABLE", result.getValue("routes.apply").status)
         assertEquals("UNAVAILABLE", result.getValue("nat.configure").status)
         assertEquals("UNAVAILABLE", result.getValue("firewall.packet_rules.apply").status)
