@@ -20,7 +20,7 @@ A phone cannot become a transparent, general-purpose IP router merely because An
 - Per-interface TrafficStats where supported (Android 12 / API 31+), with server-calculated byte rates.
 - A bounded 100-event history of observed interface appearance/removal and counter resets, stored in app-private preferences. It does not infer WAN/SIM/client identity and is cleared when app data is cleared.
 - Tethering inventory callbacks through the currently implemented Android 16 / API 36+ adapter, without assuming that this reveals connected client identities.
-- Wi-Fi control falls back to Android Settings for ordinary apps; HomeDroid does not yet include a direct write adapter.
+- On Android 10+, Wi-Fi radio changes require a manual handoff to Android Settings; the current dashboard reports this requirement but does not yet provide a clickable handoff.
 - Tethering control is advertised as unavailable until a real execution adapter is implemented, even on Android 16+ or when a permission path exists.
 - Existing proxy/repeater services remain application-level forwarding paths; they are not transparent IP forwarding.
 
