@@ -9083,9 +9083,7 @@ function routerControlAvailabilityHtml(data,c) {
     USER_ACTION_REQUIRED:c.controlUserAction,
     REQUIRES_PERMISSION:c.controlPermission,
     UNAVAILABLE:c.controlUnavailable,
-    AVAILABLE:'Available',
-    USER_ACTION_REQUIRED:c.controlUserAction,
-    REQUIRES_PERMISSION:c.controlPermission
+    AVAILABLE:c.controlSupported
   };
   const rows = (data.operations || []).map(op =>
     '<div class="router-line"><b>'+esc(labels[op.id] || op.title || op.id)+'</b><span class="badge '+(op.status === 'SUPPORTED' ? 'running' : 'plain')+'">'+esc(statusText[op.status] || op.status || '—')+'</span>'+
