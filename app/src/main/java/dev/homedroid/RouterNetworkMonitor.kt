@@ -129,8 +129,12 @@ internal class RouterNetworkMonitor(context: Context) {
     private fun record(type: String, networkKey: String, interfaceName: String?, message: String) {
         synchronized(lock) {
             val events = readStoredEvents()
+            // Ignore malformed/overflowed IDs so corrupted preferences cannot wrap the
+            // sequence into negative values or permanently poison subsequent event writes.
             val nextId = (0 until events.length())
-                .mapNotNull { index -> events.optJSONObject(index)?.optLong("id") }
+                .mapNotNull { index ->
+                    events.optJSONObject(index)?.optLong("id")?.takeIf { it > 0L && it < Long.MAX_VALUE }
+                }
                 .maxOrNull()?.plus(1L) ?: 1L
             events.put(JSONObject()
                 .put("id", nextId)
@@ -159,7 +163,26 @@ internal class RouterNetworkMonitor(context: Context) {
                 .getString(KEY_EVENTS, null) ?: return emptyList()
             return runCatching {
                 val array = JSONArray(raw)
-                (0 until array.length()).mapNotNull { array.optJSONObject(it) }
+                (0 until array.length()).mapNotNull { index ->
+                    val stored = array.optJSONObject(index) ?: return@mapNotNull null
+                    val id = stored.optLong("id", -1L)
+                    val observedAt = stored.optLong("observedAtEpochMs", -1L)
+                    val type = stored.optString("type").trim()
+                    val networkKey = stored.optString("networkKey").trim()
+                    val message = stored.optString("message").trim()
+                    if (id <= 0L || observedAt < 0L || type.isEmpty() ||
+                        networkKey.isEmpty() || message.isEmpty()
+                    ) return@mapNotNull null
+
+                    JSONObject()
+                        .put("id", id)
+                        .put("observedAtEpochMs", observedAt)
+                        .put("type", type)
+                        .put("networkKey", networkKey)
+                        .put("interfaceName", stored.optString("interfaceName")
+                            .takeIf { it.isNotBlank() && it != "null" } ?: JSONObject.NULL)
+                        .put("message", message)
+                }
             }.getOrDefault(emptyList())
         }
     }
