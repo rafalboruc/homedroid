@@ -13,8 +13,8 @@ test('all inline dashboard JavaScript parses as valid JavaScript', () => {
   assert.ok(scripts.length > 0, 'dashboard contains inline JavaScript');
   scripts.forEach((source, index) => {
     assert.doesNotThrow(
-      () => new vm.Script(source, {filename: \`dashboard-inline-\${index + 1}.js\`}),
-      \`inline dashboard script \${index + 1} parses\`,
+      () => new vm.Script(source, {filename: 'dashboard-inline-' + (index + 1) + '.js'}),
+      'inline dashboard script ' + (index + 1) + ' parses',
     );
   });
 });
