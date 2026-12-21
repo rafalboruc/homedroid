@@ -5,6 +5,7 @@ on:
     branches: [main]
   push:
     branches: [feature/router-no-root-foundation]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -20,10 +21,10 @@ jobs:
           node-version: 24
       - name: Test dashboard scripts
         run: |
-          node tests/ipcam-dashboard.test.cjs
-          node tests/cluster-dashboard.test.cjs
-          node tests/mobile-dashboard.test.cjs
-          node tests/router-dashboard.test.cjs
+          node --test tests/ipcam-dashboard.test.cjs
+          node --test tests/cluster-dashboard.test.cjs
+          node --test tests/mobile-dashboard.test.cjs
+          node --test tests/router-dashboard.test.cjs
 
   android:
     name: Android unit tests and lint
