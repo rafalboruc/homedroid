@@ -86,6 +86,17 @@ internal class RouterTrafficHistoryCore(
     }
 
     @Synchronized
+    fun restore(events: List<Event>) {
+        history.clear()
+        events.sortedBy { it.id }.takeLast(maxEvents).forEach { event ->
+            require(event.id > 0L && event.observedAtEpochMs >= 0L)
+            require(event.type.isNotBlank() && event.message.isNotBlank())
+            history.addLast(event)
+        }
+        nextEventId = (history.lastOrNull()?.id ?: 0L) + 1L
+    }
+
+    @Synchronized
     fun events(limit: Int = 50): List<Event> {
         require(limit in 1..maxEvents)
         return history.toList().asReversed().take(limit)
