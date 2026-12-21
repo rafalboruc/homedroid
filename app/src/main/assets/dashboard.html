@@ -8870,6 +8870,10 @@ const routerCopy = {
     readAvailable:'Available to read', notAvailable:'Unavailable', access:'Access', noWarnings:'No warnings reported.',
     observed:'Observed', traffic:'Live interface traffic', rx:'RX · Received', tx:'TX · Sent', total:'Cumulative total', speed:'Current rate', live:'Live', idle:'Idle', waiting:'Waiting for sample', delayed:'Update delayed', rxTx:'Android TrafficStats counters are partial; availability depends on the interface.', none:'None reported',
     controlAvailability:'Control availability · read only', controlReadOnly:'No operation is executed by this assessment.', controlLoadFailed:'Control availability could not be read.', controlWifiSta:'Wi-Fi client', controlWifiAp:'Wi-Fi hotspot', controlSupported:'Permission path detected', controlUserAction:'System settings required', controlPermission:'Special access required', controlUnavailable:'Not available on this Android version', controlExecution:'Execution path', controlPermissionName:'Access', controlWriteSettings:'Allow modify system settings', controlTetherPrivileged:'Privileged tethering access', controlInventoryApi:'Tethering inventory API', controlControlApi:'Tethering control API', controlYes:'Available', controlNo:'Unavailable', controlContext:'App permissions and ownership',
+    eventHistory:c.eventHistory, noNetworkEvents:c.noNetworkEvents,
+    networkEventsService:'Network-state events are collected while the server service is running.',
+    trafficSamplingDashboard:'Byte-rate samples are collected while the Router dashboard polls.',
+    eventHistoryStorage:'History is stored in app-private storage and cleared when app data is cleared.',
   },
   pl: {
     title:'Router', subtitle:'Odczyt sprzętu sieciowego, sieci Androida i rzeczywistych możliwości telefonu — bez zmian konfiguracji.',
@@ -8891,6 +8895,10 @@ const routerCopy = {
     readAvailable:'Odczyt dostępny', notAvailable:'Niedostępne', access:'Poziom dostępu', noWarnings:'Brak zgłoszonych ostrzeżeń.',
     observed:'Odczytano', traffic:'Ruch interfejsu · na żywo', rx:'RX · Odbiór', tx:'TX · Wysyłanie', total:'Łącznie', speed:'Aktualna prędkość', live:'Na żywo', idle:'Bezczynny', waiting:'Oczekiwanie na próbkę', delayed:'Opóźniona aktualizacja', rxTx:'Liczniki Android TrafficStats są częściowe; dostępność zależy od interfejsu.', none:'Brak danych',
     controlAvailability:'Dostępność sterowania · tylko odczyt', controlReadOnly:'Ta ocena nie wykonuje żadnej operacji.', controlLoadFailed:'Nie udało się odczytać dostępności sterowania.', controlWifiSta:'Klient Wi-Fi', controlWifiAp:'Hotspot Wi-Fi', controlSupported:'Wykryto ścieżkę uprawnień', controlUserAction:'Wymagane ustawienia systemowe', controlPermission:'Wymagany dostęp specjalny', controlUnavailable:'Niedostępne w tej wersji Androida', controlExecution:'Ścieżka wykonania', controlPermissionName:'Dostęp', controlWriteSettings:'Zezwolenie na modyfikowanie ustawień', controlTetherPrivileged:'Uprzywilejowany dostęp do tetheringu', controlInventoryApi:'API inwentaryzacji tetheringu', controlControlApi:'API sterowania tetheringiem', controlYes:'Dostępne', controlNo:'Niedostępne', controlContext:'Uprawnienia i status aplikacji',
+    eventHistory:'Ostatnie zdarzenia sieciowe', noNetworkEvents:'Nie zarejestrowano jeszcze zmian sieci.',
+    networkEventsService:'Zmiany stanu sieci są rejestrowane, gdy działa usługa serwera.',
+    trafficSamplingDashboard:'Próbki prędkości transferu są zbierane podczas odświeżania panelu Router.',
+    eventHistoryStorage:'Historia jest zapisywana w prywatnych danych aplikacji i usuwana po wyczyszczeniu jej danych.',
   },
 };
 // The Android WebView passes its resolved app locale in the page URL. Ordinary browsers use their own language.
@@ -9280,7 +9288,7 @@ async function renderRouter() {
       '<div class="card pad" style="margin-top:16px"><h2>'+esc(c.tethering)+'</h2>'+tetheredHtml+'</div>'+
       activeConnectionHtml +
       routerControlAvailabilityHtml(controlAvailability,c)+
-      '<div class="card pad" id="routerEventHistory" style="margin-top:16px"><h2>Recent network events</h2><p class="hint">'+esc(c.loading)+'</p></div>'+
+      '<div class="card pad" id="routerEventHistory" style="margin-top:16px"><h2>'+esc(c.eventHistory)+'</h2><p class="hint">'+esc(c.loading)+'</p></div>'+
       '<h2>'+esc(c.capabilities)+'</h2>'+capabilityHtml+
       '<div class="card pad" style="margin-top:16px"><div class="job-head"><h2 class="grow">'+esc(c.warnings)+'</h2><span class="badge plain">'+(d.warnings || []).length+'</span></div>'+
       ((d.warnings || []).map(x => '<p class="hint">'+esc(x)+'</p>').join('') || '<p class="hint">'+esc(c.noWarnings)+'</p>')+
