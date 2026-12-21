@@ -1,7 +1,7 @@
 package dev.homedroid
 
 /**
- * Process-local, bounded history derived only from kernel interface counters.
+ * Bounded event history derived only from kernel interface counters; the API persists events in app-private preferences.
  *
  * It deliberately records interface presence/counter discontinuities, not guessed WAN,
  * SIM, modem, client or routing events. Counter values are cumulative kernel observations.
