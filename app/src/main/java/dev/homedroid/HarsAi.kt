@@ -298,9 +298,18 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
      * HMAC and replay nonce, and never claims a CAN address.
      */
     private fun sendAndroidUdpHeartbeatIfConfigured(hostOverride: String? = null) {
-        val host = hostOverride ?: prefs.getString("host", "").orEmpty()
-        if (host.isBlank()) return
-        sendAndroidUdpHeartbeat(host, HarsLabCore.ANDROID_AI_UDP_PORT)
+        val primary = hostOverride ?: prefs.getString("host", "").orEmpty()
+        val candidates = if (hostOverride != null) listOf(primary) else
+            routeCandidates(primary, prefs.getInt("port", HarsLabCore.DEFAULT_PORT)).map { it.first }.distinct()
+        if (candidates.isEmpty()) return
+        var lastError: Exception? = null
+        for (host in candidates) {
+            try {
+                sendAndroidUdpHeartbeat(host, HarsLabCore.ANDROID_AI_UDP_PORT)
+                return
+            } catch (e: Exception) { lastError = e }
+        }
+        throw IOException("All configured HARS-LAB UDP heartbeat paths failed: ${lastError?.message ?: "no path configured"}", lastError)
     }
 
     private fun sendAndroidUdpHeartbeat(host: String, udpPort: Int, network: Network? = null) {
