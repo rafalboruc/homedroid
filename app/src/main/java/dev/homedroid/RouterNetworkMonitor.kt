@@ -46,7 +46,13 @@ internal class RouterNetworkMonitor(context: Context) {
                 append('|')
                 append(capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED))
                 append('|')
-                append(capabilities.transportTypes.sorted().joinToString(","))
+                append(listOf(
+                    NetworkCapabilities.TRANSPORT_WIFI to "wifi",
+                    NetworkCapabilities.TRANSPORT_CELLULAR to "cellular",
+                    NetworkCapabilities.TRANSPORT_ETHERNET to "ethernet",
+                    NetworkCapabilities.TRANSPORT_BLUETOOTH to "bluetooth",
+                    NetworkCapabilities.TRANSPORT_VPN to "vpn",
+                ).filter { capabilities.hasTransport(it.first) }.joinToString(",") { it.second })
             }
             val changed = synchronized(lock) {
                 networkKeys.putIfAbsent(network, key)
