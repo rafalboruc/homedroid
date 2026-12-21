@@ -1834,15 +1834,35 @@ html[data-skin^="el-capitane"] * { scrollbar-width: thin; scrollbar-color: color
 
     <section data-view="hars-ai" class="hidden">
       <div class="page-head"><div class="grow"><h1>HARS AI</h1><div class="sub">One assistant with independent access controls for HARS-LAB and Android system tools.</div></div><button class="btn ghost sm" data-act="harsAiRefresh">Refresh</button></div>
+      <style>
+        [data-view="hars-ai"] { min-width:0; }
+        [data-view="hars-ai"] .hars-route-grid { display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:10px;margin-top:12px; }
+        [data-view="hars-ai"] .hars-route { min-width:0;border:1px solid var(--line);border-radius:12px;padding:12px;display:grid;gap:9px; }
+        [data-view="hars-ai"] .hars-route-head { display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0; }
+        [data-view="hars-ai"] .hars-route-head strong { min-width:0;overflow-wrap:anywhere; }
+        [data-view="hars-ai"] input,[data-view="hars-ai"] textarea,[data-view="hars-ai"] select,[data-view="hars-ai"] button { min-width:0;max-width:100%; }
+        [data-view="hars-ai"] .hars-actions { display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px; }
+        [data-view="hars-ai"] .hars-actions .btn { flex:0 1 auto;white-space:normal;overflow-wrap:anywhere; }
+        [data-view="hars-ai"] pre,[data-view="hars-ai"] .mono,[data-view="hars-ai"] .ai-msg,[data-view="hars-ai"] .meta { min-width:0;max-width:100%;overflow-wrap:anywhere;word-break:break-word; }
+        [data-view="hars-ai"] pre { white-space:pre-wrap;overflow-x:auto; }
+        [data-view="hars-ai"] .ai-chat,[data-view="hars-ai"] .ai-log,[data-view="hars-ai"] .card { min-width:0; }
+        [data-view="hars-ai"] .ai-input { min-width:0; }
+        [data-view="hars-ai"] .ai-input textarea { min-width:0;width:100%; }
+        @media(max-width:560px) { [data-view="hars-ai"] .hars-actions .btn { flex:1 1 145px; } [data-view="hars-ai"] .hars-actions #harsAiConnection { flex:1 1 100%; } }
+      </style>
       <div class="card pad">
-        <div class="job-head"><h2 class="grow" style="margin:0">HARS-LAB connection</h2><span class="badge plain">Read-only</span></div>
-        <div class="grid" style="grid-template-columns:minmax(0,2fr) minmax(110px,1fr);margin-top:12px">
-          <label class="field">HARS-LAB IP address or hostname<input id="harsAiHost" type="text" inputmode="text" placeholder="10.149.172.92, fd00::92 or hars-thinkpad" autocomplete="off"></label>
-          <label class="field">Port<input id="harsAiPort" type="number" min="1" max="65535" value="8080"></label>
+        <div class="job-head" style="flex-wrap:wrap"><h2 class="grow" style="margin:0">HARS-LAB connection paths</h2><span class="badge plain">One server · shared token</span></div>
+        <p class="hint" style="margin:8px 0 0">Add the address that HARS-LAB exposes on each network interface. The five paths lead to the same server; they are not five separate servers. Use the same port unless that interface is configured differently.</p>
+        <div class="hars-route-grid">
+          <label class="hars-route"><span class="hars-route-head"><strong>LAN · Ethernet</strong><span class="badge plain">1</span></span><input id="harsAiLanHost" type="text" inputmode="text" placeholder="LAN IP / hostname" autocomplete="off" aria-label="LAN address"><input id="harsAiLanPort" type="number" min="1" max="65535" value="8080" aria-label="LAN port"></label>
+          <label class="hars-route"><span class="hars-route-head"><strong>Wi-Fi · PCI internal</strong><span class="badge plain">2</span></span><input id="harsAiPciHost" type="text" inputmode="text" placeholder="Internal Wi-Fi IP" autocomplete="off" aria-label="Internal PCI Wi-Fi address"><input id="harsAiPciPort" type="number" min="1" max="65535" value="8080" aria-label="Internal PCI Wi-Fi port"></label>
+          <label class="hars-route"><span class="hars-route-head"><strong>Wi-Fi · USB adapter</strong><span class="badge plain">3</span></span><input id="harsAiUsbWifiHost" type="text" inputmode="text" placeholder="USB Wi-Fi IP" autocomplete="off" aria-label="USB Wi-Fi address"><input id="harsAiUsbWifiPort" type="number" min="1" max="65535" value="8080" aria-label="USB Wi-Fi port"></label>
+          <label class="hars-route"><span class="hars-route-head"><strong>Bluetooth · PAN</strong><span class="badge plain">4</span></span><input id="harsAiBtHost" type="text" inputmode="text" placeholder="Bluetooth PAN IP" autocomplete="off" aria-label="Bluetooth PAN address"><input id="harsAiBtPort" type="number" min="1" max="65535" value="8080" aria-label="Bluetooth PAN port"></label>
+          <label class="hars-route"><span class="hars-route-head"><strong>USB · RNDIS network</strong><span class="badge plain">5</span></span><input id="harsAiUsbHost" type="text" inputmode="text" placeholder="USB network IP" autocomplete="off" aria-label="USB RNDIS address"><input id="harsAiUsbPort" type="number" min="1" max="65535" value="8080" aria-label="USB RNDIS port"></label>
         </div>
-        <label class="field" style="margin-top:10px">HARS-LAB shared heartbeat token<input id="harsAiToken" type="password" autocomplete="new-password" placeholder="Paste the same secret configured on Fedora"></label>
-        <div class="row" style="flex-wrap:wrap"><button class="btn primary" data-act="harsAiSave">Save connection</button><button class="btn" data-act="harsAiClearToken">Clear heartbeat token</button><button class="btn" data-act="harsAiStatus">Read status</button><button class="btn" data-act="harsAiEvents">Read recent events</button><button class="btn" data-act="harsAiProtocolStatus">Read LINK status</button><button class="btn" data-act="harsAiProtocolEvents">Read LINK events</button><span id="harsAiConnection" class="hint grow" style="min-width:0;overflow-wrap:anywhere;word-break:break-word">Not configured</span></div>
-        <div class="hint" style="margin-top:8px">Telemetry remains read-only. The heartbeat uses a signed HMAC-SHA256 POST every 5 seconds; the shared secret is encrypted in Android Keystore and is never sent over Wi-Fi. Configure the same secret on Fedora as HARS_ANDROID_AI_TOKEN. Status/events remain GET-only.</div>
+        <label class="field" style="margin-top:12px">Shared HARS-LAB heartbeat token<input id="harsAiToken" type="password" autocomplete="new-password" placeholder="Same secret as HARS_ANDROID_AI_TOKEN on Fedora"></label>
+        <div class="hars-actions"><button class="btn primary" data-act="harsAiSave">Save paths</button><button class="btn" data-act="harsAiClearToken">Clear shared token</button><button class="btn" data-act="harsAiStatus">Read status</button><button class="btn" data-act="harsAiEvents">Recent events</button><button class="btn" data-act="harsAiProtocolStatus">LINK status</button><button class="btn" data-act="harsAiProtocolEvents">LINK events</button><span id="harsAiConnection" class="hint grow" style="min-width:0;overflow-wrap:anywhere;word-break:break-word">Not configured</span></div>
+        <div class="hint" style="margin-top:10px">The Bluetooth path requires Bluetooth PAN networking; the USB path requires a network interface such as RNDIS. A USB Wi-Fi adapter is a separate path. HARS-LAB must listen on each configured address/port. The shared secret is stored encrypted in Android Keystore; status and event requests remain read-only.</div>
       </div>
       <div class="card pad" style="margin-top:16px">
         <h2 style="margin-top:0">Agent tool access</h2>
@@ -9525,11 +9545,21 @@ function drawHarsAiAudit() {
 async function renderHarsAi() {
   const [settings, audit, ai, pending] = await Promise.all([api('hars-ai/settings'), api('hars-ai/audit?limit=60').catch(() => ({entries: []})), api('ai').catch(() => ({models: []})), api('mcp/agent/pending').catch(() => ({pending: []}))]);
   harsx.settings = settings; harsx.audit = audit.entries || []; harsx.models = ai.models || []; harsx.pending = pending.pending || [];
-  if (document.activeElement !== $('#harsAiHost')) $('#harsAiHost').value = settings.host || '';
-  if (document.activeElement !== $('#harsAiPort')) $('#harsAiPort').value = settings.port || 8080;
+  const routeFields = [
+    ['lan','harsAiLanHost','harsAiLanPort'],['wifi_pci','harsAiPciHost','harsAiPciPort'],
+    ['wifi_usb','harsAiUsbWifiHost','harsAiUsbWifiPort'],['bluetooth_pan','harsAiBtHost','harsAiBtPort'],
+    ['usb_rndis','harsAiUsbHost','harsAiUsbPort']
+  ];
+  const routes = Array.isArray(settings.routes) ? settings.routes : [];
+  routeFields.forEach(([id,hostId,portId]) => {
+    const route = routes.find(x => x.id === id) || (id === 'lan' ? {host:settings.host,port:settings.port} : {});
+    if (document.activeElement !== $('#'+hostId)) $('#'+hostId).value = route.host || '';
+    if (document.activeElement !== $('#'+portId)) $('#'+portId).value = route.port || 8080;
+  });
   if (document.activeElement !== $('#harsAiToken')) $('#harsAiToken').value = '';
-  $('#harsAiConnection').textContent = (settings.configured ? `Configured · ${settings.host}:${settings.port}` : 'Not configured') +
-    (settings.heartbeatConfigured ? ' · Android AI heartbeat secured' : ' · heartbeat token missing');
+  const configuredRoutes = routes.filter(x => x.enabled !== false && x.host);
+  $('#harsAiConnection').textContent = (configuredRoutes.length ? `Configured paths: ${configuredRoutes.length}/5` : 'No network path configured') +
+    (settings.heartbeatConfigured ? ' · shared heartbeat token secured' : ' · shared token missing');
   setSwitch($('#harsAiHarsTools'), settings.harsToolsEnabled !== false);
   setSwitch($('#harsAiAndroidTools'), settings.androidToolsEnabled === true);
   $('#harsAiAccessHint').textContent = settings.androidWriteAllowed
@@ -9631,8 +9661,15 @@ Object.assign(ACT, {
   },
   async harsAiSave() {
     try {
+      const routes = [
+        {id:'lan',label:'LAN Ethernet',host:$('#harsAiLanHost').value.trim(),port:Number($('#harsAiLanPort').value||8080),priority:1,enabled:!!$('#harsAiLanHost').value.trim()},
+        {id:'wifi_pci',label:'Wi-Fi PCI',host:$('#harsAiPciHost').value.trim(),port:Number($('#harsAiPciPort').value||8080),priority:2,enabled:!!$('#harsAiPciHost').value.trim()},
+        {id:'wifi_usb',label:'Wi-Fi USB',host:$('#harsAiUsbWifiHost').value.trim(),port:Number($('#harsAiUsbWifiPort').value||8080),priority:3,enabled:!!$('#harsAiUsbWifiHost').value.trim()},
+        {id:'bluetooth_pan',label:'Bluetooth PAN',host:$('#harsAiBtHost').value.trim(),port:Number($('#harsAiBtPort').value||8080),priority:4,enabled:!!$('#harsAiBtHost').value.trim()},
+        {id:'usb_rndis',label:'USB RNDIS',host:$('#harsAiUsbHost').value.trim(),port:Number($('#harsAiUsbPort').value||8080),priority:5,enabled:!!$('#harsAiUsbHost').value.trim()}
+      ];
       harsx.settings = await api('hars-ai/settings', {method: 'POST', body: {
-        host: $('#harsAiHost').value.trim(), port: Number($('#harsAiPort').value || 8080),
+        routes, host: routes.find(x=>x.enabled)?.host || '', port: routes.find(x=>x.enabled)?.port || 8080,
         token: $('#harsAiToken').value.trim()
       }});
       $('#harsAiToken').value = '';
@@ -9644,7 +9681,13 @@ Object.assign(ACT, {
   async harsAiClearToken() {
     try {
       harsx.settings = await api('hars-ai/settings', {method: 'POST', body: {
-        host: $('#harsAiHost').value.trim(), port: Number($('#harsAiPort').value || 8080), clearToken: true
+        routes: [
+          {id:'lan',label:'LAN Ethernet',host:$('#harsAiLanHost').value.trim(),port:Number($('#harsAiLanPort').value||8080),priority:1,enabled:!!$('#harsAiLanHost').value.trim()},
+          {id:'wifi_pci',label:'Wi-Fi PCI',host:$('#harsAiPciHost').value.trim(),port:Number($('#harsAiPciPort').value||8080),priority:2,enabled:!!$('#harsAiPciHost').value.trim()},
+          {id:'wifi_usb',label:'Wi-Fi USB',host:$('#harsAiUsbWifiHost').value.trim(),port:Number($('#harsAiUsbWifiPort').value||8080),priority:3,enabled:!!$('#harsAiUsbWifiHost').value.trim()},
+          {id:'bluetooth_pan',label:'Bluetooth PAN',host:$('#harsAiBtHost').value.trim(),port:Number($('#harsAiBtPort').value||8080),priority:4,enabled:!!$('#harsAiBtHost').value.trim()},
+          {id:'usb_rndis',label:'USB RNDIS',host:$('#harsAiUsbHost').value.trim(),port:Number($('#harsAiUsbPort').value||8080),priority:5,enabled:!!$('#harsAiUsbHost').value.trim()}
+        ], host: $('#harsAiLanHost').value.trim(), port: Number($('#harsAiLanPort').value || 8080), clearToken: true
       }});
       $('#harsAiToken').value = '';
       $('#harsAiConnection').textContent = 'Heartbeat token cleared · Android participant will go OFFLINE';
