@@ -263,29 +263,34 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
     }
 
     private fun postToolJson(host: String, port: Int, path: String, body: JSONObject): JSONObject {
-        val endpoint = HarsLabCore.toolEndpoint(host, port, path)
-        val bytes = body.toString().toByteArray(Charsets.UTF_8)
-        val connection = (URL(endpoint).openConnection() as HttpURLConnection).apply {
-            requestMethod = "POST"
-            connectTimeout = 2500
-            readTimeout = 360_000
-            instanceFollowRedirects = false
-            doOutput = true
-            setRequestProperty("Content-Type", "application/json; charset=utf-8")
-            setRequestProperty("Accept", "application/json")
-            setFixedLengthStreamingMode(bytes.size)
+        var lastError: Exception? = null
+        for ((candidateHost, candidatePort) in routeCandidates(host, port)) {
+            try {
+                val endpoint = HarsLabCore.toolEndpoint(candidateHost, candidatePort, path)
+                val bytes = body.toString().toByteArray(Charsets.UTF_8)
+                val connection = (URL(endpoint).openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"; connectTimeout = 2500; readTimeout = 360_000
+                    instanceFollowRedirects = false; doOutput = true
+                    setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                    setRequestProperty("Accept", "application/json"); setFixedLengthStreamingMode(bytes.size)
+                }
+                try {
+                    connection.outputStream.use { it.write(bytes) }
+                    val status = connection.responseCode
+                    val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+                    val response = stream?.use { it.readBytes() } ?: ByteArray(0)
+                    if (response.size > HarsLabCore.MAX_RESPONSE_BYTES) throw IOException("Fedora AI tool response is too large")
+                    val json = try { JSONObject(response.toString(Charsets.UTF_8)) }
+                        catch (_: Exception) { throw IOException("Fedora returned invalid AI tool JSON (HTTP $status)") }
+                    if (status !in 200..299) throw McpCore.ToolError(json.optString("error").ifBlank { "Fedora AI tool HTTP $status" })
+                    return json
+                } finally { connection.disconnect() }
+            } catch (e: Exception) {
+                if (e is McpCore.ToolError) throw e
+                lastError = e
+            }
         }
-        try {
-            connection.outputStream.use { it.write(bytes) }
-            val status = connection.responseCode
-            val stream = if (status in 200..299) connection.inputStream else connection.errorStream
-            val response = stream?.use { it.readBytes() } ?: ByteArray(0)
-            if (response.size > HarsLabCore.MAX_RESPONSE_BYTES) throw IOException("Fedora AI tool response is too large")
-            val json = try { JSONObject(response.toString(Charsets.UTF_8)) }
-                catch (_: Exception) { throw IOException("Fedora returned invalid AI tool JSON (HTTP $status)") }
-            if (status !in 200..299) throw McpCore.ToolError(json.optString("error").ifBlank { "Fedora AI tool HTTP $status" })
-            return json
-        } finally { connection.disconnect() }
+        throw IOException("All configured HARS-LAB paths failed: ${lastError?.message ?: "no path configured"}", lastError)
     }
     /**
      * Authenticated Android participant heartbeat over the shared HARS UDP transport.
@@ -293,9 +298,18 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
      * HMAC and replay nonce, and never claims a CAN address.
      */
     private fun sendAndroidUdpHeartbeatIfConfigured(hostOverride: String? = null) {
-        val host = hostOverride ?: prefs.getString("host", "").orEmpty()
-        if (host.isBlank()) return
-        sendAndroidUdpHeartbeat(host, HarsLabCore.ANDROID_AI_UDP_PORT)
+        val primary = hostOverride ?: prefs.getString("host", "").orEmpty()
+        val candidates = if (hostOverride != null) listOf(primary) else
+            routeCandidates(primary, prefs.getInt("port", HarsLabCore.DEFAULT_PORT)).map { it.first }.distinct()
+        if (candidates.isEmpty()) return
+        var lastError: Exception? = null
+        for (host in candidates) {
+            try {
+                sendAndroidUdpHeartbeat(host, HarsLabCore.ANDROID_AI_UDP_PORT)
+                return
+            } catch (e: Exception) { lastError = e }
+        }
+        throw IOException("All configured HARS-LAB UDP heartbeat paths failed: ${lastError?.message ?: "no path configured"}", lastError)
     }
 
     private fun sendAndroidUdpHeartbeat(host: String, udpPort: Int, network: Network? = null) {
@@ -352,44 +366,46 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
         val token = secrets.get("android_ai_token").orEmpty()
         if (host.isBlank() || token.isBlank()) return
         val port = portOverride ?: prefs.getInt("port", HarsLabCore.DEFAULT_PORT)
-        val endpoint = HarsLabCore.heartbeatEndpoint(host, port)
+        val candidates = if (network != null || hostOverride != null) listOf(host to port) else routeCandidates(host, port)
         val deviceId = androidDeviceId()
         val (model, state) = ai.harsHeartbeatSnapshot()
         val appVersion = runCatching {
             @Suppress("DEPRECATION")
             ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName.orEmpty()
         }.getOrDefault("")
-        val timestamp = System.currentTimeMillis() / 1000L
-        val signature = HarsLabCore.androidAiSignature(token, timestamp, deviceId, model, state, appVersion)
-        val payload = JSONObject().put("timestamp", timestamp).put("device_id", deviceId)
-            .put("model", model).put("local_ai_state", state).put("app_version", appVersion)
-            .put("signature", signature).toString().toByteArray(Charsets.UTF_8)
-        val connection = ((network?.openConnection(URL(endpoint)) ?: URL(endpoint).openConnection()) as HttpURLConnection).apply {
-            requestMethod = "POST"
-            connectTimeout = 2500
-            readTimeout = 3500
-            instanceFollowRedirects = false
-            doOutput = true
-            setRequestProperty("Content-Type", "application/json; charset=utf-8")
-            setRequestProperty("Accept", "application/json")
-            setFixedLengthStreamingMode(payload.size)
+        var lastError: Exception? = null
+        for ((candidateHost, candidatePort) in candidates) {
+            var connection: HttpURLConnection? = null
+            try {
+                val endpoint = HarsLabCore.heartbeatEndpoint(candidateHost, candidatePort)
+                val timestamp = System.currentTimeMillis() / 1000L
+                val signature = HarsLabCore.androidAiSignature(token, timestamp, deviceId, model, state, appVersion)
+                val payload = JSONObject().put("timestamp", timestamp).put("device_id", deviceId)
+                    .put("model", model).put("local_ai_state", state).put("app_version", appVersion)
+                    .put("signature", signature).toString().toByteArray(Charsets.UTF_8)
+                connection = ((network?.openConnection(URL(endpoint)) ?: URL(endpoint).openConnection()) as HttpURLConnection).apply {
+                    requestMethod = "POST"; connectTimeout = 2500; readTimeout = 3500
+                    instanceFollowRedirects = false; doOutput = true
+                    setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                    setRequestProperty("Accept", "application/json"); setFixedLengthStreamingMode(payload.size)
+                }
+                connection.outputStream.use { it.write(payload) }
+                val status = connection.responseCode
+                val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+                val response = stream?.use { it.readBytes() } ?: ByteArray(0)
+                if (response.size > 16 * 1024) throw IOException("MONITOR heartbeat response is too large")
+                if (status !in 200..299) throw IOException("MONITOR heartbeat HTTP $status")
+                val acknowledgement = try { JSONObject(response.toString(Charsets.UTF_8)) }
+                    catch (_: Exception) { throw IOException("MONITOR returned invalid heartbeat acknowledgement") }
+                if (!acknowledgement.optBoolean("ok") || acknowledgement.optString("participant") != "ANDROID_AI")
+                    throw IOException("Discovered endpoint did not authenticate this Android AI heartbeat")
+                return
+            } catch (e: Exception) {
+                lastError = e
+            } finally { connection?.disconnect() }
         }
-        try {
-            connection.outputStream.use { it.write(payload) }
-            val status = connection.responseCode
-            val stream = if (status in 200..299) connection.inputStream else connection.errorStream
-            val response = stream?.use { it.readBytes() } ?: ByteArray(0)
-            if (response.size > 16 * 1024) throw IOException("MONITOR heartbeat response is too large")
-            if (status !in 200..299) throw IOException("MONITOR heartbeat HTTP $status")
-            val acknowledgement = try { JSONObject(response.toString(Charsets.UTF_8)) }
-                catch (_: Exception) { throw IOException("MONITOR returned invalid heartbeat acknowledgement") }
-            if (!acknowledgement.optBoolean("ok") ||
-                acknowledgement.optString("participant") != "ANDROID_AI") {
-                throw IOException("Discovered endpoint did not authenticate this Android AI heartbeat")
-            }
-        } finally { connection.disconnect() }
+        throw IOException("All configured HARS-LAB heartbeat paths failed: ${lastError?.message ?: "no path configured"}", lastError)
     }
-
 
     /**
      * Claims one text-only MONITOR task and answers with the already-running local model.
@@ -534,32 +550,35 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
     }
 
     private fun postTaskJson(host: String, path: String, body: JSONObject): JSONObject {
-        val endpoint = HarsLabCore.taskEndpoint(host, prefs.getInt("port", HarsLabCore.DEFAULT_PORT), path)
-        val bytes = body.toString().toByteArray(Charsets.UTF_8)
-        val connection = (URL(endpoint).openConnection() as HttpURLConnection).apply {
-            requestMethod = "POST"
-            connectTimeout = 2500
-            readTimeout = 15_000
-            instanceFollowRedirects = false
-            doOutput = true
-            setRequestProperty("Content-Type", "application/json; charset=utf-8")
-            setRequestProperty("Accept", "application/json")
-            setFixedLengthStreamingMode(bytes.size)
+        var lastError: Exception? = null
+        for ((candidateHost, candidatePort) in routeCandidates(host, prefs.getInt("port", HarsLabCore.DEFAULT_PORT))) {
+            var connection: HttpURLConnection? = null
+            try {
+                val endpoint = HarsLabCore.taskEndpoint(candidateHost, candidatePort, path)
+                val bytes = body.toString().toByteArray(Charsets.UTF_8)
+                connection = (URL(endpoint).openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"; connectTimeout = 2500; readTimeout = 15_000
+                    instanceFollowRedirects = false; doOutput = true
+                    setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                    setRequestProperty("Accept", "application/json"); setFixedLengthStreamingMode(bytes.size)
+                }
+                connection.outputStream.use { it.write(bytes) }
+                val status = connection.responseCode
+                val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+                val response = stream?.use { it.readBytes() } ?: ByteArray(0)
+                if (response.size > 24 * 1024) throw IOException("HARS-LAB task response is too large")
+                if (status !in 200..299) {
+                    val bodyText = response.toString(Charsets.UTF_8)
+                    val detail = try { JSONObject(bodyText).optString("error") } catch (_: Exception) { bodyText }
+                    throw TaskHttpException(status, "MONITOR task API HTTP $status" +
+                        if (detail.isBlank()) "" else ": ${detail.take(300)}")
+                }
+                return JSONObject(response.toString(Charsets.UTF_8))
+            } catch (e: Exception) {
+                lastError = e
+            } finally { connection?.disconnect() }
         }
-        try {
-            connection.outputStream.use { it.write(bytes) }
-            val status = connection.responseCode
-            val stream = if (status in 200..299) connection.inputStream else connection.errorStream
-            val response = stream?.use { it.readBytes() } ?: ByteArray(0)
-            if (response.size > 24 * 1024) throw IOException("HARS-LAB task response is too large")
-            if (status !in 200..299) {
-                val bodyText = response.toString(Charsets.UTF_8)
-                val detail = try { JSONObject(bodyText).optString("error") } catch (_: Exception) { bodyText }
-                throw TaskHttpException(status, "MONITOR task API HTTP $status" +
-                    if (detail.isBlank()) "" else ": ${detail.take(300)}")
-            }
-            return JSONObject(response.toString(Charsets.UTF_8))
-        } finally { connection.disconnect() }
+        throw IOException("All configured HARS-LAB task paths failed: ${lastError?.message ?: "no path configured"}", lastError)
     }
 
     fun handle(r: Request, seg: List<String>, fromPeer: Boolean = false): Response {
@@ -580,10 +599,37 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
         }
     }
 
+    private fun configuredRoutes(): List<JSONObject> {
+        val saved = runCatching { JSONArray(prefs.getString("routes", "[]").orEmpty()) }.getOrNull()
+        val routes = mutableListOf<JSONObject>()
+        if (saved != null) for (i in 0 until saved.length()) {
+            val item = saved.optJSONObject(i) ?: continue
+            if (item.optBoolean("enabled", true) && item.optString("host").isNotBlank()) routes += item
+        }
+        if (routes.isEmpty()) {
+            val legacyHost = prefs.getString("host", "").orEmpty()
+            if (legacyHost.isNotBlank()) routes += JSONObject().put("id", "lan").put("label", "Legacy address")
+                .put("host", legacyHost).put("port", prefs.getInt("port", HarsLabCore.DEFAULT_PORT))
+                .put("priority", 1).put("enabled", true)
+        }
+        return routes.sortedBy { it.optInt("priority", 99) }
+    }
+
+    private fun routeCandidates(preferredHost: String, preferredPort: Int): List<Pair<String, Int>> {
+        val result = mutableListOf<Pair<String, Int>>()
+        configuredRoutes().forEach { route ->
+            val candidate = route.optString("host").trim() to route.optInt("port", HarsLabCore.DEFAULT_PORT)
+            if (candidate.first.isNotBlank() && candidate !in result) result += candidate
+        }
+        if (preferredHost.isNotBlank() && (preferredHost to preferredPort) !in result) result += preferredHost to preferredPort
+        return result
+    }
+
     private fun settings() = JSONObject()
+        .put("routes", JSONArray().apply { configuredRoutes().forEach { put(JSONObject(it.toString())) } })
         .put("host", prefs.getString("host", "").orEmpty())
         .put("port", prefs.getInt("port", HarsLabCore.DEFAULT_PORT))
-        .put("configured", prefs.getString("host", "").orEmpty().isNotBlank())
+        .put("configured", configuredRoutes().isNotEmpty())
         .put("heartbeatConfigured", secrets.get("android_ai_token").orEmpty().isNotBlank())
         .put("automaticDiscovery", true)
         .put("discoveryState", prefs.getString("discovery_state", "SEARCHING"))
@@ -610,13 +656,39 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
         if (token.isNotEmpty() && (token.length !in 32..256 || token.any { it.isISOControl() })) {
             return Response.error(400, "HARS-LAB token must contain 32–256 printable characters")
         }
-        if (host.isNotEmpty()) {
+        val suppliedRoutes = body.optJSONArray("routes")
+        val normalizedRoutes = JSONArray()
+        if (body.has("routes") && suppliedRoutes == null) return Response.error(400, "routes must be an array")
+        if (suppliedRoutes != null) {
+            if (suppliedRoutes.length() > 20) return Response.error(400, "At most 20 HARS-LAB paths are supported")
+            for (i in 0 until suppliedRoutes.length()) {
+                val route = suppliedRoutes.optJSONObject(i) ?: return Response.error(400, "Each route must be an object")
+                val id = route.optString("id").trim()
+                val routeHost = route.optString("host").trim()
+                val routePort = route.optInt("port", HarsLabCore.DEFAULT_PORT)
+                if (id.isBlank() || id.length > 40 || routeHost.length > 253 || routePort !in 1..65535)
+                    return Response.error(400, "Each route needs a valid id, address and port")
+                if (routeHost.isNotEmpty()) try { HarsLabCore.endpoint(routeHost, routePort, HarsLabCore.STATUS_PATH) }
+                    catch (e: IllegalArgumentException) { return Response.error(400, e.message ?: "Invalid HARS-LAB route") }
+                normalizedRoutes.put(JSONObject().put("id", id).put("label", route.optString("label").take(80))
+                    .put("host", routeHost).put("port", routePort).put("priority", route.optInt("priority", i + 1))
+                    .put("enabled", route.optBoolean("enabled", routeHost.isNotEmpty())))
+            }
+        } else if (host.isNotEmpty()) {
             try { HarsLabCore.endpoint(host, port, HarsLabCore.STATUS_PATH) }
             catch (e: IllegalArgumentException) { return Response.error(400, e.message ?: "Invalid HARS-LAB address") }
         } else if (port !in 1..65535) return Response.error(400, "HARS-LAB port must be between 1 and 65535")
         val editor = prefs.edit()
-        if (body.has("host")) editor.putString("host", host)
-        if (body.has("port")) editor.putInt("port", port)
+        if (suppliedRoutes != null) {
+            editor.putString("routes", normalizedRoutes.toString())
+            val first = (0 until normalizedRoutes.length()).map { normalizedRoutes.getJSONObject(it) }
+                .firstOrNull { it.optBoolean("enabled") && it.optString("host").isNotBlank() }
+            editor.putString("host", first?.optString("host").orEmpty())
+            editor.putInt("port", first?.optInt("port", HarsLabCore.DEFAULT_PORT) ?: HarsLabCore.DEFAULT_PORT)
+        } else {
+            if (body.has("host")) editor.putString("host", host)
+            if (body.has("port")) editor.putInt("port", port)
+        }
         if (body.has("harsToolsEnabled")) editor.putBoolean("hars_tools_enabled", body.getBoolean("harsToolsEnabled"))
         if (body.has("androidToolsEnabled")) editor.putBoolean("android_tools_enabled", body.getBoolean("androidToolsEnabled"))
         check(editor.commit()) { "Could not persist HARS AI settings" }
@@ -864,11 +936,12 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
         return callFedoraTool(host, port, token, deviceId, tool, args, "MCP:$client")
     }
     private fun readHarsLab(host: String, port: Int, path: String): String {
-        val target = try { HarsLabCore.endpoint(host, port, path) }
-        catch (e: IllegalArgumentException) { throw McpCore.ToolError(e.message ?: "Invalid HARS-LAB address") }
-        val connection = try { URL(target).openConnection() as HttpURLConnection }
-        catch (e: Exception) { throw McpCore.ToolError("HARS-LAB address could not be opened: ${e.message}") }
-        try {
+        var lastError: Exception? = null
+        for ((candidateHost, candidatePort) in routeCandidates(host, port)) {
+          try {
+            val target = HarsLabCore.endpoint(candidateHost, candidatePort, path)
+            val connection = URL(target).openConnection() as HttpURLConnection
+            try {
             connection.requestMethod = "GET"
             connection.connectTimeout = 2500
             connection.readTimeout = 3500
@@ -893,13 +966,14 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
                 throw McpCore.ToolError(e.message ?: "HARS-LAB returned an invalid response")
             }
             return json.toString()
-        } catch (e: McpCore.ToolError) {
+            } finally { connection.disconnect() }
+          } catch (e: McpCore.ToolError) {
             throw e
-        } catch (e: Exception) {
-            throw McpCore.ToolError("HARS-LAB request failed: ${e.message ?: e.javaClass.simpleName}")
-        } finally {
-            connection.disconnect()
+          } catch (e: Exception) {
+            lastError = e
+          }
         }
+        throw McpCore.ToolError("All configured HARS-LAB paths failed: ${lastError?.message ?: "no path configured"}")
     }
 
     @Synchronized private fun record(

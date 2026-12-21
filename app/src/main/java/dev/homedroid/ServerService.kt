@@ -188,6 +188,7 @@ class ServerService : Service() {
     private val installer = Executors.newSingleThreadExecutor()
     private val scheduler = Executors.newSingleThreadScheduledExecutor()
     private var dashboard: Dashboard? = null
+    private var routerNetworkMonitor: RouterNetworkMonitor? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private var wifiLock: WifiManager.WifiLock? = null
     private var multicastLock: WifiManager.MulticastLock? = null
@@ -216,6 +217,7 @@ class ServerService : Service() {
         multicastLock = getSystemService(WifiManager::class.java)
             .createMulticastLock("homedroid:discovery")
             .apply { setReferenceCounted(false); acquire() }
+        routerNetworkMonitor = RouterNetworkMonitor(this).also { it.start() }
         dashboard = Dashboard(this).also {
             try {
                 it.start()
@@ -285,6 +287,8 @@ class ServerService : Service() {
         scheduler.shutdownNow()
         worker.execute(::shutdown)
         CameraService.stop(this)
+        routerNetworkMonitor?.stop()
+        routerNetworkMonitor = null
         dashboard?.stop()
         val app = applicationContext
         Thread({ runCatching { StatusWidget.refresh(app) } }, "widget").start()

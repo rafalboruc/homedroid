@@ -18,6 +18,12 @@ import java.util.Collections
 class RouterApi(context: android.content.Context) {
     private val appContext = context.applicationContext
     private val interfaces = RouterInterfaceManager(appContext)
+    private val trafficHistoryPreferences = appContext.getSharedPreferences(
+        "router_traffic_history", android.content.Context.MODE_PRIVATE
+    )
+    private val trafficHistory = RouterTrafficHistoryCore().apply {
+        restore(loadTrafficEvents())
+    }
 
     fun handle(request: Request, path: List<String>): Response {
         if (request.method != "GET") return Response.error(405, "Router inventory API is read-only")
@@ -25,6 +31,7 @@ class RouterApi(context: android.content.Context) {
         return when (path.drop(1)) {
             listOf("inventory") -> Response.json(interfaces.snapshot().toJson())
             listOf("traffic") -> trafficSnapshot()
+            listOf("events") -> trafficEvents()
             listOf("interfaces") -> Response.json(
                 JSONObject().put("items", interfaces.snapshot().kernelInterfaces.interfacesToJsonArray())
             )
@@ -59,14 +66,14 @@ class RouterApi(context: android.content.Context) {
      * Lightweight read-only counter sample. This deliberately avoids rebuilding the full
      * Android network inventory (routes, telephony, tethering and hardware capabilities).
      */
+    @Synchronized
     private fun trafficSnapshot(): Response {
         val now = System.currentTimeMillis()
-        val items = JSONArray()
         val netdevs = runCatching {
             Collections.list(NetworkInterface.getNetworkInterfaces())
         }.getOrDefault(emptyList())
 
-        netdevs.forEach { netdev ->
+        val counters = netdevs.map { netdev ->
             val rxBytes = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 runCatching { TrafficStats.getRxBytes(netdev.name) }
                     .getOrNull()?.takeIf { it >= 0L }
@@ -75,16 +82,85 @@ class RouterApi(context: android.content.Context) {
                 runCatching { TrafficStats.getTxBytes(netdev.name) }
                     .getOrNull()?.takeIf { it >= 0L }
             } else null
+            RouterTrafficHistoryCore.Counter(netdev.name, rxBytes, txBytes)
+        }
+        val previousEventId = trafficHistory.events(1).firstOrNull()?.id
+        val observed = trafficHistory.observe(now, counters)
+        if (observed.events.firstOrNull()?.id != previousEventId) persistTrafficEvents()
+        val ratesByName = observed.rates.associateBy { it.name }
+        val items = JSONArray()
 
+        counters.forEach { item ->
+            val rate = ratesByName[item.name]
             items.put(JSONObject()
-                .put("name", netdev.name)
-                .put("rxBytes", rxBytes ?: JSONObject.NULL)
-                .put("txBytes", txBytes ?: JSONObject.NULL))
+                .put("name", item.name)
+                .put("rxBytes", item.rxBytes ?: JSONObject.NULL)
+                .put("txBytes", item.txBytes ?: JSONObject.NULL)
+                .put("rxBytesPerSecond", rate?.rxBytesPerSecond ?: JSONObject.NULL)
+                .put("txBytesPerSecond", rate?.txBytesPerSecond ?: JSONObject.NULL))
         }
 
         return Response.json(JSONObject()
             .put("observedAtEpochMs", now)
-            .put("items", items))
+            .put("rateWindow", "since_previous_sample")
+            .put("samplingMode", "DASHBOARD_POLL")
+            .put("historyPersistence", "APP_PRIVATE_PREFERENCES")
+            .put("items", items)
+            .put("events", trafficHistory.events(20).toJsonArray()))
+    }
+
+    private fun trafficEvents(): Response {
+        val combined = (trafficHistory.events(100).map { event ->
+            JSONObject()
+                .put("id", event.id)
+                .put("observedAtEpochMs", event.observedAtEpochMs)
+                .put("type", event.type)
+                .put("interfaceName", event.interfaceName ?: JSONObject.NULL)
+                .put("message", event.message)
+        } + RouterNetworkMonitor.events(appContext)).sortedByDescending {
+            it.optLong("observedAtEpochMs")
+        }.take(100)
+        return Response.json(JSONObject()
+            .put("historyPersistence", "APP_PRIVATE_PREFERENCES")
+            .put("retentionLimit", 100)
+            .put("samplingMode", "SERVICE_NETWORK_CALLBACKS_AND_DASHBOARD_COUNTERS")
+            .put("items", JSONArray(combined)))
+    }
+
+    private fun loadTrafficEvents(): List<RouterTrafficHistoryCore.Event> {
+        val stored = trafficHistoryPreferences.getString("events", null) ?: return emptyList()
+        return runCatching {
+            val array = JSONArray(stored)
+            buildList {
+                for (index in 0 until array.length()) {
+                    val item = array.getJSONObject(index)
+                    add(RouterTrafficHistoryCore.Event(
+                        id = item.getLong("id"),
+                        observedAtEpochMs = item.getLong("observedAtEpochMs"),
+                        type = item.getString("type"),
+                        interfaceName = item.optString("interfaceName").takeIf { it.isNotBlank() && it != "null" },
+                        message = item.getString("message"),
+                    ))
+                }
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    private fun persistTrafficEvents() {
+        trafficHistoryPreferences.edit()
+            .putString("events", trafficHistory.events(100).toJsonArray().toString())
+            .apply()
+    }
+
+    private fun List<RouterTrafficHistoryCore.Event>.toJsonArray() = JSONArray().also { out ->
+        forEach { event ->
+            out.put(JSONObject()
+                .put("id", event.id)
+                .put("observedAtEpochMs", event.observedAtEpochMs)
+                .put("type", event.type)
+                .put("interfaceName", event.interfaceName ?: JSONObject.NULL)
+                .put("message", event.message))
+        }
     }
 
     /**
