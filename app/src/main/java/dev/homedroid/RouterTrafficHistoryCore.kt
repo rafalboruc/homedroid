@@ -88,11 +88,18 @@ internal class RouterTrafficHistoryCore(
     @Synchronized
     fun restore(events: List<Event>) {
         history.clear()
-        events.sortedBy { it.id }.takeLast(maxEvents).forEach { event ->
-            require(event.id > 0L && event.observedAtEpochMs >= 0L)
-            require(event.type.isNotBlank() && event.message.isNotBlank())
-            history.addLast(event)
-        }
+        // Preferences can be truncated or contain an older schema after an interrupted write
+        // or app upgrade. Ignore malformed entries instead of taking down the Router API.
+        events.asSequence()
+            .filter { event ->
+                event.id > 0L && event.id < Long.MAX_VALUE &&
+                    event.observedAtEpochMs >= 0L &&
+                    event.type.isNotBlank() && event.message.isNotBlank()
+            }
+            .distinctBy { it.id }
+            .sortedBy { it.id }
+            .takeLast(maxEvents)
+            .forEach(history::addLast)
         nextEventId = (history.lastOrNull()?.id ?: 0L) + 1L
     }
 
