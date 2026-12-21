@@ -8922,7 +8922,7 @@ function routerFormatRate(value) {
 }
 const routerTrafficSamples = new Map();
 const routerTrafficHistory = new Map();
-let routerTrafficTimer = 0, routerTrafficInFlight = false;
+let routerTrafficTimer = 0, routerTrafficInFlight = false, routerTrafficPollCount = 0;
 function routerTrafficSpark(history) {
   const max = Math.max(1, ...history);
   return history.map(value => '<span style="--bar-height:'+Math.max(7,Math.round(value/max*100))+'%"></span>').join('');
@@ -9015,10 +9015,12 @@ function updateRouterTraffic(data) {
     const elapsed = previous ? (now - previous.at) / 1000 : 0;
     const rx = item.rxBytes == null ? null : Number(item.rxBytes);
     const tx = item.txBytes == null ? null : Number(item.txBytes);
-    const rxRate = previous && elapsed > 0 && rx != null && previous.rx != null && rx >= previous.rx
-      ? (rx - previous.rx) / elapsed : null;
-    const txRate = previous && elapsed > 0 && tx != null && previous.tx != null && tx >= previous.tx
-      ? (tx - previous.tx) / elapsed : null;
+    const rxRate = item.rxBytesPerSecond == null
+      ? (previous && elapsed > 0 && rx != null && previous.rx != null && rx >= previous.rx ? (rx - previous.rx) / elapsed : null)
+      : Number(item.rxBytesPerSecond);
+    const txRate = item.txBytesPerSecond == null
+      ? (previous && elapsed > 0 && tx != null && previous.tx != null && tx >= previous.tx ? (tx - previous.tx) / elapsed : null)
+      : Number(item.txBytesPerSecond);
     routerTrafficSamples.set(name, {at:now, rx, tx});
     const oldHistory = routerTrafficHistory.get(name) || {rx:[],tx:[]};
     const history = {
@@ -9048,6 +9050,21 @@ function updateRouterTraffic(data) {
     });
   }
 }
+async function updateRouterEventHistory() {
+  const target = document.querySelector('#routerEventHistory');
+  if (!target) return;
+  try {
+    const data = await api('router/v1/events');
+    const events = data.items || [];
+    target.innerHTML = '<div class="job-head"><h2 class="grow">Recent network events</h2><span class="badge plain">'+events.length+' / '+(data.retentionLimit || 100)+'</span></div>'+
+      (events.length ? events.map(event =>
+        '<div class="router-line"><b>'+esc(event.type.replace(/_/g,' '))+'</b><span class="hint">'+esc(event.interfaceName || 'system')+' · '+esc(new Date(event.observedAtEpochMs).toLocaleString())+'</span><div class="hint">'+esc(event.message)+'</div></div>'
+      ).join('') : '<p class="hint">No network changes observed in this session.</p>')+
+      '<p class="hint">Bounded in-memory session history; cleared when the dashboard process restarts.</p>';
+  } catch (_) {
+    target.innerHTML = '<h2>Recent network events</h2><p class="hint">Event history is temporarily unavailable.</p>';
+  }
+}
 async function pollRouterTraffic() {
   if (!authed || tab !== 'router' || document.hidden) {
     stopRouterTrafficPolling();
@@ -9057,7 +9074,11 @@ async function pollRouterTraffic() {
   routerTrafficInFlight = true;
   try {
     const sample = await api('router/v1/traffic');
-    if (authed && tab === 'router' && !document.hidden) updateRouterTraffic(sample);
+    if (authed && tab === 'router' && !document.hidden) {
+      updateRouterTraffic(sample);
+      routerTrafficPollCount++;
+      if (routerTrafficPollCount === 1 || routerTrafficPollCount % 5 === 0) updateRouterEventHistory();
+    }
   } catch (_) {
     document.querySelectorAll('[data-traffic-status]').forEach(el => { el.textContent = routerText().delayed; });
   } finally {
@@ -9255,6 +9276,7 @@ async function renderRouter() {
       '<div class="card pad" style="margin-top:16px"><h2>'+esc(c.tethering)+'</h2>'+tetheredHtml+'</div>'+
       activeConnectionHtml +
       routerControlAvailabilityHtml(controlAvailability,c)+
+      '<div class="card pad" id="routerEventHistory" style="margin-top:16px"><h2>Recent network events</h2><p class="hint">'+esc(c.loading)+'</p></div>'+
       '<h2>'+esc(c.capabilities)+'</h2>'+capabilityHtml+
       '<div class="card pad" style="margin-top:16px"><div class="job-head"><h2 class="grow">'+esc(c.warnings)+'</h2><span class="badge plain">'+(d.warnings || []).length+'</span></div>'+
       ((d.warnings || []).map(x => '<p class="hint">'+esc(x)+'</p>').join('') || '<p class="hint">'+esc(c.noWarnings)+'</p>')+
