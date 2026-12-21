@@ -48,7 +48,24 @@ internal object RouterControlCore {
                 else -> item(id, title, "REQUIRES_PERMISSION", "REQUEST_WRITE_SETTINGS", permission = "WRITE_SETTINGS", action = Settings.ACTION_MANAGE_WRITE_SETTINGS, reason = "Tethering requires TETHER_PRIVILEGED or special WRITE_SETTINGS access." )
             })
         }
+        val noRootCapabilities = JSONArray().also { out ->
+            RouterNoRootPolicy.evaluate(
+                androidApi = Build.VERSION.SDK_INT,
+                writeSettingsGranted = writeSettings,
+                tetherPrivilegedGranted = privileged,
+                ownerOrSystemWifiControl = ownerWifi,
+            ).forEach { capability ->
+                out.put(JSONObject()
+                    .put("id", capability.id)
+                    .put("status", capability.status)
+                    .put("accessLevel", capability.accessLevel)
+                    .put("adapterId", capability.adapterId)
+                    .put("reason", capability.reason)
+                    .put("observedAtEpochMs", now))
+            }
+        }
         return JSONObject().put("apiVersion", 1).put("readOnly", true).put("operations", operations)
+            .put("noRootCapabilities", noRootCapabilities)
             .put("appContext", JSONObject().put("packageName", packageName).put("androidApi", Build.VERSION.SDK_INT)
                 .put("targetSdk", app.applicationInfo.targetSdkVersion).put("deviceOwner", deviceOwner)
                 .put("profileOwner", profileOwner).put("systemApp", systemApp)
