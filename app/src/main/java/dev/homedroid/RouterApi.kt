@@ -108,10 +108,23 @@ class RouterApi(context: android.content.Context) {
             .put("events", trafficHistory.events(20).toJsonArray()))
     }
 
-    private fun trafficEvents(): Response = Response.json(JSONObject()
-        .put("historyPersistence", "APP_PRIVATE_PREFERENCES")
-        .put("retentionLimit", 100)
-        .put("items", trafficHistory.events(100).toJsonArray()))
+    private fun trafficEvents(): Response {
+        val combined = (trafficHistory.events(100).map { event ->
+            JSONObject()
+                .put("id", event.id)
+                .put("observedAtEpochMs", event.observedAtEpochMs)
+                .put("type", event.type)
+                .put("interfaceName", event.interfaceName ?: JSONObject.NULL)
+                .put("message", event.message)
+        } + RouterNetworkMonitor.events(appContext)).sortedByDescending {
+            it.optLong("observedAtEpochMs")
+        }.take(100)
+        return Response.json(JSONObject()
+            .put("historyPersistence", "APP_PRIVATE_PREFERENCES")
+            .put("retentionLimit", 100)
+            .put("samplingMode", "SERVICE_NETWORK_CALLBACKS_AND_DASHBOARD_COUNTERS")
+            .put("items", JSONArray(combined)))
+    }
 
     private fun loadTrafficEvents(): List<RouterTrafficHistoryCore.Event> {
         val stored = trafficHistoryPreferences.getString("events", null) ?: return emptyList()
