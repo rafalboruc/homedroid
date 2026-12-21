@@ -101,6 +101,7 @@ class RouterApi(context: android.content.Context) {
         return Response.json(JSONObject()
             .put("observedAtEpochMs", now)
             .put("rateWindow", "since_previous_sample")
+            .put("samplingMode", "DASHBOARD_POLL")
             .put("historyPersistence", "APP_PRIVATE_PREFERENCES")
             .put("items", items)
             .put("events", trafficHistory.events(20).toJsonArray()))
