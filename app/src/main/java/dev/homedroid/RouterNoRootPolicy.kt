@@ -49,17 +49,13 @@ internal object RouterNoRootPolicy {
             ),
             Capability(
                 "tethering.control",
-                when {
-                    !tetherControl -> "UNAVAILABLE"
-                    tetherPermission -> "AVAILABLE"
-                    else -> "REQUIRES_PERMISSION"
-                },
+                "UNAVAILABLE",
                 if (tetherControl) "USER_CONSENT" else "UNAVAILABLE",
-                if (tetherControl) "TETHERING_MANAGER" else "NONE",
+                "NONE",
                 when {
                     !tetherControl -> "Public startTethering/stopTethering control requires Android 16 (API 36) or newer."
-                    tetherPermission -> "A permission path is present; the operation still needs runtime callback and state verification."
-                    else -> "Requires TETHER_PRIVILEGED or the user's special WRITE_SETTINGS access."
+                    !tetherPermission -> "Android 16 exposes a public control API, but this app has neither TETHER_PRIVILEGED nor special WRITE_SETTINGS access; no execution adapter is implemented."
+                    else -> "The permission path exists, but HomeDroid has no tethering execution adapter yet; inventory availability is not control availability."
                 },
             ),
             Capability(
