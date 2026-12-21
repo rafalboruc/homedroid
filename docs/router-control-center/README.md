@@ -2,6 +2,8 @@
 
 > Status: docelowa architektura i UX, nie opis kompletnego Router Engine. Na `main` istnieje już pierwszy read-only etap `RouterCore` / `RouterInterfaceManager`; nie oznacza to jeszcze routingu, NAT, failover ani sterowania firewall. Aktualny, ograniczony stan implementacji i jego ograniczenia opisuje [sekcja 13 audytu](AUDIT.md#13-weryfikacja-implementacji-na-main--2026-12-18).
 
+> Profil bez ROOT i jawna macierz dostępności funkcji: [NO-ROOT-BASELINE.md](NO-ROOT-BASELINE.md).
+
 ## Cel produktu
 
 **HomeDroid Router to system zarządzania siecią telefonu z profesjonalnym panelem WWW oraz bezpośrednim panelem w aplikacji Android.**
