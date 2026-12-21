@@ -357,44 +357,46 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
         val token = secrets.get("android_ai_token").orEmpty()
         if (host.isBlank() || token.isBlank()) return
         val port = portOverride ?: prefs.getInt("port", HarsLabCore.DEFAULT_PORT)
-        val endpoint = HarsLabCore.heartbeatEndpoint(host, port)
+        val candidates = if (network != null || hostOverride != null) listOf(host to port) else routeCandidates(host, port)
         val deviceId = androidDeviceId()
         val (model, state) = ai.harsHeartbeatSnapshot()
         val appVersion = runCatching {
             @Suppress("DEPRECATION")
             ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName.orEmpty()
         }.getOrDefault("")
-        val timestamp = System.currentTimeMillis() / 1000L
-        val signature = HarsLabCore.androidAiSignature(token, timestamp, deviceId, model, state, appVersion)
-        val payload = JSONObject().put("timestamp", timestamp).put("device_id", deviceId)
-            .put("model", model).put("local_ai_state", state).put("app_version", appVersion)
-            .put("signature", signature).toString().toByteArray(Charsets.UTF_8)
-        val connection = ((network?.openConnection(URL(endpoint)) ?: URL(endpoint).openConnection()) as HttpURLConnection).apply {
-            requestMethod = "POST"
-            connectTimeout = 2500
-            readTimeout = 3500
-            instanceFollowRedirects = false
-            doOutput = true
-            setRequestProperty("Content-Type", "application/json; charset=utf-8")
-            setRequestProperty("Accept", "application/json")
-            setFixedLengthStreamingMode(payload.size)
+        var lastError: Exception? = null
+        for ((candidateHost, candidatePort) in candidates) {
+            var connection: HttpURLConnection? = null
+            try {
+                val endpoint = HarsLabCore.heartbeatEndpoint(candidateHost, candidatePort)
+                val timestamp = System.currentTimeMillis() / 1000L
+                val signature = HarsLabCore.androidAiSignature(token, timestamp, deviceId, model, state, appVersion)
+                val payload = JSONObject().put("timestamp", timestamp).put("device_id", deviceId)
+                    .put("model", model).put("local_ai_state", state).put("app_version", appVersion)
+                    .put("signature", signature).toString().toByteArray(Charsets.UTF_8)
+                connection = ((network?.openConnection(URL(endpoint)) ?: URL(endpoint).openConnection()) as HttpURLConnection).apply {
+                    requestMethod = "POST"; connectTimeout = 2500; readTimeout = 3500
+                    instanceFollowRedirects = false; doOutput = true
+                    setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                    setRequestProperty("Accept", "application/json"); setFixedLengthStreamingMode(payload.size)
+                }
+                connection.outputStream.use { it.write(payload) }
+                val status = connection.responseCode
+                val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+                val response = stream?.use { it.readBytes() } ?: ByteArray(0)
+                if (response.size > 16 * 1024) throw IOException("MONITOR heartbeat response is too large")
+                if (status !in 200..299) throw IOException("MONITOR heartbeat HTTP $status")
+                val acknowledgement = try { JSONObject(response.toString(Charsets.UTF_8)) }
+                    catch (_: Exception) { throw IOException("MONITOR returned invalid heartbeat acknowledgement") }
+                if (!acknowledgement.optBoolean("ok") || acknowledgement.optString("participant") != "ANDROID_AI")
+                    throw IOException("Discovered endpoint did not authenticate this Android AI heartbeat")
+                return
+            } catch (e: Exception) {
+                lastError = e
+            } finally { connection?.disconnect() }
         }
-        try {
-            connection.outputStream.use { it.write(payload) }
-            val status = connection.responseCode
-            val stream = if (status in 200..299) connection.inputStream else connection.errorStream
-            val response = stream?.use { it.readBytes() } ?: ByteArray(0)
-            if (response.size > 16 * 1024) throw IOException("MONITOR heartbeat response is too large")
-            if (status !in 200..299) throw IOException("MONITOR heartbeat HTTP $status")
-            val acknowledgement = try { JSONObject(response.toString(Charsets.UTF_8)) }
-                catch (_: Exception) { throw IOException("MONITOR returned invalid heartbeat acknowledgement") }
-            if (!acknowledgement.optBoolean("ok") ||
-                acknowledgement.optString("participant") != "ANDROID_AI") {
-                throw IOException("Discovered endpoint did not authenticate this Android AI heartbeat")
-            }
-        } finally { connection.disconnect() }
+        throw IOException("All configured HARS-LAB heartbeat paths failed: ${lastError?.message ?: "no path configured"}", lastError)
     }
-
 
     /**
      * Claims one text-only MONITOR task and answers with the already-running local model.
@@ -539,32 +541,36 @@ class HarsAi(private val ctx: Context, private val ai: Ai, private val mcp: Mcp)
     }
 
     private fun postTaskJson(host: String, path: String, body: JSONObject): JSONObject {
-        val endpoint = HarsLabCore.taskEndpoint(host, prefs.getInt("port", HarsLabCore.DEFAULT_PORT), path)
-        val bytes = body.toString().toByteArray(Charsets.UTF_8)
-        val connection = (URL(endpoint).openConnection() as HttpURLConnection).apply {
-            requestMethod = "POST"
-            connectTimeout = 2500
-            readTimeout = 15_000
-            instanceFollowRedirects = false
-            doOutput = true
-            setRequestProperty("Content-Type", "application/json; charset=utf-8")
-            setRequestProperty("Accept", "application/json")
-            setFixedLengthStreamingMode(bytes.size)
+        var lastError: Exception? = null
+        for ((candidateHost, candidatePort) in routeCandidates(host, prefs.getInt("port", HarsLabCore.DEFAULT_PORT))) {
+            var connection: HttpURLConnection? = null
+            try {
+                val endpoint = HarsLabCore.taskEndpoint(candidateHost, candidatePort, path)
+                val bytes = body.toString().toByteArray(Charsets.UTF_8)
+                connection = (URL(endpoint).openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"; connectTimeout = 2500; readTimeout = 15_000
+                    instanceFollowRedirects = false; doOutput = true
+                    setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                    setRequestProperty("Accept", "application/json"); setFixedLengthStreamingMode(bytes.size)
+                }
+                connection.outputStream.use { it.write(bytes) }
+                val status = connection.responseCode
+                val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+                val response = stream?.use { it.readBytes() } ?: ByteArray(0)
+                if (response.size > 24 * 1024) throw IOException("HARS-LAB task response is too large")
+                if (status !in 200..299) {
+                    val bodyText = response.toString(Charsets.UTF_8)
+                    val detail = try { JSONObject(bodyText).optString("error") } catch (_: Exception) { bodyText }
+                    throw TaskHttpException(status, "MONITOR task API HTTP $status" +
+                        if (detail.isBlank()) "" else ": ${detail.take(300)}")
+                }
+                return JSONObject(response.toString(Charsets.UTF_8))
+            } catch (e: Exception) {
+                if (e is TaskHttpException && e.status in 400..499) throw e
+                lastError = e
+            } finally { connection?.disconnect() }
         }
-        try {
-            connection.outputStream.use { it.write(bytes) }
-            val status = connection.responseCode
-            val stream = if (status in 200..299) connection.inputStream else connection.errorStream
-            val response = stream?.use { it.readBytes() } ?: ByteArray(0)
-            if (response.size > 24 * 1024) throw IOException("HARS-LAB task response is too large")
-            if (status !in 200..299) {
-                val bodyText = response.toString(Charsets.UTF_8)
-                val detail = try { JSONObject(bodyText).optString("error") } catch (_: Exception) { bodyText }
-                throw TaskHttpException(status, "MONITOR task API HTTP $status" +
-                    if (detail.isBlank()) "" else ": ${detail.take(300)}")
-            }
-            return JSONObject(response.toString(Charsets.UTF_8))
-        } finally { connection.disconnect() }
+        throw IOException("All configured HARS-LAB task paths failed: ${lastError?.message ?: "no path configured"}", lastError)
     }
 
     fun handle(r: Request, seg: List<String>, fromPeer: Boolean = false): Response {
