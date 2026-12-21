@@ -8870,7 +8870,7 @@ const routerCopy = {
     readAvailable:'Available to read', notAvailable:'Unavailable', access:'Access', noWarnings:'No warnings reported.',
     observed:'Observed', traffic:'Live interface traffic', rx:'RX · Received', tx:'TX · Sent', total:'Cumulative total', speed:'Current rate', live:'Live', idle:'Idle', waiting:'Waiting for sample', delayed:'Update delayed', rxTx:'Android TrafficStats counters are partial; availability depends on the interface.', none:'None reported',
     controlAvailability:'Control availability · read only', controlReadOnly:'No operation is executed by this assessment.', controlLoadFailed:'Control availability could not be read.', controlWifiSta:'Wi-Fi client', controlWifiAp:'Wi-Fi hotspot', controlSupported:'Permission path detected', controlUserAction:'System settings required', controlPermission:'Special access required', controlUnavailable:'Not available on this Android version', controlExecution:'Execution path', controlPermissionName:'Access', controlWriteSettings:'Allow modify system settings', controlTetherPrivileged:'Privileged tethering access', controlInventoryApi:'Tethering inventory API', controlControlApi:'Tethering control API', controlYes:'Available', controlNo:'Unavailable', controlContext:'App permissions and ownership',
-    eventHistory:c.eventHistory, noNetworkEvents:c.noNetworkEvents,
+    eventHistory:'Recent network events', noNetworkEvents:'No network changes recorded yet.', eventHistoryFailed:'Network event history is temporarily unavailable.',
     networkEventsService:'Network-state events are collected while the server service is running.',
     trafficSamplingDashboard:'Byte-rate samples are collected while the Router dashboard polls.',
     eventHistoryStorage:'History is stored in app-private storage and cleared when app data is cleared.',
@@ -8895,7 +8895,7 @@ const routerCopy = {
     readAvailable:'Odczyt dostępny', notAvailable:'Niedostępne', access:'Poziom dostępu', noWarnings:'Brak zgłoszonych ostrzeżeń.',
     observed:'Odczytano', traffic:'Ruch interfejsu · na żywo', rx:'RX · Odbiór', tx:'TX · Wysyłanie', total:'Łącznie', speed:'Aktualna prędkość', live:'Na żywo', idle:'Bezczynny', waiting:'Oczekiwanie na próbkę', delayed:'Opóźniona aktualizacja', rxTx:'Liczniki Android TrafficStats są częściowe; dostępność zależy od interfejsu.', none:'Brak danych',
     controlAvailability:'Dostępność sterowania · tylko odczyt', controlReadOnly:'Ta ocena nie wykonuje żadnej operacji.', controlLoadFailed:'Nie udało się odczytać dostępności sterowania.', controlWifiSta:'Klient Wi-Fi', controlWifiAp:'Hotspot Wi-Fi', controlSupported:'Wykryto ścieżkę uprawnień', controlUserAction:'Wymagane ustawienia systemowe', controlPermission:'Wymagany dostęp specjalny', controlUnavailable:'Niedostępne w tej wersji Androida', controlExecution:'Ścieżka wykonania', controlPermissionName:'Dostęp', controlWriteSettings:'Zezwolenie na modyfikowanie ustawień', controlTetherPrivileged:'Uprzywilejowany dostęp do tetheringu', controlInventoryApi:'API inwentaryzacji tetheringu', controlControlApi:'API sterowania tetheringiem', controlYes:'Dostępne', controlNo:'Niedostępne', controlContext:'Uprawnienia i status aplikacji',
-    eventHistory:'Ostatnie zdarzenia sieciowe', noNetworkEvents:'Nie zarejestrowano jeszcze zmian sieci.',
+    eventHistory:'Ostatnie zdarzenia sieciowe', noNetworkEvents:'Nie zarejestrowano jeszcze zmian sieci.', eventHistoryFailed:'Historia zdarzeń sieciowych jest tymczasowo niedostępna.',
     networkEventsService:'Zmiany stanu sieci są rejestrowane, gdy działa usługa serwera.',
     trafficSamplingDashboard:'Próbki prędkości transferu są zbierane podczas odświeżania panelu Router.',
     eventHistoryStorage:'Historia jest zapisywana w prywatnych danych aplikacji i usuwana po wyczyszczeniu jej danych.',
@@ -9075,7 +9075,7 @@ async function updateRouterEventHistory() {
       }).join('') : '<p class="hint">'+esc(copy.noNetworkEvents)+'</p>')+
       '<p class="hint">'+esc(copy.networkEventsService+' '+copy.trafficSamplingDashboard+' '+copy.eventHistoryStorage)+'</p>';
   } catch (_) {
-    target.innerHTML = '<h2>'+esc(copy.eventHistory)+'</h2><p class="hint">'+esc(copy.controlLoadFailed)+'</p>';
+    target.innerHTML = '<h2>'+esc(copy.eventHistory)+'</h2><p class="hint">'+esc(copy.eventHistoryFailed)+'</p>';
   }
 }
 async function pollRouterTraffic() {
