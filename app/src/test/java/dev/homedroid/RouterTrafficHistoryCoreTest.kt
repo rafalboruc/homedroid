@@ -67,7 +67,7 @@ class RouterTrafficHistoryCoreTest {
             RouterTrafficHistoryCore.Counter("b", 0L, 0L),
         ))
         monitor.observe(4L, emptyList())
-        val events = monitor.events()
+        val events = monitor.events(3)
         assertEquals(3, events.size)
         assertTrue(events.zipWithNext().all { (newer, older) -> newer.id > older.id })
     }
