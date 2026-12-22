@@ -69,6 +69,13 @@ object McpCore {
                 .put("destructiveHint", destructiveHint).put("openWorldHint", false))
     }
 
+    /** Prefix a tool namespace without dropping its execution or MCP safety metadata. */
+    fun namespaceTool(tool: Tool, prefix: String): Tool = Tool(
+        prefix + tool.name, tool.title, tool.description, tool.schema,
+        write = tool.write, readOnlyHint = tool.readOnlyHint,
+        destructiveHint = tool.destructiveHint, requiresWritePermission = tool.requiresWritePermission,
+    )
+
     /** A tool failure the model should see, as opposed to a protocol error. */
     class ToolError(message: String) : Exception(message)
 
