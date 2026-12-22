@@ -864,3 +864,8 @@ under the [GNU General Public License v3.0](LICENSE). Bundled components keep th
 licenses; see [THIRD_PARTY.md](THIRD_PARTY.md). The earlier media walkthrough uses Blender
 Foundation open movies (*Sintel*, *Big Buck Bunny*, *Elephants Dream*, *Tears of Steel*),
 © Blender Foundation, [CC BY](https://creativecommons.org/licenses/by/3.0/).
+
+
+## HARS ecosystem integration
+
+See [the HARS ecosystem integration baseline](docs/ecosystem/INTEGRATION.md) and the shared contract proposal in [HARS-workflow](https://github.com/rafalboruc/HARS-workflow/pull/1). HomeDroid remains an Android client/participant, not the central HARS identity authority.
