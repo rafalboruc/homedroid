@@ -32,3 +32,8 @@ HomeDroid is an independent Android home-server application with a HARS client/A
 
 ## Verification boundary
 Selected HomeDroid HARS source and the HARS acceptance workflow were inspected. No Android build, live Fedora pairing, HAI1 packet exchange or end-to-end acceptance workflow was run in this audit.
+
+## Change-impact analysis requirements
+HomeDroid is not a direct CAN transport client. A NODE CAN timing change should normally have no Android implementation impact. Reassess only if LAB changes a versioned tool/API schema, diagnostic payload, status semantics or task lifecycle consumed by HomeDroid. Android must continue to invoke bounded broker tools rather than constructing raw CAN or HLNK operational traffic.
+
+For any claimed impact, cite the exact LAB tool/schema/API and Android consumer. Record whether the change is none, display-only, schema-compatible or requires coordinated client/server rollout. Include Android tests only when an actual consumed contract changes.
